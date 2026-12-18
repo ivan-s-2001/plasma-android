@@ -1,0 +1,17 @@
+/* Profile colours mirror ProfileColor in :core:model (checked by avatar.test.ts). */
+:root {
+  --Profile-lavender: #C7B6F7; --Profile-mint: #8FE3C0; --Profile-sky: #8CC8F5; --Profile-peach: #F7B98C;
+  --Profile-rose: #F5A3B9; --Profile-lemon: #EBD67A; --Profile-aqua: #7FD8D8; --Profile-silver: #C9C7D6;
+}
+.avatar { position: relative; }
+.avatar[data-color=lavender] { background: var(--Profile-lavender); }
+.avatar[data-color=mint] { background: var(--Profile-mint); }
+.avatar[data-color=sky] { background: var(--Profile-sky); }
+.avatar[data-color=peach] { background: var(--Profile-peach); }
+.avatar[data-color=rose] { background: var(--Profile-rose); }
+.avatar[data-color=lemon] { background: var(--Profile-lemon); }
+.avatar[data-color=aqua] { background: var(--Profile-aqua); }
+.avatar[data-color=silver] { background: var(--Profile-silver); }
+.avatar.avatar-row { flex: none; width: 40px; height: 40px; font-size: 18px; }
+.avatar-lock { position: absolute; right: -1px; bottom: -1px; display: grid; place-items: center; width: 14px; height: 14px; border: 1px solid var(--Bg); border-radius: 50%; background: var(--Surface2); color: var(--TextSecondary); }
+.avatar-lock .icon { width: 8px; height: 8px; }

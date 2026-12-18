@@ -1,0 +1,21 @@
+{
+  "CacheSize": 16777216,
+  "ReaderReadAHead": 88,
+  "PreloadCache": 60,
+  "UseDisk": false,
+  "TorrentsSavePath": "/storage/defaults",
+  "RemoveCacheOnDrop": false,
+  "RetrackersMode": 1,
+  "FriendlyName": "TorrServer-Def",
+  "EnableDLNA": false,
+  "TMDBSettings": {
+    "APIKey": "",
+    "APIURL": "https://api.themoviedb.org",
+    "ImageURL": "https://image.tmdb.org",
+    "ImageURLRu": "https://imagetmdb.com"
+  },
+  "DisableUpload": false,
+  "DownloadRateLimit": 0,
+  "UploadRateLimit": 0,
+  "ConnectionsLimit": 30
+}

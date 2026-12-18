@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Context menu: remove (8.15) (24 × 24, stroke 2, round caps); tinted by Icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M4.5,7h15 M9.5,7v-2.5h5v2.5 M6.5,7l1,13h9l1,-13 M10,11v5.5 M14,11v5.5" />
+</vector>

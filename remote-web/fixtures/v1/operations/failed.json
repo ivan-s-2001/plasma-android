@@ -1,0 +1,8 @@
+{
+  "operationId": "fixture-operation",
+  "state": "failed",
+  "error": {
+    "code": "TIMEOUT",
+    "message": "Тестовый таймаут"
+  }
+}

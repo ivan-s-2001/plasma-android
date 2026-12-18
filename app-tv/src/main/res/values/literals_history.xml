@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_all">Всё</string>
+    <string name="history_in_progress">В процессе</string>
+    <string name="history_watched">Просмотрено</string>
+    <string name="history_movies">Фильмы</string>
+    <string name="history_series">Сериалы</string>
+    <string name="history_today_group">Сегодня</string>
+    <string name="history_yesterday_group">Вчера</string>
+    <string name="history_week">На этой неделе</string>
+    <string name="history_earlier">Ранее</string>
+    <string name="history_today">сегодня</string>
+    <string name="history_yesterday">вчера</string>
+    <string name="history_date_time">%1$s в %2$s</string>
+    <string name="history_clock">Часы этого устройства отстают от последнего изменения истории. Проверьте дату и время и повторите.</string>
+    <string name="history_update_failed">Не удалось изменить историю. Повторите попытку.</string>
+    <string name="history_title">История</string>
+    <string name="history_sync_via">Обмен через %1$s</string>
+    <string name="history_clear">Очистить историю</string>
+    <string name="history_empty">Здесь появится то, что вы смотрите</string>
+    <string name="history_filter_empty">В этом разделе истории пока ничего нет</string>
+    <string name="history_untitled">Без названия</string>
+    <string name="history_error_title">История не изменена</string>
+</resources>

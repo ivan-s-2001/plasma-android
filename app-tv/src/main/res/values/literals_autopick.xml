@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autopick_capabilities">Не удалось узнать, какие форматы видео поддерживает этот ТВ.</string>
+    <string name="autopick_no_releases">Поиск не нашёл ни одной раздачи.</string>
+    <string name="autopick_no_episode">Нет раздач, где есть сезон %1$d, серия %2$d.</string>
+    <string name="autopick_no_season">Нет раздач, где есть сезон %1$d.</string>
+    <string name="autopick_no_matching_season">Нет раздач с нужным сезоном.</string>
+    <string name="autopick_failure_hdr_off">Есть только раздачи с HDR или Dolby Vision, а они выключены в настройках.</string>
+    <string name="autopick_formats">Есть только раздачи в форматах, которые этот ТВ не воспроизводит.</string>
+    <string name="autopick_formats_list">Есть только раздачи в форматах, которые этот ТВ не воспроизводит: %1$s.</string>
+    <string name="autopick_failure_seeders">Подходящие раздачи есть, но у них меньше %1$d сидов.</string>
+    <string name="autopick_failure_seeders_best">Подходящие раздачи есть, но у них меньше %1$d сидов (лучшая — %2$d).</string>
+</resources>

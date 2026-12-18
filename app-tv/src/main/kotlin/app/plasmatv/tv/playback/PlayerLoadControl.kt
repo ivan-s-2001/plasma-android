@@ -1,0 +1,116 @@
+package app.plasmatv.tv.playback
+
+import androidx.media3.common.C
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.LoadControl
+import androidx.media3.exoplayer.upstream.DefaultAllocator
+import app.plasmatv.tv.data.PlayerBuffer
+
+/**
+ * Bytes the player buffers ahead, in the Java heap (64 KiB segments). Media3's default for a network
+ * source is ≈144 MB (video 125 MB + audio 12.5 MB): a 4K file reaches it within ~15 s of the 50 s
+ * target, and the heap of a TV app is limited to 192 MiB (Google TV, 4K HDR/.13: 150-185 MB during 4K, docs/27).
+ * TorrServer already reads ahead from peers in its own cache, so the player buffer only has to cover
+ * the LAN: 64 MiB is ≈29 s of an 18.6 Mbit/s 4K encode and ≈7 s of an 80 Mbit/s remux.
+ */
+internal const val PLAYER_BUFFER_BYTES = 64 * 1024 * 1024
+
+/**
+ * Minimum buffered duration across all tracks before a byte-cap deadlock can happen:
+ * on multi-track 4K remuxes or loosely interleaved TS, filling [targetBufferBytes] before
+ * 1 s of the lagging track arrives would otherwise stall loading forever.
+ */
+internal const val DEADLOCK_BUFFER_FLOOR_US = 1_000_000L
+
+/** Maximum extra bytes allowed above [targetBufferBytes] when breaking a byte-cap deadlock. */
+internal const val DEADLOCK_OVERFLOW_MAX_BYTES = 64 * 1024 * 1024
+
+/** Minimum free Java heap headroom required before allowing deadlock overflow (protects 192 MiB TV heaps). */
+internal const val DEADLOCK_HEAP_HEADROOM_BYTES = 48L * 1024 * 1024
+
+private const val STAGING_BYTES = 16 * 1024 * 1024
+private const val STAGING_MIN_US = 2_000_000L
+
+internal fun targetBufferBytes(buffer: PlayerBuffer, maxTargetMb: Int = PlayerBuffer.maxTargetMb()): Int =
+    if (buffer.custom && buffer.targetMb > 0) buffer.targetMb.coerceAtMost(maxTargetMb) * 1024 * 1024 else PLAYER_BUFFER_BYTES
+
+internal fun defaultHeapHeadroomBytes(): Long {
+    val runtime = Runtime.getRuntime()
+    val used = (runtime.totalMemory() - runtime.freeMemory()).coerceAtLeast(0L)
+    return (runtime.maxMemory() - used).coerceAtLeast(0L)
+}
+
+internal fun shouldOverflowForDeadlock(
+    bufferedDurationUs: Long,
+    allocatedBytes: Long,
+    maxOverflowBytes: Long,
+    heapHeadroomBytes: Long,
+): Boolean = bufferedDurationUs < DEADLOCK_BUFFER_FLOOR_US &&
+    allocatedBytes < maxOverflowBytes &&
+    heapHeadroomBytes > DEADLOCK_HEAP_HEADROOM_BYTES
+
+/** The player's own values unless «Свой буфер» is on. [staging] marks a candidate prepared next to the playing one. */
+@androidx.annotation.OptIn(UnstableApi::class)
+internal fun playerLoadControl(
+    buffer: PlayerBuffer,
+    staging: (() -> Boolean)? = null,
+): DefaultLoadControl = playerLoadControl(
+    buffer = buffer,
+    allocator = DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE),
+    heapHeadroomBytes = ::defaultHeapHeadroomBytes,
+    staging = staging,
+)
+
+@androidx.annotation.OptIn(UnstableApi::class)
+internal fun playerLoadControl(
+    buffer: PlayerBuffer,
+    allocator: DefaultAllocator,
+    heapHeadroomBytes: () -> Long,
+    staging: (() -> Boolean)? = null,
+): DefaultLoadControl = PlasmaLoadControl(buffer, allocator, staging, heapHeadroomBytes)
+
+/**
+ * Extends [DefaultLoadControl] with:
+ * - deadlock overflow: when [LoadControl.Parameters.bufferedDurationUs] < 1 s, allows loading past
+ *   [targetBufferBytes] by up to +64 MiB while Java heap headroom stays > 48 MiB;
+ * - staging cap: avoids filling a second full player buffer during episode/source switch overlap.
+ */
+@androidx.annotation.OptIn(UnstableApi::class)
+private class PlasmaLoadControl(
+    buffer: PlayerBuffer,
+    private val allocator: DefaultAllocator,
+    private val staging: (() -> Boolean)?,
+    private val heapHeadroomBytes: () -> Long,
+) : DefaultLoadControl(
+    allocator,
+    if (buffer.custom) buffer.minSec * 1000 else DEFAULT_MIN_BUFFER_MS,
+    if (buffer.custom) buffer.minSec * 1000 else DEFAULT_MIN_BUFFER_FOR_LOCAL_PLAYBACK_MS,
+    if (buffer.custom) buffer.maxSec * 1000 else DEFAULT_MAX_BUFFER_MS,
+    if (buffer.custom) buffer.maxSec * 1000 else DEFAULT_MAX_BUFFER_FOR_LOCAL_PLAYBACK_MS,
+    if (buffer.custom) buffer.startSec * 1000 else DEFAULT_BUFFER_FOR_PLAYBACK_MS,
+    if (buffer.custom) buffer.startSec * 1000 else DEFAULT_BUFFER_FOR_PLAYBACK_FOR_LOCAL_PLAYBACK_MS,
+    if (buffer.custom) buffer.rebufferSec * 1000 else DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+    if (buffer.custom) buffer.rebufferSec * 1000 else DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_FOR_LOCAL_PLAYBACK_MS,
+    targetBufferBytes(buffer), false, false,
+    if (buffer.custom) buffer.backSec * 1000 else DEFAULT_BACK_BUFFER_DURATION_MS,
+    if (buffer.custom) buffer.backSec > 0 else DEFAULT_RETAIN_BACK_BUFFER_FROM_KEYFRAME,
+) {
+    /** The candidate must still reach the start threshold, however long the user made it. */
+    private val stagingUs = maxOf(STAGING_MIN_US, if (buffer.custom) buffer.startSec * 1_000_000L else 0L)
+    private val maxOverflowBytes = targetBufferBytes(buffer).toLong() + DEADLOCK_OVERFLOW_MAX_BYTES
+
+    override fun shouldContinueLoading(parameters: LoadControl.Parameters): Boolean {
+        val allocated = allocator.totalBytesAllocated.toLong()
+        val withinStagingCap = staging == null || !staging() ||
+            allocated < STAGING_BYTES || parameters.bufferedDurationUs < stagingUs
+        if (!withinStagingCap) return false
+        if (super.shouldContinueLoading(parameters)) return true
+        return shouldOverflowForDeadlock(
+            bufferedDurationUs = parameters.bufferedDurationUs,
+            allocatedBytes = allocated,
+            maxOverflowBytes = maxOverflowBytes,
+            heapHeadroomBytes = heapHeadroomBytes(),
+        )
+    }
+}

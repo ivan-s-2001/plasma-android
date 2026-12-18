@@ -1,0 +1,212 @@
+[
+  {
+    "name": "paired with the code of the TV over the real server",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "sections of the real schema, in the TV order",
+    "ok": true,
+    "detail": "[\"Профили | 2 · на ТВ сейчас Профиль 1\",\"Каталог | http://127.0.0.1:36439/\",\"Поиск раздач\",\"TorrServer | Нужен пароль\",\"Воспроизведение | 1080p · Дубляж, Многоголосый (ПМ)\",\"Синхронизация | Не подключена\",\"Интерфейс | Заставка: Через 5 мин · Русский\"]"
+  },
+  {
+    "name": "TorrServer needs a password",
+    "ok": true,
+    "detail": "TorrServer | Нужен пароль"
+  },
+  {
+    "name": "no raw codes in the section lines",
+    "ok": true,
+    "detail": "[\"Профили | 2 · на ТВ сейчас Профиль 1\",\"Каталог | http://127.0.0.1:36439/\",\"Поиск раздач\",\"TorrServer | Нужен пароль\",\"Воспроизведение | 1080p · Дубляж, Многоголосый (ПМ)\",\"Синхронизация | Не подключена\",\"Интерфейс | Заставка: Через 5 мин · Русский\"]"
+  },
+  {
+    "name": "TV: the password is stored and equals what the phone sent",
+    "ok": true,
+    "detail": "\"Профиль 1\""
+  },
+  {
+    "name": "phone: the field reads \"set · replace\"",
+    "ok": true,
+    "detail": "✓ Задан · заменить"
+  },
+  {
+    "name": "phone: the value is gone from the DOM and storage",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "real settings.test answers (reason only, no version in A53)",
+    "ok": true,
+    "detail": "Сервер отвечает"
+  },
+  {
+    "name": "settings.get, settings.schema and the snapshot do not return the value",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "reco.resetAt is not offered to the phone",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "section status follows the check",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "options carry the TV names",
+    "ok": true,
+    "detail": "[\"Любое\",\"SD\",\"720p\",\"1080p\",\"4K\",\"Дубляж\",\"Многоголосый (ПМ)\",\"Двухголосый (ПД)\",\"Одноголосый\",\"Авторский (АП)\",\"Любительский\",\"Оригинал + субтитры\",\"Русский\",\"Украинский\",\"Английский\",\"Выключены\",\"Русские, если нет русской озвучки\",\"Всегда русские\"]"
+  },
+  {
+    "name": "TV: the chosen quality is saved",
+    "ok": true,
+    "detail": "\"Профиль 1\""
+  },
+  {
+    "name": "interface: screensaver and language are named",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "TV: the film plays",
+    "ok": true,
+    "detail": "{\"session\":\"e165df5f-5eda-4084-973e-04ed306c3ffc\",\"media\":\"tmdb:movie:910001\",\"playing\":true,\"positionMs\":467,\"episode\":null}"
+  },
+  {
+    "name": "bridge: a launch from the phone has the name of the title",
+    "ok": true,
+    "detail": "Проба фильма"
+  },
+  {
+    "name": "TV: pause from the phone",
+    "ok": true,
+    "detail": "{\"session\":\"e165df5f-5eda-4084-973e-04ed306c3ffc\",\"media\":\"tmdb:movie:910001\",\"playing\":false,\"positionMs\":2423,\"episode\":null}"
+  },
+  {
+    "name": "TV: seek by the scrubber",
+    "ok": true,
+    "detail": "{\"session\":\"e165df5f-5eda-4084-973e-04ed306c3ffc\",\"media\":\"tmdb:movie:910001\",\"playing\":false,\"positionMs\":100000,\"episode\":null}"
+  },
+  {
+    "name": "TV: −10 s",
+    "ok": true,
+    "detail": "{\"session\":\"e165df5f-5eda-4084-973e-04ed306c3ffc\",\"media\":\"tmdb:movie:910001\",\"playing\":false,\"positionMs\":90000,\"episode\":null}"
+  },
+  {
+    "name": "TV: +10 s",
+    "ok": true,
+    "detail": "{\"session\":\"e165df5f-5eda-4084-973e-04ed306c3ffc\",\"media\":\"tmdb:movie:910001\",\"playing\":false,\"positionMs\":100000,\"episode\":null}"
+  },
+  {
+    "name": "TV: play from the phone",
+    "ok": true,
+    "detail": "{\"session\":\"e165df5f-5eda-4084-973e-04ed306c3ffc\",\"media\":\"tmdb:movie:910001\",\"playing\":true,\"positionMs\":100000,\"episode\":null}"
+  },
+  {
+    "name": "phone follows the real position events",
+    "ok": true,
+    "detail": "1:42"
+  },
+  {
+    "name": "stats come from the TV",
+    "ok": true,
+    "detail": "Буфер 78 с0 КБ/с"
+  },
+  {
+    "name": "TV: stop from the phone closes the player",
+    "ok": true,
+    "detail": "\"Профиль 1\""
+  },
+  {
+    "name": "TV: episode 1 plays",
+    "ok": true,
+    "detail": "{\"session\":\"034f1375-552a-416e-ba7a-1fd03687b1ca\",\"media\":\"tmdb:tv:910002\",\"playing\":true,\"positionMs\":0,\"episode\":\"1x1\"}"
+  },
+  {
+    "name": "bridge: episode title reaches the phone",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "bridge: the frame has the backdrop address",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "bridge: playback has the title, episodeTitle and backdropUrl",
+    "ok": true,
+    "detail": "[\"Проба сериала\",\"Первая проба\",\"http://127.0.0.1:36439/t/p/w1280/a56-series.jpg\"]"
+  },
+  {
+    "name": "TV: next episode from the phone",
+    "ok": true,
+    "detail": "{\"session\":\"0205048c-24db-48cb-b9d5-e9482df6dc30\",\"media\":\"tmdb:tv:910002\",\"playing\":true,\"positionMs\":280,\"episode\":\"1x2\"}"
+  },
+  {
+    "name": "phone shows the next episode and its title",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "TV: seek in the episode",
+    "ok": true,
+    "detail": "{\"session\":\"0205048c-24db-48cb-b9d5-e9482df6dc30\",\"media\":\"tmdb:tv:910002\",\"playing\":true,\"positionMs\":100000,\"episode\":\"1x2\"}"
+  },
+  {
+    "name": "TV: stopped",
+    "ok": true,
+    "detail": "\"Профиль 1\""
+  },
+  {
+    "name": "bridge: library items carry backdropUrl",
+    "ok": true,
+    "detail": "[[\"tmdb:tv:910002\",\"http://127.0.0.1:36439/t/p/w1280/a56-series.jpg\"],[\"tmdb:movie:910001\",\"http://127.0.0.1:36439/t/p/w1280/a56-film.jpg\"]]"
+  },
+  {
+    "name": "continue: both started titles",
+    "ok": true,
+    "detail": "Продолжить просмотр\nПроба сериала\nС1 Э2 · ещё 1 мин\nПроба фильма\nЕщё 1 мин"
+  },
+  {
+    "name": "favourite added on the card is listed",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "TV: the removed episode left the history of the TV",
+    "ok": true,
+    "detail": "\"Профиль 1\""
+  },
+  {
+    "name": "TV: a wrong PIN keeps the profile",
+    "ok": true,
+    "detail": "\"Профиль 1\""
+  },
+  {
+    "name": "TV: the phone switched the profile of the TV",
+    "ok": true,
+    "detail": "\"Аня\""
+  },
+  {
+    "name": "the other profile has its own \"Mine\"",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "console: the secret never appears",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "console: no errors of the app",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "name": "logcat has no password value",
+    "ok": true,
+    "detail": ""
+  }
+]

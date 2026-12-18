@@ -1,0 +1,42 @@
+--------- beginning of crash
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: FATAL EXCEPTION: main
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: Process: app.plasmatv.tv.debug, PID: 3117
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: kotlinx.coroutines.CompletionHandlerException: Exception in resume onCancellation handler for CancellableContinuation(DispatchedContinuation[AndroidUiDispatcher@945095, Continuation at app.plasmatv.core.network.HttpCallsKt$execute$2.invokeSuspend(HttpCalls.kt:42)@3cf8d38]){Completed}@db66111
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at kotlinx.coroutines.CancellableContinuationImpl.callOnCancellation(CancellableContinuationImpl.kt:258)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at kotlinx.coroutines.CompletedContinuation.invokeHandlers(CancellableContinuationImpl.kt:687)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at kotlinx.coroutines.CancellableContinuationImpl.cancelCompletedResult$kotlinx_coroutines_core(CancellableContinuationImpl.kt:177)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:94)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at androidx.compose.ui.platform.AndroidUiDispatcher.performTrampolineDispatch(AndroidUiDispatcher.android.kt:79)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at androidx.compose.ui.platform.AndroidUiDispatcher.access$performTrampolineDispatch(AndroidUiDispatcher.android.kt:41)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at androidx.compose.ui.platform.AndroidUiDispatcher$dispatchCallback$1.run(AndroidUiDispatcher.android.kt:57)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:294)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:8177)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:552)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:971)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	Suppressed: kotlinx.coroutines.internal.DiagnosticCoroutineContextException: [androidx.compose.ui.platform.MotionDurationScaleImpl@11c4d13, androidx.compose.runtime.BroadcastFrameClock@83acb50, androidx.compose.runtime.LaunchedEffectImpl@8394288, ScopeCoroutine{Cancelling}@adb2149, AndroidUiDispatcher@945095]
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: Caused by: android.os.NetworkOnMainThreadException
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at android.os.StrictMode$AndroidBlockGuardPolicy.onNetwork(StrictMode.java:1675)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at java.net.SocketInputStream.read(SocketInputStream.java:172)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at java.net.SocketInputStream.read(SocketInputStream.java:143)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at okio.internal.DefaultSocket$SocketSource.read(DefaultSocket.kt:124)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at okio.RealBufferedSource.read(RealBufferedSource.kt:215)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at okhttp3.internal.http1.Http1ExchangeCodec$AbstractSource.read(Http1ExchangeCodec.kt:401)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at okhttp3.internal.http1.Http1ExchangeCodec$FixedLengthSource.read(Http1ExchangeCodec.kt:445)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at okhttp3.internal._UtilJvmKt.skipAll(-UtilJvm.kt:169)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at okhttp3.internal._UtilJvmKt.discard(-UtilJvm.kt:201)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at okhttp3.internal.http1.Http1ExchangeCodec$FixedLengthSource.close(Http1ExchangeCodec.kt:464)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at okio.ForwardingSource.close(ForwardingSource.kt:32)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at okhttp3.internal.connection.Exchange$ResponseBodySource.close(Exchange.kt:379)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at okio.RealBufferedSource.close(RealBufferedSource.kt:493)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at okhttp3.internal._UtilCommonKt.closeQuietly(-UtilCommon.kt:284)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at okhttp3.ResponseBody.close(ResponseBody.kt:195)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at okhttp3.Response.close(Response.kt:348)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at okhttp3.internal._UtilCommonKt.closeQuietly(-UtilCommon.kt:284)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at okhttp3.coroutines.ExecuteAsyncKt$executeAsync$2$2$onResponse$1.invoke(ExecuteAsync.kt:47)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at okhttp3.coroutines.ExecuteAsyncKt$executeAsync$2$2$onResponse$1.invoke(ExecuteAsync.kt:46)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	at kotlinx.coroutines.CancellableContinuationImpl.callOnCancellation(CancellableContinuationImpl.kt:253)
+12-01 02:26:23.133  3117  3117 E AndroidRuntime: 	... 14 more

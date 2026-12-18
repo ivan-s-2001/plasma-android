@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_title">Доступна версия %1$s</string>
+    <string name="update_released">вышла %1$s</string>
+    <string name="update_size">%1$s МБ</string>
+    <string name="update_you_have">у вас %1$s</string>
+    <string name="update_downloading">Загружаем · %1$s из %2$s МБ</string>
+    <string name="update_permission_note">Разрешите установку обновлений для Plasma TV в настройках Android</string>
+    <string name="update_no_space">Недостаточно места</string>
+    <string name="update_download_failed">Не удалось загрузить обновление</string>
+    <string name="update_installer_failed">Не удалось открыть установщик</string>
+    <string name="update_settings_failed">Не удалось открыть настройки Android</string>
+    <string name="update_unavailable">Обновление недоступно для устройства</string>
+    <string name="update_install_caption">Android попросит подтвердить установку</string>
+    <string name="update_cancel">Отмена</string>
+    <string name="update_settings">Настройки</string>
+    <string name="update_install">Установить</string>
+    <string name="update_retry">Повторить</string>
+    <string name="update_offer">Обновить</string>
+    <string name="update_later">Позже</string>
+    <string name="update_whats_new">Что нового</string>
+    <string name="update_close">Закрыть</string>
+</resources>

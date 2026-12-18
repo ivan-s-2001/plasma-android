@@ -1,0 +1,11 @@
+{
+  "id": "00000000-0000-4000-8000-000000000002",
+  "type": "profiles.create",
+  "args": {
+    "name": "Тестовый профиль",
+    "color": "lavender",
+    "language": "ru",
+    "newPin": "0000"
+  },
+  "expectedProfileRevision": 4294967297
+}

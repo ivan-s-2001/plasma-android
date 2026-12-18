@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onedrive_reauth">Sign in to Microsoft again</string>
+    <string name="sync_cloud_unavailable">Unavailable</string>
+    <string name="onedrive_sign_out_text">Sync will stop on this TV. History stays here and in OneDrive, other TVs keep working. To come back, sign in again with the QR code.</string>
+    <string name="onedrive_sign_out_footnote">To revoke Plasma TV access completely, open account.live.com/consent/Manage, or myapplications.microsoft.com for a work account.</string>
+    <string name="onedrive_signin_title">Sign in to OneDrive</string>
+    <string name="onedrive_signin_unavailable">OneDrive sign-in isn\'t available in this build.</string>
+    <string name="onedrive_signin_offline_waiting">Can\'t reach Microsoft · still waiting</string>
+    <string name="onedrive_signin_again">Sign in to Microsoft again.</string>
+    <string name="onedrive_signin_network">Can\'t reach Microsoft. Try again later.</string>
+    <string name="onedrive_signin_quota">Microsoft is limiting requests. Try again later.</string>
+    <string name="onedrive_signin_intro">Sign in to Microsoft to sync through your own storage.</string>
+    <string name="onedrive_signin_qr">QR code for Microsoft sign-in</string>
+    <string name="onedrive_error_network">Couldn\'t reach OneDrive. Try again later.</string>
+    <string name="onedrive_error_quota">OneDrive is limiting requests or is full.</string>
+    <string name="onedrive_error_auth">No access to OneDrive. Sign in to Microsoft again.</string>
+    <string name="onedrive_error_conflict">OneDrive has two versions of the data. Choose which to keep.</string>
+    <string name="onedrive_error_invalid">Couldn\'t read the data from OneDrive.</string>
+    <string name="onedrive_restore_hint">Your data came from OneDrive. We checked the connections on this TV.</string>
+    <string name="sync_choice_hint_onedrive">Both this TV and OneDrive have history. The set you choose replaces the other.</string>
+    <string name="sync_choice_remote_onedrive">Data from OneDrive</string>
+    <string name="sync_connecting_onedrive">Connecting OneDrive…</string>
+</resources>

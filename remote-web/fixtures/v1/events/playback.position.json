@@ -1,0 +1,10 @@
+{
+  "epoch": "fixture-epoch",
+  "sequence": 4294967297,
+  "type": "playback.position",
+  "data": {
+    "sessionId": "fixture-playback",
+    "positionMs": 1,
+    "durationMs": 1
+  }
+}

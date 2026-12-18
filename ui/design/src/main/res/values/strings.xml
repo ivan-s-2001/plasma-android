@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Индикатор синхронизации в rail (18-design-system.md 7.8). -->
+    <string name="sync_indicator_syncing">Синхронизация…</string>
+    <string name="sync_indicator_updated">Обновлено</string>
+    <string name="sync_indicator_offline">Нет связи с облаком</string>
+    <!-- Блок «Обновляем данные…» (7.8): подпись секции приходит параметром (14-sync). -->
+    <string name="sync_section_updating">Обновляем данные…</string>
+</resources>

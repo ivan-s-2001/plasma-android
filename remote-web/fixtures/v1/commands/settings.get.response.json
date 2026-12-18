@@ -1,0 +1,26 @@
+{
+  "id": "00000000-0000-4000-8000-000000000002",
+  "result": {
+    "settings": {
+      "revision": 1,
+      "values": {
+        "autopick.voices": [
+          "Тестовая озвучка"
+        ],
+        "search.servers": [
+          {
+            "id": "fixture-server",
+            "enabled": true
+          }
+        ],
+        "fixture.null": null,
+        "ui.reducedMotion": false
+      },
+      "secrets": {
+        "fixture.secret": {
+          "set": true
+        }
+      }
+    }
+  }
+}

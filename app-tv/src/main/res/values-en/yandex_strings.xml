@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="yandex_reauth">Sign in to Yandex again</string>
+    <string name="yandex_sign_out_text">Sync will stop on this TV. History stays here and in Yandex Disk, other TVs keep working. To come back, sign in again with the QR code.</string>
+    <string name="yandex_sign_out_footnote">Signing out revokes this TV\'s access. All app access is listed at id.yandex.ru/personal/data-access.</string>
+    <string name="yandex_signin_title">Sign in to Yandex Disk</string>
+    <string name="yandex_signin_unavailable">Yandex Disk sign-in isn\'t available in this build.</string>
+    <string name="yandex_signin_offline_waiting">Can\'t reach Yandex · still waiting</string>
+    <string name="yandex_signin_again">Sign in to Yandex again.</string>
+    <string name="yandex_signin_network">Can\'t reach Yandex. Try again later.</string>
+    <string name="yandex_signin_quota">Yandex is limiting requests. Try again later.</string>
+    <string name="yandex_signin_intro">Sign in to Yandex to sync through your own storage.</string>
+    <string name="yandex_signin_qr">QR code for Yandex sign-in</string>
+    <string name="yandex_error_network">Couldn\'t reach Yandex Disk. Try again later.</string>
+    <string name="yandex_error_quota">Yandex Disk is limiting requests or is full.</string>
+    <string name="yandex_error_auth">No access to Yandex Disk. Sign in to Yandex again.</string>
+    <string name="yandex_error_conflict">Yandex Disk has two versions of the data. Choose which to keep.</string>
+    <string name="yandex_error_invalid">Couldn\'t read the data from Yandex Disk.</string>
+    <string name="yandex_restore_hint">Your data came from Yandex Disk. We checked the connections on this TV.</string>
+    <string name="sync_choice_hint_yandex">Both this TV and Yandex Disk have history. The set you choose replaces the other.</string>
+    <string name="sync_choice_remote_yandex">Data from Yandex Disk</string>
+    <string name="sync_connecting_yandex">Connecting Yandex Disk…</string>
+</resources>

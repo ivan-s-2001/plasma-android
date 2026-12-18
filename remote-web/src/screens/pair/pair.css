@@ -1,0 +1,18 @@
+.pair { min-height: 100dvh; max-width: 768px; margin: auto; display: flex; flex-direction: column; padding: calc(var(--safe-top) + 24px) 28px 60px; background: radial-gradient(ellipse 80% 40% at 80% 0%, var(--SpotTop) 0%, transparent 70%); }
+.pair-logo { display: block; height: 28px; align-self: flex-start; }
+.pair form { flex: 1; display: flex; flex-direction: column; gap: 24px; }
+.pair-body { display: flex; flex-direction: column; gap: 12px; margin-top: 54px; }
+.pair h1 { margin: 0; font-size: 28px; line-height: 32px; font-weight: 700; }
+.pair p { margin: 0; }
+.pair-body > p { font-size: 15px; line-height: 21px; color: var(--TextSecondary); }
+.code { position: relative; display: block; margin-top: 12px; }
+.code input { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; background: transparent; color: transparent; caret-color: transparent; font-size: 16px; z-index: 1; }
+.code input:focus-visible { outline: none; }
+.code input::selection { background: transparent; }
+.cells { display: flex; gap: 8px; }
+.cell { flex: 1; min-width: 0; height: 64px; border-radius: 10px; background: var(--Surface2); border: 1.5px solid var(--Surface2); display: flex; align-items: center; justify-content: center; font-size: 28px; line-height: 32px; font-weight: 700; }
+.cell.active { border-color: var(--Plasma); }
+.pair-body > .pair-error { font-size: 13px; line-height: 18px; color: var(--Danger); }
+.pair-body > .pair-hint { font-size: 12px; line-height: 16px; color: var(--TextTertiary); }
+.pair-foot { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
+.pair-foot p { text-align: center; font-size: 11px; line-height: 15px; color: var(--TextTertiary); }

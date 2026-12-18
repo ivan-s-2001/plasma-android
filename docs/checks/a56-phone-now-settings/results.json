@@ -1,0 +1,502 @@
+[
+  {
+    "name": "now: nothing wider than the viewport",
+    "ok": true,
+    "detail": "{\"wide\":0,\"out\":[]}"
+  },
+  {
+    "name": "now: touch targets >= 44",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "name": "now: no title is cut inside a word",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "name": "now: title and episode",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "now: stats",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "now: position follows the 1 Hz events",
+    "ok": true,
+    "detail": "29:05 -> 29:07"
+  },
+  {
+    "name": "drag: events do not move the held thumb",
+    "ok": true,
+    "detail": "1:00:00"
+  },
+  {
+    "name": "drag: nothing is sent before release",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "release: one seek to the dragged position",
+    "ok": true,
+    "detail": "[{\"sessionId\":\"mock-session-series\",\"action\":\"seek\",\"positionMs\":3600000}]"
+  },
+  {
+    "name": "release: thumb continues from the new position",
+    "ok": true,
+    "detail": "1:00:02"
+  },
+  {
+    "name": "touch: the thumb follows the finger",
+    "ok": true,
+    "detail": "0.250109409190372"
+  },
+  {
+    "name": "touch: release sends one more seek near the finger",
+    "ok": true,
+    "detail": "[3600000,1143000]"
+  },
+  {
+    "name": "−10 / +10 are seekBy",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "audio: unsupported track cannot be chosen",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "back closes the track sheet, stays on \"Now\"",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "subtitles off sends trackId null",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "next episode",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "stop confirm: touch targets >= 44",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "name": "stop: nothing sent before confirmation",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "stop carries confirmed: true",
+    "ok": true,
+    "detail": "{\"id\":\"332dde2b-f48b-4a81-985a-7d34f06ae53b\",\"type\":\"playback.command\",\"args\":{\"sessionId\":\"mock-session-next-4\",\"action\":\"stop\"},\"expectedProfileRevision\":1,\"confirmed\":true}"
+  },
+  {
+    "name": "now empty: touch targets >= 44",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "name": "\"Find a movie\" opens search",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "movie: next episode is unavailable",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "stale session: the screen shows the new playback",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "offline: player data stays",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "preparing: nothing wider than the viewport",
+    "ok": true,
+    "detail": "{\"wide\":0,\"out\":[]}"
+  },
+  {
+    "name": "preparation ends with the player",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "failed launch is shown and dismissed",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "manual choice on the TV is told",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "now long 360: nothing wider than the viewport",
+    "ok": true,
+    "detail": "{\"wide\":0,\"out\":[]}"
+  },
+  {
+    "name": "now long 360: no title is cut inside a word",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "name": "mine: nothing wider than the viewport",
+    "ok": true,
+    "detail": "{\"wide\":0,\"out\":[]}"
+  },
+  {
+    "name": "mine: touch targets >= 44",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "name": "mine: no title is cut inside a word",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "name": "mine: new episode line",
+    "ok": true,
+    "detail": "С2 Э1 · вышла 3 дня назад"
+  },
+  {
+    "name": "mine: continue card 200 × 113",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "mine: poster 48 × 72",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "mine history: touch targets >= 44",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "name": "history: nothing removed before confirmation",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "confirm keeps the page locked",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "back closes the confirmation, stays on \"Mine\"",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "history.remove carries confirmed: true",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "mark watched goes without confirmation",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "a row opens the card",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "back returns to \"Mine\"",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "offline: rows stay",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "empty: no \"continue\" section",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "mine long 360: nothing wider than the viewport",
+    "ok": true,
+    "detail": "{\"wide\":0,\"out\":[]}"
+  },
+  {
+    "name": "mine long 360: no title is cut inside a word",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "name": "no profile: the sheet opens from the state",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "profile: nothing wider than the viewport",
+    "ok": true,
+    "detail": "{\"wide\":0,\"out\":[]}"
+  },
+  {
+    "name": "profile: touch targets >= 44",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "name": "profile: no title is cut inside a word",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "name": "profile: current has a check, protected has a lock",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "profile: switch waits for four digits",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "wrong PIN: digits are emptied",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "wrong PIN: the profile stays",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "back closes the sheet, stays on \"Mine\"",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "reopened sheet has no digits",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "lock counts down",
+    "ok": true,
+    "detail": "Слишком много попыток. Повторите через 0:30 -> Слишком много попыток. Повторите через 0:28"
+  },
+  {
+    "name": "locked: switch and field are unavailable",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "profile changed on the TV: sheet closes, data is read again",
+    "ok": true,
+    "detail": "1 -> 2"
+  },
+  {
+    "name": "after that \"Back\" does not leave the page",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "switch carries the profile revision and the PIN",
+    "ok": true,
+    "detail": "{\"rev\":2}"
+  },
+  {
+    "name": "PIN is not left in the page",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "profile 360: nothing wider than the viewport",
+    "ok": true,
+    "detail": "{\"wide\":0,\"out\":[]}"
+  },
+  {
+    "name": "settings: nothing wider than the viewport",
+    "ok": true,
+    "detail": "{\"wide\":0,\"out\":[]}"
+  },
+  {
+    "name": "settings: touch targets >= 44",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "name": "settings: no title is cut inside a word",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "name": "settings: profiles first, then the TV order",
+    "ok": true,
+    "detail": "[\"Профили | 3 · на ТВ сейчас Профиль 1\",\"Каталог | Свой прокси TMDB\",\"Поиск раздач | Подключено\",\"TorrServer | Нужен пароль\",\"Воспроизведение | 1080p · Дубляж, Многоголосый (ПМ)\",\"Синхронизация | Не подключена\",\"Интерфейс | Заставка: Через 5 мин · Русский\"]"
+  },
+  {
+    "name": "settings: TorrServer asks for the password",
+    "ok": true,
+    "detail": "TorrServer | Нужен пароль"
+  },
+  {
+    "name": "settings: values are named, not coded",
+    "ok": true,
+    "detail": "Воспроизведение | 1080p · Дубляж, Многоголосый (ПМ)"
+  },
+  {
+    "name": "settings: phone remote is absent, with a note",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "\"Profiles\" opens the switch sheet",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "back from a section returns to the list",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "torrserver: touch targets >= 44",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "name": "save is inactive without changes",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "fields come from the schema",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "torrserver: nothing wider than the viewport",
+    "ok": true,
+    "detail": "{\"wide\":0,\"out\":[]}"
+  },
+  {
+    "name": "typed password makes \"Save\" active",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "offline: typed password is kept",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "back online: typed password is still there",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "after secret.set: no value in the DOM or any storage",
+    "ok": true,
+    "detail": "{\"dom\":false,\"store\":false}"
+  },
+  {
+    "name": "after secret.set: the field reads \"set · replace\"",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "secret.set was sent once with the value",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "no settings.update carried the secret",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "replace: an empty input",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "clear: nothing sent before confirmation",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "secret.clear carries confirmed: true",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "address is normalised by the TV",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "playback: touch targets >= 44",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "name": "playback: nothing wider than the viewport",
+    "ok": true,
+    "detail": "{\"wide\":0,\"out\":[]}"
+  },
+  {
+    "name": "generic form sends only changed values with their JSON types",
+    "ok": true,
+    "detail": "{\"playback.frameRateAuto\":false,\"autopick.quality\":\"UHD_4K\",\"autopick.voices\":[\"DUB\",\"MVO\",\"ORIGINAL\"],\"autopick.minSeeders\":10}"
+  },
+  {
+    "name": "sync: the provider page opens, the code is shown, no opener",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "sync.connect goes to google-drive",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "settings en: nothing wider than the viewport",
+    "ok": true,
+    "detail": "{\"wide\":0,\"out\":[]}"
+  },
+  {
+    "name": "playback en 360: nothing wider than the viewport",
+    "ok": true,
+    "detail": "{\"wide\":0,\"out\":[]}"
+  },
+  {
+    "name": "settings 360: nothing wider than the viewport",
+    "ok": true,
+    "detail": "{\"wide\":0,\"out\":[]}"
+  },
+  {
+    "name": "console: no errors or warnings of the app",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "name": "console: the secret and the PIN never appear",
+    "ok": true,
+    "detail": ""
+  }
+]

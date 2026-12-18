@@ -1,0 +1,6 @@
+{
+  "type": "session.revoked",
+  "data": {
+    "reason": "revoked"
+  }
+}

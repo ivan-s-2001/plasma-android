@@ -1,0 +1,21 @@
+.idea/
+.gradle/
+.kotlin/
+**/build/
+local.properties
+.env
+.env.*
+*.jks
+*.keystore
+*.hprof
+captures/
+.orchestration/
+build-artifacts/
+remote-web/node_modules/
+remote-web/dist/
+
+# Stray root-level pnpm artefacts created in worktrees (remote-web has its own)
+/node_modules/
+/package.json
+/pnpm-lock.yaml
+local/

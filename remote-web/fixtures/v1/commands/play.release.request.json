@@ -1,0 +1,16 @@
+{
+  "id": "00000000-0000-4000-8000-000000000002",
+  "type": "play.release",
+  "args": {
+    "mediaKey": "tmdb:tv:100",
+    "releaseId": "fixture-release",
+    "sourceId": "fixture-source",
+    "infoHash": "0123456789abcdef0123456789abcdef01234567",
+    "fileId": "engine-file-3",
+    "episode": {
+      "season": 1,
+      "episode": 1
+    }
+  },
+  "expectedProfileRevision": 4294967297
+}

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cloud off (24 × 24 stroke 2, round caps), макет sync-indicator-failed.html; tinted by Icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M22.61,16.95A5,5 0,0 0,18 10h-1.26a8,8 0,0 0,-7.05 -6M5,5a8,8 0,0 0,4 15h9a5,5 0,0 0,1.7 -0.3M2,2l20,20" />
+</vector>

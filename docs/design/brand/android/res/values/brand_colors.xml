@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plasma TV brand asset. Generated; source geometry: brand/src/*.svg -->
+<resources>
+    <color name="plasma_background">#FF0A0A0F</color>
+    <color name="plasma_splash_background">#FF0A0A0F</color>
+    <color name="plasma_accent">#FFA46BFF</color>
+    <color name="plasma_hot">#FFFF4D9D</color>
+</resources>

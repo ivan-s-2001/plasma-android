@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="files_correct">Correct episode</string>
+    <string name="files_assign">Assign episode</string>
+    <string name="files_play_file">Play as file</string>
+    <string name="files_multi_hint">Select multiple episodes if this file contains them in order</string>
+    <string name="files_load_failed">Could not load episodes</string>
+    <string name="files_no_catalog_episodes">No catalog episodes for this season</string>
+    <string name="files_select">Select episodes</string>
+    <string name="files_selected">Selected: %1$s</string>
+    <string name="files_mapping_failed">Could not save the episode mapping</string>
+    <string name="files_assign_action">Assign</string>
+    <string name="files_unassign">Clear mapping</string>
+    <string name="files_episode_number">Episode %1$d</string>
+    <string name="files_existing_file">File already assigned · %1$s</string>
+    <string name="files_uncheck">Deselect</string>
+    <string name="files_check">Select</string>
+    <string name="files_episodes">Episodes in torrent</string>
+    <string name="files_title">Torrent files</string>
+    <string name="files_hold">Hold OK to assign an episode</string>
+    <string name="files_unknown_hint">Season or episode unclear. Press OK to assign an episode or play the file.</string>
+    <string name="files_no_video">No videos in this torrent</string>
+    <string name="files_choose_release">Go back and choose another release.</string>
+    <string name="files_back_to_releases">Back to releases</string>
+    <string name="files_sample">Sample</string>
+    <string name="files_samples">Samples (%1$d)</string>
+    <string name="files_subtitles">subtitles (%1$d)</string>
+    <string name="files_hide">hide</string>
+    <string name="files_show">show</string>
+    <string name="files_unrecognized">Unrecognized</string>
+    <string name="files_bonus">Extras</string>
+    <string name="files_specials">Specials</string>
+    <string name="files_season_number">Season %1$d</string>
+    <string name="files_episode_range">Episodes %1$s</string>
+    <string name="files_episode_label">Episode %1$s</string>
+    <string name="files_review">Check episode</string>
+    <string name="files_sample_tag">sample</string>
+    <string name="files_assign_hint">Assign a season and episode to track episode progress.</string>
+    <string name="files_assigned_elsewhere">This episode is assigned to another file</string>
+    <string name="files_conflict">Another file matches the same episode</string>
+    <string name="files_multiple_seasons">Filename contains two seasons</string>
+    <string name="files_unknown_season">Could not identify the season</string>
+    <string name="files_ambiguous">Ambiguous episode number</string>
+    <string name="files_no_number">No episode number in filename</string>
+    <plurals name="files_seasons">
+        <item quantity="one">%1$d season</item>
+        <item quantity="other">%1$d seasons</item>
+    </plurals>
+</resources>

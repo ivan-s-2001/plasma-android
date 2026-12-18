@@ -1,0 +1,108 @@
+package app.plasmatv.engine.embedded
+
+import android.app.*
+import android.content.Intent
+import android.os.*
+import android.util.Log
+import app.plasmatv.core.model.source.InfoHash
+import app.plasmatv.core.model.torrent.*
+import com.nuvio.engine.*
+import java.io.File
+import kotlinx.coroutines.*
+import kotlin.time.Duration.Companion.milliseconds
+
+/** All JNI handles live here. The AIDL boundary remains valid with android:process=":torrent". */
+class EmbeddedEngineService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val sessions = EmbeddedServiceSessions(scope, ::foreground)
+    private val binder = object : IEngine.Stub() {
+        override fun call(operation: String, arguments: Bundle, torrent: ParcelFileDescriptor?): Bundle = runBlocking(Dispatchers.IO) {
+            try {
+                guarded { dispatch(operation, arguments, torrent) }
+            } catch (e: TorrentEngineException) {
+                Bundle().apply { putString("error", EmbeddedRpcErrors.encode(e.error)) }
+            }
+        }
+    }
+    override fun onBind(intent: Intent) = binder
+
+    private suspend fun dispatch(op: String, a: Bundle, torrent: ParcelFileDescriptor?): Bundle {
+        val result = Bundle()
+        if (op == "probe") { result.putString("version", NuvioEngine.version); return result }
+        if (op == "open") {
+            val hash = InfoHash.parse(requireNotNull(a.getString("hash")))
+                ?: throw TorrentEngineException(TorrentEngineError.UnsupportedLocator)
+            val bytes = torrent?.let { descriptor ->
+                ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    while (output.size() <= 4 * 1024 * 1024) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                    }
+                    output.toByteArray() }
+                    .also { require(it.size <= 4 * 1024 * 1024) }
+            }
+            val token = sessions.open(hash, a.getString("magnet"), bytes) {
+                val data = File(filesDir, "torrent-engine").apply { mkdirs() }
+                val cache = File(cacheDir, "torrent-engine").apply { mkdirs() }
+                val payload = EmbeddedPayloadCache(cache)
+                payload.clear()
+                val config = embeddedEngineConfig(data, cache, a.engineOptions())
+                Log.i("PlasmaEngine", "create storage=${config.storageMode} memory=${config.memoryStorageCapacityBytes} " +
+                    "disk=${config.diskCacheCapacityBytes} profile=${config.torrentProfile} upload=${config.uploadMode} " +
+                    "mapping=${config.enablePortMapping}")
+                NuvioNative(NuvioEngine.create(config), payload)
+            }
+            result.putString("session", token)
+            return result
+        }
+        val token = a.getString("session")
+        if (op == "close") {
+            sessions.close(token)
+            return result
+        }
+        val session = sessions.get(token)
+        when (op) {
+            "files" -> {
+                val metadata = session.awaitMetadata(a.getLong("timeout").coerceIn(1, 120_000).milliseconds)
+                // Keep Binder transactions below 1 MiB even for very large torrents.
+                val page = metadata.files.drop(a.getInt("offset")).take(FILE_PAGE_SIZE)
+                result.putIntArray("ids", page.map { it.id.value }.toIntArray())
+                result.putStringArray("paths", page.map { it.path }.toTypedArray())
+                result.putLongArray("sizes", page.map { it.sizeBytes }.toLongArray())
+            }
+            "prepare" -> {
+                val stream = session.prepare(TorrentFileId(a.getInt("file")))
+                result.putString("uri", stream.uri); result.putLong("size", stream.sizeBytes)
+            }
+            "stats" -> {
+                val stats = session.stats()
+                result.putString("state", stats.state.name)
+                stats.totalPeers?.let { result.putInt("totalPeers", it) }
+                stats.activePeers?.let { result.putInt("activePeers", it) }
+                stats.connectedSeeders?.let { result.putInt("seeders", it) }
+                stats.downloadSpeedBytesPerSecond?.let { result.putDouble("speed", it) }
+                stats.preloadedBytes?.let { result.putLong("preloaded", it) }
+            }
+            "stop" -> session.stopPrepared(requireNotNull(a.getString("uri")))
+            else -> error("Unknown engine operation")
+        }
+        return result
+    }
+
+    private suspend fun foreground(active: Boolean) = withContext(Dispatchers.Main) {
+        if (!active) { stopForeground(STOP_FOREGROUND_REMOVE); return@withContext }
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel("torrent-engine", getString(R.string.engine_notification), NotificationManager.IMPORTANCE_LOW))
+        startForeground(1601, Notification.Builder(this@EmbeddedEngineService, "torrent-engine")
+            .setContentTitle(getString(R.string.engine_notification))
+            .setSmallIcon(android.R.drawable.stat_sys_download).setOngoing(true).build())
+    }
+    override fun onDestroy() {
+        scope.cancel()
+        CoroutineScope(Dispatchers.IO).launch { sessions.destroy() }
+        super.onDestroy()
+    }
+}

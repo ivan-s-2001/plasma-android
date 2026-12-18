@@ -1,0 +1,56 @@
+{
+  "epoch": "fixture-epoch",
+  "sequence": 4294967297,
+  "type": "playback.state",
+  "data": {
+    "playback": {
+      "sessionId": "fixture-playback",
+      "media": {
+        "mediaKey": "tmdb:tv:100",
+        "type": "tv",
+        "title": "Очень длинное русское название: путешествие сквозь вселенную 🚀",
+        "year": 1,
+        "posterUrl": "https://example.invalid/fixture.jpg",
+        "progress": {
+          "positionMs": 1,
+          "durationMs": 1,
+          "watched": true,
+          "updatedAtMs": 1
+        },
+        "tmdbRating": 1.0
+      },
+      "episode": {
+        "season": 1,
+        "episode": 1
+      },
+      "episodeTitle": "fixture-episodeTitle",
+      "positionMs": 1,
+      "durationMs": 1,
+      "paused": true,
+      "audio": [
+        {
+          "id": "audio-1",
+          "label": "fixture-label",
+          "language": "ru",
+          "selected": true,
+          "supported": true
+        }
+      ],
+      "subtitles": [
+        {
+          "id": "subtitles-1",
+          "label": "fixture-label",
+          "language": "ru",
+          "selected": true,
+          "supported": true
+        }
+      ],
+      "stats": {
+        "bufferMs": 1,
+        "downloadBytesPerSecond": 1,
+        "seeds": 1
+      },
+      "backdropUrl": "https://example.invalid/fixture.jpg"
+    }
+  }
+}

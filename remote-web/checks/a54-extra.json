@@ -1,0 +1,17 @@
+[
+  {
+    "command": "./gradlew :app-tv:assembleDebug --offline",
+    "exit": 0,
+    "seconds": 8.24
+  },
+  {
+    "command": "./gradlew :app-tv:assembleDebug",
+    "exit": 0,
+    "seconds": 2.02
+  },
+  {
+    "command": "./gradlew :app-tv:assembleDebug",
+    "exit": 0,
+    "seconds": 1.54
+  }
+]

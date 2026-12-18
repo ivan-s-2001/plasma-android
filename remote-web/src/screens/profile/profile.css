@@ -1,0 +1,32 @@
+/* Sizes are the phone-profile mockup (px / 2). */
+.sheet.panel.profile-sheet { padding: 10px 16px calc(32px + env(safe-area-inset-bottom, 0px)); max-height: 92dvh; background: var(--Surface1); }
+.profile-sheet > .sheet-handle { width: 48px; height: 5px; margin-bottom: 14px; }
+.sheet.panel.profile-sheet h2 { margin: 0 4px 4px; }
+.profile-sheet > .panel-text { margin: 0 4px 12px; font-size: 12px; line-height: 16px; }
+.sheet-layer:has(.profile-sheet) .sheet-dim { background: color-mix(in srgb, var(--Bg) 70%, transparent); }
+.profiles { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.profiles li { border-radius: 14px; }
+.profiles li.chosen { background: var(--Surface2); }
+.profile-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 12px; background: none; border-radius: 14px; text-align: left; }
+.profile-text { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: break-word; }
+.profile-text > span { font-size: 16px; line-height: 20px; font-weight: 600; }
+.profile-text small { font-size: 12px; line-height: 15px; color: var(--TextTertiary); }
+.icon.profile-check { flex: none; color: var(--Plasma); }
+.icon.profile-lock { flex: none; width: 16px; height: 16px; color: var(--TextTertiary); }
+.pin { display: flex; flex-direction: column; gap: 8px; padding: 4px 12px 14px 64px; font-size: 12px; line-height: 15px; font-weight: 500; color: var(--TextSecondary); overflow-wrap: break-word; }
+.pin-box { position: relative; align-self: flex-start; }
+.pin input { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; background: transparent; color: transparent; caret-color: transparent; font-size: 16px; z-index: 1; }
+.pin input:focus-visible { outline: none; }
+.pin input::selection { background: transparent; }
+.pin-cells { display: flex; gap: 8px; }
+.pin-cell { display: grid; place-items: center; width: 48px; height: 56px; border: 1.5px solid transparent; border-radius: 10px; background: var(--Surface3); }
+.pin-box:focus-within .pin-cell.active { border-color: var(--Plasma); }
+.pin-cells.wrong .pin-cell { border-color: var(--Danger); }
+.pin-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--TextPrimary); }
+.profile-error { margin: 8px 4px 0; }
+.profile-sheet .panel-actions { padding: 14px 0 0; }
+.profile-note { margin: 12px 4px 0; font-size: 11px; line-height: 15px; color: var(--TextTertiary); }
+.profile-management { margin-top: 20px; }
+.profile-management form { display: flex; flex-direction: column; gap: 12px; }
+.profile-management label { display: flex; flex-direction: column; gap: 8px; }
+.profile-management .field { min-height: 44px; padding: 10px 12px; border-radius: 10px; background: var(--Surface3); color: var(--TextPrimary); }

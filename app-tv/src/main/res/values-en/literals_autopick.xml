@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autopick_capabilities">Could not check which video formats this TV supports.</string>
+    <string name="autopick_no_releases">No releases found.</string>
+    <string name="autopick_no_episode">No releases contain season %1$d, episode %2$d.</string>
+    <string name="autopick_no_season">No releases contain season %1$d.</string>
+    <string name="autopick_no_matching_season">No releases contain the requested season.</string>
+    <string name="autopick_failure_hdr_off">Only HDR or Dolby Vision releases are available, and both are disabled in settings.</string>
+    <string name="autopick_formats">This TV cannot play the available releases.</string>
+    <string name="autopick_formats_list">This TV cannot play the available formats: %1$s.</string>
+    <string name="autopick_failure_seeders">Matching releases have fewer than %1$d seeders.</string>
+    <string name="autopick_failure_seeders_best">Matching releases have fewer than %1$d seeders (best: %2$d).</string>
+</resources>

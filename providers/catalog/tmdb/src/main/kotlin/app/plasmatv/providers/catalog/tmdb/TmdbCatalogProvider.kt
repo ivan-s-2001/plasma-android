@@ -1,0 +1,505 @@
+package app.plasmatv.providers.catalog.tmdb
+
+import app.plasmatv.core.model.media.MediaPerson
+import app.plasmatv.core.model.media.MediaCollection
+import app.plasmatv.core.model.media.Artwork
+import app.plasmatv.core.model.media.CatalogCapability
+import app.plasmatv.core.model.media.CatalogError
+import app.plasmatv.core.model.media.CatalogFilter
+import app.plasmatv.core.model.media.CatalogSort
+import app.plasmatv.core.model.media.Genre
+import app.plasmatv.core.model.media.CatalogException
+import app.plasmatv.core.model.media.CatalogProvider
+import app.plasmatv.core.model.media.CatalogSection
+import app.plasmatv.core.model.media.DeferredCollectionCatalog
+import app.plasmatv.core.model.media.EpisodeRef
+import app.plasmatv.core.model.media.EpisodeSummary
+import app.plasmatv.core.model.media.MediaDetails
+import app.plasmatv.core.model.media.MediaId
+import app.plasmatv.core.model.media.MediaSummary
+import app.plasmatv.core.model.media.MediaType
+import app.plasmatv.core.model.media.Page
+import app.plasmatv.core.model.media.Rating
+import app.plasmatv.core.model.media.SeasonSummary
+import app.plasmatv.core.model.media.Subgenre
+import app.plasmatv.core.model.recommendations.CollectionSource
+import app.plasmatv.core.model.recommendations.RelatedTitlesSource
+import app.plasmatv.core.network.BodyTooLargeException
+import app.plasmatv.core.network.execute
+import app.plasmatv.core.network.readUtf8Limited
+import java.io.IOException
+import java.io.InterruptedIOException
+import java.time.LocalDate
+import java.util.Locale
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+
+/** TMDB endpoint settings. [credential] (v3 key or v4 token) is a secret, excluded from [toString]. */
+class TmdbConfig(
+    val credential: String,
+    apiBaseUrl: HttpUrl = "https://api.themoviedb.org/3/".toHttpUrl(),
+    imageBaseUrl: HttpUrl = "https://image.tmdb.org/t/p/".toHttpUrl(),
+    val language: String = "ru-RU",
+    val region: String = DEFAULT_REGION,
+    proxyUrl: String = "",
+) {
+    private val proxy = proxyUrl.takeIf { it.isNotBlank() }?.toHttpUrl()?.newBuilder()
+        ?.username("")?.password("")?.query(null)?.fragment(null)?.build()
+    val apiBaseUrl: HttpUrl = proxy?.let { proxyBase(it, "3/") } ?: apiBaseUrl
+    val imageBaseUrl: HttpUrl = proxy?.let { proxyBase(it, "t/p/") } ?: imageBaseUrl
+
+    private fun proxyBase(url: HttpUrl, suffix: String): HttpUrl =
+        (url.toString().trimEnd('/') + "/" + suffix).toHttpUrl()
+
+    /** v4 read access tokens are JWTs; v3 keys are 32 hex characters. */
+    internal val isBearer: Boolean get() = credential.startsWith("eyJ")
+
+    companion object {
+        /** Region of the regional lists (now playing, popular, top); not a setting yet. */
+        const val DEFAULT_REGION = "RU"
+    }
+
+    override fun toString(): String = "TmdbConfig(apiHost=${apiBaseUrl.host}, imageHost=${imageBaseUrl.host}, language=$language, credential=<redacted>)"
+}
+
+/**
+ * Both genre lists kept on the device: [read] gives the saved JSON and when it was saved (epoch ms), [write] replaces it.
+ * Genre names change very rarely, and every row of the home screen needs them before its first card.
+ */
+interface TmdbGenreStore {
+    suspend fun read(): Pair<String, Long>?
+    suspend fun write(json: String, atMs: Long)
+}
+
+/** [CatalogProvider] over TMDB API v3. Genre names are cached per process after the first list request. */
+class TmdbCatalogProvider(
+    private val config: TmdbConfig,
+    private val client: OkHttpClient,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val clock: java.time.Clock = java.time.Clock.systemDefaultZone(),
+    private val genreStore: TmdbGenreStore? = null,
+) : DeferredCollectionCatalog, RelatedTitlesSource, CollectionSource {
+
+    override val capabilities = setOf(CatalogCapability.DISCOVER, CatalogCapability.GENRES, CatalogCapability.EPISODES, CatalogCapability.SUBGENRES)
+
+    private val genreLock = Mutex()
+    @Volatile private var genres: Map<MediaType, Map<Int, String>>? = null
+
+    override fun homeSections(): List<CatalogSection> = SECTIONS.map { definition ->
+        val section = definition.section
+        if (!config.language.startsWith("en")) section
+        else section.copy(title = ENGLISH_SECTION_TITLES[section.id] ?: section.title)
+    }
+
+    override val searchSuggestionsSectionId: String = "trending"
+
+    override suspend fun searchSuggestions(page: Int) = section(searchSuggestionsSectionId, page)
+
+    override suspend fun section(sectionId: String, page: Int): Page<MediaSummary> {
+        val def = SECTIONS.firstOrNull { it.section.id == sectionId }
+            ?: throw CatalogException(CatalogError.NotFound)
+        val names = genreNames()
+        val url = api(def.path) {
+            addQueryParameter("page", page.coerceIn(1, MAX_TMDB_PAGES).toString())
+            if (def.regional) addQueryParameter("region", config.region)
+            def.params(this, LocalDate.now(clock), clock.zone.id)
+        }
+        val dto = get(url, TmdbPage.serializer())
+        val items = dto.results.mapNotNull { item ->
+            val type = def.section.type ?: when (item.mediaType) {
+                "movie" -> MediaType.MOVIE
+                "tv" -> MediaType.SERIES
+                else -> null // people in trending/all
+            } ?: return@mapNotNull null
+            item.toSummary(type, names[type].orEmpty())
+        }
+        return Page(items, dto.page, dto.totalPages.coerceAtMost(MAX_TMDB_PAGES))
+    }
+
+    /**
+     * Light request for the recommendations of one title: page 1 of `/recommendations` (up to 20, most
+     * relevant first), `/similar` when that is empty. No card data is requested (docs/29-recommendations.md).
+     */
+    override suspend fun related(id: MediaId): List<MediaSummary> {
+        val tmdbId = requireTmdb(id)
+        val names = genreNames()[id.type].orEmpty()
+        suspend fun page(kind: String) = get(api("${id.type.key}/$tmdbId/$kind") { addQueryParameter("page", "1") }, TmdbPage.serializer())
+            .results.map { it.toSummary(id.type, names) }
+        return page("recommendations").ifEmpty { page("similar") }
+    }
+
+    /** Collection of a movie: `belongs_to_collection` of the plain movie request, one request; series have none. */
+    override suspend fun collectionIdOf(id: MediaId): Long? {
+        if (id.type != MediaType.MOVIE) return null
+        return get(api("movie/${requireTmdb(id)}") {}, TmdbDetails.serializer()).collection?.id
+    }
+
+    /** All films of a collection, one request. */
+    override suspend fun collection(collectionId: Long): MediaCollection {
+        val data = get(api("collection/$collectionId") {}, TmdbCollection.serializer())
+        return MediaCollection(
+            data.id,
+            data.name,
+            data.parts.map { it.toSummary(MediaType.MOVIE, emptyMap()) }.sortedBy { it.year ?: Int.MAX_VALUE },
+        )
+    }
+
+    /** All films of a collection, one request. */
+    override suspend fun partsOf(collectionId: Long): List<MediaId> =
+        collection(collectionId).parts.map { it.id }
+
+    override suspend fun imdbId(id: MediaId): String? {
+        val tmdbId = requireTmdb(id)
+        return get(api("${id.type.key}/$tmdbId/external_ids") {}, TmdbExternalIds.serializer()).imdbId?.takeIf { IMDB_ID.matches(it) }
+    }
+
+    override suspend fun details(id: MediaId): MediaDetails = detailsInternal(id, resolveCollection = true)
+
+    override suspend fun detailsWithoutCollection(id: MediaId): MediaDetails = detailsInternal(id, resolveCollection = false)
+
+    private suspend fun detailsInternal(id: MediaId, resolveCollection: Boolean): MediaDetails {
+        val tmdbId = requireTmdb(id)
+        val isSeries = id.type == MediaType.SERIES
+        val ratings = if (isSeries) "content_ratings" else "release_dates"
+        val url = api("${id.type.key}/$tmdbId") { addQueryParameter("append_to_response", "external_ids,credits,recommendations,$ratings,images") }
+        val d = get(url, TmdbDetails.serializer())
+        val title = (if (isSeries) d.name else d.title).orEmpty()
+        val original = if (isSeries) d.originalName else d.originalTitle
+        val date = parseDate(if (isSeries) d.firstAirDate else d.releaseDate)
+        val collection = d.collection?.let { reference ->
+            if (!resolveCollection) MediaCollection(reference.id, reference.name, emptyList())
+            else try {
+                collection(reference.id)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: CatalogException) { MediaCollection(reference.id, reference.name, emptyList()) }
+        }
+        return MediaDetails(
+            summary = MediaSummary(
+                id = id,
+                title = title.ifBlank { original.orEmpty() },
+                originalTitle = original?.takeIf { it != title && it.isNotBlank() },
+                year = date?.year,
+                overview = d.overview?.takeIf { it.isNotBlank() },
+                genres = d.genres.map { it.name.capitalized() },
+                rating = rating(d.voteAverage, d.voteCount),
+                artwork = Artwork(image(d.posterPath, POSTER), image(d.backdropPath, BACKDROP)),
+            ),
+            studios = d.productionCompanies.map { it.name.trim() }.filter(String::isNotEmpty).distinct(),
+            ageRating = if (isSeries) {
+                d.contentRatings?.results?.firstOrNull { it.region == config.region && it.rating.isNotBlank() }?.rating?.trim()
+            } else {
+                d.releaseDates?.results?.firstOrNull { it.region == config.region }?.releases
+                    ?.filter { it.certification.isNotBlank() }
+                    ?.minByOrNull { if (it.type == 3) 0 else 1 }?.certification?.trim()
+            },
+            releaseDate = date,
+            originalLanguage = d.originalLanguage?.takeIf(String::isNotBlank),
+            runtimeMinutes = d.runtime?.takeIf { it > 0 } ?: d.episodeRunTime.firstOrNull { it > 0 },
+            tagline = d.tagline?.takeIf { it.isNotBlank() },
+            imdbId = (d.externalIds?.imdbId ?: d.imdbId)?.takeIf { IMDB_ID.matches(it) },
+            countries = d.productionCountries.mapNotNull { country ->
+                country.iso?.let { Locale.Builder().setRegion(it).build().getDisplayCountry(Locale.forLanguageTag(config.language)) }
+                    ?.takeIf { it.isNotBlank() } ?: country.name
+            }.ifEmpty { d.originCountry },
+            people = d.credits?.let { c ->
+                (c.crew.filter { it.job == "Director" } + c.cast + c.crew.filter { it.job in listOf("Writer", "Screenplay", "Original Music Composer", "Director of Photography") })
+                    .distinctBy { it.name }.take(20).map { person ->
+                        MediaPerson(person.name, person.character?.takeIf { it.isNotBlank() } ?: when(person.job) {
+                            "Director" -> "Режиссёр"; "Writer", "Screenplay" -> "Сценарий"
+                            "Original Music Composer" -> "Композитор"; "Director of Photography" -> "Оператор"; else -> person.job.orEmpty()
+                        }, image(person.profilePath, POSTER))
+                    }
+            }.orEmpty(),
+            recommendations = d.recommendations?.results?.map {
+                val recGenres = genres?.get(id.type).orEmpty() + d.genres.associate { g -> g.id to g.name.capitalized() }
+                it.toSummary(id.type, recGenres)
+            }.orEmpty(),
+            collection = collection,
+            seasons = d.seasons.map {
+                SeasonSummary(
+                    number = it.seasonNumber,
+                    name = it.name ?: if (config.language.startsWith("en")) "Season ${it.seasonNumber}" else "Сезон ${it.seasonNumber}",
+                    episodeCount = it.episodeCount,
+                    airDate = parseDate(it.airDate),
+                    posterUrl = image(it.posterPath, POSTER),
+                )
+            },
+            lastAiredEpisode = if (isSeries) d.lastEpisodeToAir?.toSummary(id) else null,
+            titleLogoUrl = titleLogo(d.images),
+        )
+    }
+
+    /** The logo of the catalog language with the most votes; null when the language has none (ДС 8.2, 8.7). */
+    private fun titleLogo(images: TmdbImages?): String? {
+        val language = config.language.substringBefore('-')
+        return image(images?.logos?.filter { it.language.equals(language, ignoreCase = true) }
+            ?.maxByOrNull { it.voteCount ?: 0 }?.filePath, LOGO)
+    }
+
+    override suspend fun episodes(series: MediaId, season: Int): List<EpisodeSummary> {
+        val tmdbId = requireTmdb(series)
+        require(series.type == MediaType.SERIES) { "not a series" }
+        val dto = get(api("tv/$tmdbId/season/$season") {}, TmdbSeasonDetails.serializer())
+        return dto.episodes.mapNotNull { it.toSummary(series) }
+    }
+
+    private fun TmdbEpisode.toSummary(series: MediaId): EpisodeSummary? {
+        if (episodeNumber < 1 || seasonNumber < 0) return null
+        return EpisodeSummary(
+            ref = EpisodeRef(series, seasonNumber, episodeNumber),
+            name = name?.takeIf { n -> n.isNotBlank() } ?: if (config.language.startsWith("en")) "Episode $episodeNumber" else "Серия $episodeNumber",
+            overview = overview?.takeIf { o -> o.isNotBlank() },
+            airDate = parseDate(airDate),
+            runtimeMinutes = runtime?.takeIf { r -> r > 0 },
+            stillUrl = image(stillPath, STILL),
+        )
+    }
+
+    override suspend fun genres(type: MediaType): List<Genre> =
+        genreNames()[type].orEmpty().map { (id, name) -> Genre(id.toString(), name) }
+
+    /** Built-in curated rows (no network); Russian by default, English (capitalized, like genre names) for an en* catalog language. */
+    override suspend fun subgenres(type: MediaType, genreId: String): List<Subgenre> {
+        val genre = genreId.toIntOrNull() ?: return emptyList()
+        val english = config.language.startsWith("en")
+        return TmdbSubgenres.rows(type, genre).map { row ->
+            Subgenre(row.id.toString(), genre.toString(), if (english) row.nameEn.capitalized() else row.nameRu)
+        }
+    }
+
+    override suspend fun discover(filter: CatalogFilter, page: Int): Page<MediaSummary> {
+        val movie = filter.type == MediaType.MOVIE
+        val dateField = if (movie) "primary_release_date" else "first_air_date"
+        // The subgenre set is built in: an unknown id is a contract error before any network request or key check.
+        val subgenreKeywords = filter.subgenreId?.let { subgenreId ->
+            TmdbSubgenres.keywordsOf(filter.type, filter.genreId?.toIntOrNull(), subgenreId)
+                ?: throw CatalogException(CatalogError.NotFound)
+        }
+        val names = genreNames()
+        val url = api("discover/${filter.type.key}") {
+            addQueryParameter("page", page.coerceIn(1, MAX_TMDB_PAGES).toString())
+            addQueryParameter("include_adult", "false")
+            filter.genreId?.toIntOrNull()?.let { addQueryParameter("with_genres", it.toString()) }
+            // A subgenre is the provider's curated keyword set; an unknown id was already rejected above.
+            subgenreKeywords?.let { addQueryParameter("with_keywords", TmdbSubgenres.withKeywordsParameter(it)) }
+            filter.yearFrom?.let { addQueryParameter("$dateField.gte", "%04d-01-01".format(it)) }
+            // Never list unreleased titles under «newest»; an explicit year range still applies.
+            val upper = filter.yearTo?.let { "%04d-12-31".format(it) }
+                ?: LocalDate.now(clock).toString().takeIf { filter.sort == CatalogSort.NEWEST }
+            upper?.let { addQueryParameter("$dateField.lte", it) }
+            filter.country?.takeIf { it.matches(Regex("[A-Z]{2}")) }?.let { addQueryParameter("with_origin_country", it) }
+            filter.minRating?.takeIf { it > 0 && it <= 10 }?.let { addQueryParameter("vote_average.gte", "%.1f".format(java.util.Locale.ROOT, it)) }
+            // with_runtime.* of discover/tv filters by episode runtime.
+            filter.runtimeFrom?.takeIf { it > 0 }?.let { addQueryParameter("with_runtime.gte", it.toString()) }
+            filter.runtimeTo?.takeIf { it > 0 }?.let { addQueryParameter("with_runtime.lte", it.toString()) }
+            when (filter.sort) {
+                // The personal order is built by the app; the provider only supplies the popular pool.
+                CatalogSort.POPULAR, CatalogSort.FOR_YOU -> addQueryParameter("sort_by", "popularity.desc")
+                CatalogSort.RATING -> addQueryParameter("sort_by", "vote_average.desc")
+                CatalogSort.NEWEST -> addQueryParameter("sort_by", "$dateField.desc")
+            }
+            // Without a vote floor a rating top or a rating filter is full of titles with three 10/10 votes
+            // (docs/11-decisions.md «Каталог и поиск»: 300 for movies, 150 for series).
+            if (filter.sort == CatalogSort.RATING || filter.minRating != null) addQueryParameter("vote_count.gte", if (movie) "300" else "150")
+        }
+        val dto = get(url, TmdbPage.serializer())
+        return Page(dto.results.map { it.toSummary(filter.type, names[filter.type].orEmpty()) }, dto.page,
+            dto.totalPages.coerceAtMost(MAX_TMDB_PAGES), dto.totalResults?.takeIf { it >= 0 })
+    }
+
+    override suspend fun search(query: String, page: Int): Page<MediaSummary> {
+        val q = query.trim().take(100)
+        if (q.isEmpty()) return Page(emptyList(), 1, 1)
+        val names = genreNames()
+        val dto = get(api("search/multi") {
+            addQueryParameter("query", q)
+            addQueryParameter("page", page.coerceIn(1, MAX_TMDB_PAGES).toString())
+            addQueryParameter("include_adult", "false")
+        }, TmdbPage.serializer())
+        val items = dto.results.mapNotNull { item ->
+            val type = when (item.mediaType) { "movie" -> MediaType.MOVIE; "tv" -> MediaType.SERIES; else -> return@mapNotNull null }
+            item.toSummary(type, names[type].orEmpty())
+        }
+        return Page(items, dto.page, dto.totalPages.coerceAtMost(MAX_TMDB_PAGES))
+    }
+
+    private suspend fun genreNames(): Map<MediaType, Map<Int, String>> {
+        genres?.let { return it }
+        return genreLock.withLock {
+            genres ?: loadGenres().also { genres = it }
+        }
+    }
+
+    /**
+     * The saved copy is used for a day without a request; after that the lists are asked for again, and the old copy
+     * still serves when TMDB cannot be reached (names are labels, an old one does no harm).
+     */
+    private suspend fun loadGenres(): Map<MediaType, Map<Int, String>> {
+        val store = genreStore
+        val saved = store?.let {
+            try { it.read() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+        }?.let { (text, atMs) ->
+            try { json.decodeFromString(StoredGenres.serializer(), text).toNames() to atMs } catch (_: SerializationException) { null } catch (_: IllegalArgumentException) { null }
+        }
+        val now = clock.millis()
+        if (saved != null && now - saved.second in 0 until GENRES_FRESH_MS) return saved.first
+        try {
+            val movie = get(api("genre/movie/list") {}, TmdbGenreList.serializer())
+            val tv = get(api("genre/tv/list") {}, TmdbGenreList.serializer())
+            val names = mapOf(
+                MediaType.MOVIE to movie.genres.associate { it.id to it.name.capitalized() },
+                MediaType.SERIES to tv.genres.associate { it.id to it.name.capitalized() },
+            )
+            store?.let {
+                try { it.write(json.encodeToString(StoredGenres.serializer(), StoredGenres.of(names)), now) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
+            }
+            return names
+        } catch (e: CatalogException) {
+            return saved?.first ?: throw e
+        }
+    }
+
+    private fun TmdbListItem.toSummary(type: MediaType, genreNames: Map<Int, String>): MediaSummary {
+        val isSeries = type == MediaType.SERIES
+        val title = (if (isSeries) name else this.title).orEmpty()
+        val original = if (isSeries) originalName else originalTitle
+        return MediaSummary(
+            id = MediaId.tmdb(type, id),
+            title = title.ifBlank { original.orEmpty() },
+            originalTitle = original?.takeIf { it != title && it.isNotBlank() },
+            year = parseDate(if (isSeries) firstAirDate else releaseDate)?.year,
+            overview = overview?.takeIf { it.isNotBlank() },
+            genres = genreIds.mapNotNull(genreNames::get),
+            rating = rating(voteAverage, voteCount),
+            artwork = Artwork(image(posterPath, POSTER), image(backdropPath, BACKDROP)),
+        )
+    }
+
+    private fun rating(average: Double?, votes: Int?): Rating? =
+        if (average != null && average > 0 && (votes ?: 0) > 0) Rating("TMDB", average, votes) else null
+
+    private fun image(path: String?, size: String): String? =
+        path?.takeIf { it.startsWith("/") }?.let { config.imageBaseUrl.newBuilder().addPathSegment(size).addPathSegment(it.drop(1)).build().toString() }
+
+    private fun requireTmdb(id: MediaId): String {
+        if (id.namespace != MediaId.TMDB) throw CatalogException(CatalogError.NotFound)
+        return id.value
+    }
+
+    private fun api(path: String, params: HttpUrl.Builder.() -> Unit): HttpUrl {
+        val builder = config.apiBaseUrl.newBuilder()
+        if (config.apiBaseUrl.pathSegments.lastOrNull() == "") builder.removePathSegment(config.apiBaseUrl.pathSegments.size - 1)
+        builder.addPathSegments(path).addQueryParameter("language", config.language)
+        if (!config.isBearer) builder.addQueryParameter("api_key", config.credential)
+        builder.params()
+        return builder.build()
+    }
+
+    private suspend fun <T> get(url: HttpUrl, strategy: DeserializationStrategy<T>): T {
+        if (config.credential.isBlank()) throw CatalogException(CatalogError.NotConfigured)
+        val request = Request.Builder().url(url).header("Accept", "application/json").apply {
+            if (config.isBearer) header("Authorization", "Bearer ${config.credential}")
+        }.build()
+        return try {
+            client.execute(request, ioDispatcher) { response ->
+                when (val code = response.code) {
+                    in 200..299 -> Unit
+                    401 -> throw CatalogException(CatalogError.Unauthorized)
+                    404 -> throw CatalogException(CatalogError.NotFound)
+                    429 -> throw CatalogException(CatalogError.RateLimited(response.header("Retry-After")?.toLongOrNull()))
+                    else -> throw CatalogException(CatalogError.HttpError(code))
+                }
+                val text = response.readUtf8Limited(MAX_BODY_BYTES)
+                try {
+                    json.decodeFromString(strategy, text)
+                } catch (e: SerializationException) {
+                    throw CatalogException(CatalogError.InvalidResponse("malformed JSON"), e)
+                } catch (e: IllegalArgumentException) {
+                    throw CatalogException(CatalogError.InvalidResponse("malformed JSON"), e)
+                }
+            }
+        } catch (e: BodyTooLargeException) {
+            throw CatalogException(CatalogError.InvalidResponse("response too large"), e)
+        } catch (e: IOException) {
+            // The message may contain the URL with api_key: do not keep it as the visible cause text.
+            throw CatalogException(if (e is InterruptedIOException) CatalogError.Timeout else CatalogError.Unreachable)
+        }
+    }
+
+    /** [params]: extra query of the row (discover filters, time zone); gets today's date and the zone id. */
+    private class SectionDef(val section: CatalogSection, val path: String, val regional: Boolean = false,
+                             val params: HttpUrl.Builder.(today: LocalDate, zone: String) -> Unit = { _, _ -> })
+
+    private companion object {
+        const val POSTER = "w342"
+        const val BACKDROP = "w1280"
+        const val STILL = "w300"
+        /** Title logos stand for a 48 dp line of text on the card and on the splash (ДС 8.2, 8.7). */
+        const val LOGO = "w500"
+        const val MAX_BODY_BYTES = 4L * 1024 * 1024
+        /** Genre lists change a few times a year; a day keeps them current for the cost of one request per day. */
+        const val GENRES_FRESH_MS = 24L * 60 * 60 * 1000
+        /** TMDB refuses pages above 500. */
+        const val MAX_TMDB_PAGES = 500
+        val IMDB_ID = Regex("tt\\d{5,10}")
+
+        /** Home genre rows: TMDB movie genre id, Russian and English row title; the default order of the rows. */
+        private val GENRE_ROWS = listOf(
+            Triple("28", "Боевики", "Action"), Triple("35", "Комедии", "Comedy"), Triple("18", "Драмы", "Drama"),
+            Triple("878", "Фантастика", "Science fiction"), Triple("27", "Ужасы", "Horror"),
+            Triple("16", "Мультфильмы", "Animation"), Triple("99", "Документальные", "Documentary"),
+        )
+        private val ENGLISH_SECTION_TITLES = mapOf(
+            "trending" to "Trending this week", "movie_now" to "Now in theaters", "movie_popular" to "Popular movies",
+            "tv_popular" to "Popular series", "tv_on_air" to "New episodes on air", "movie_new" to "New movies",
+            "movie_top" to "Top rated movies", "tv_top" to "Top rated series",
+        ) + GENRE_ROWS.associate { (id, _, en) -> "genre_$id" to en }
+        /**
+         * Home rows in display order (the owner's list of 2026-12-14). «Новинки фильмов»: released up to today, newest
+         * first, with the same vote floor as the rating top of the catalog (300 for movies, docs/11-decisions.md), or the
+         * newest are titles with no votes; the floor was not tuned on live data. Genre rows: popular movies of one genre.
+         */
+        val SECTIONS = listOf(
+            SectionDef(CatalogSection("trending", "В тренде за неделю", null), "trending/all/week"),
+            SectionDef(CatalogSection("movie_now", "Сейчас в кино", MediaType.MOVIE), "movie/now_playing", regional = true),
+            SectionDef(CatalogSection("movie_popular", "Популярные фильмы", MediaType.MOVIE), "movie/popular", regional = true),
+            SectionDef(CatalogSection("tv_popular", "Популярные сериалы", MediaType.SERIES), "tv/popular"),
+            SectionDef(CatalogSection("tv_on_air", "Новые серии в эфире", MediaType.SERIES), "tv/on_the_air",
+                params = { _, zone -> addQueryParameter("timezone", zone) }),
+            SectionDef(CatalogSection("movie_new", "Новинки фильмов", MediaType.MOVIE), "discover/movie", params = { today, _ ->
+                addQueryParameter("include_adult", "false")
+                addQueryParameter("sort_by", "primary_release_date.desc")
+                addQueryParameter("primary_release_date.lte", today.toString())
+                addQueryParameter("vote_count.gte", "300")
+            }),
+            SectionDef(CatalogSection("movie_top", "Лучшие фильмы", MediaType.MOVIE), "movie/top_rated", regional = true),
+            SectionDef(CatalogSection("tv_top", "Лучшие сериалы", MediaType.SERIES), "tv/top_rated"),
+        ) + GENRE_ROWS.map { (id, ru, _) ->
+            SectionDef(CatalogSection("genre_$id", ru, MediaType.MOVIE, genreId = id), "discover/movie", params = { _, _ ->
+                addQueryParameter("include_adult", "false")
+                addQueryParameter("with_genres", id)
+                addQueryParameter("sort_by", "popularity.desc")
+            })
+        }
+
+        val json = Json {
+            ignoreUnknownKeys = true
+            coerceInputValues = true
+            explicitNulls = false
+        }
+
+        fun parseDate(raw: String?): LocalDate? = raw?.takeIf { it.length >= 10 }?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }
+
+        fun String.capitalized(): String = replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.forLanguageTag("ru")) else it.toString() }
+    }
+}

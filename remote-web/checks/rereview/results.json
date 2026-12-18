@@ -1,0 +1,27 @@
+{
+  "commands": [
+    {
+      "command": "pnpm --dir remote-web test",
+      "exit": 0,
+      "seconds": 11.97,
+      "sourceLog": "/tmp/a54-n-web-final.log"
+    },
+    {
+      "command": "./gradlew test :app-tv:assembleDebug",
+      "exit": 0,
+      "seconds": 34.72,
+      "sourceLog": "/tmp/a54-n-gradle-final.log"
+    },
+    {
+      "command": "~/orca/workspaces/plasma-tv/w5-a54/app-tv/.gradle/nodejs/node-v24.15.0-linux-x64/bin/node scripts/build.mjs",
+      "exit": 0,
+      "seconds": 0.43,
+      "sourceLog": "/tmp/a54-n-spaces-unicode.log"
+    }
+  ],
+  "apk": {
+    "files": 7,
+    "bytes": 1268018,
+    "zipBytes": 526604
+  }
+}

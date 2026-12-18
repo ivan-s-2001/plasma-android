@@ -1,0 +1,36 @@
+{
+  "epoch": "fixture-epoch",
+  "sequence": 4294967297,
+  "type": "operation.done",
+  "data": {
+    "operation": {
+      "operationId": "fixture-operationId",
+      "state": "succeeded",
+      "result": {
+        "commandType": "releases.search",
+        "result": {
+          "items": [
+            {
+              "releaseId": "fixture-release",
+              "sourceId": "fixture-source",
+              "infoHash": "0123456789abcdef0123456789abcdef01234567",
+              "title": "Очень длинное русское название: путешествие сквозь вселенную 🚀",
+              "tags": [
+                "fixture-"
+              ],
+              "seeds": 1,
+              "sizeBytes": 1,
+              "trackers": [
+                "fixture-"
+              ],
+              "quality": "fixture-quality",
+              "voices": [
+                "fixture-"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

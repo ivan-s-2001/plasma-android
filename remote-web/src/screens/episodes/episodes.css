@@ -1,0 +1,4 @@
+.episode-seasons { margin-top: 12px; margin-bottom: 16px; }
+.episode-seasons + .others { margin-top: 0; }
+.episode-seasons + .episode-list { margin-top: 0; }
+.others { margin: 16px 20px 4px; font-size: 18px; line-height: 22px; font-weight: 600; }

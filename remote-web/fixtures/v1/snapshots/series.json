@@ -1,0 +1,77 @@
+{
+  "profile": {
+    "activeId": "00000000-0000-4000-8000-000000000001",
+    "revision": 4294967297,
+    "profiles": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "Тестовый профиль",
+        "color": "lavender",
+        "hasPin": true,
+        "language": "ru"
+      }
+    ]
+  },
+  "playback": {
+    "sessionId": "fixture-playback",
+    "media": {
+      "mediaKey": "tmdb:tv:100",
+      "type": "tv",
+      "title": "Очень длинное русское название: путешествие сквозь вселенную 🚀",
+      "year": 1,
+      "posterUrl": "https://example.invalid/fixture.jpg",
+      "progress": {
+        "positionMs": 1,
+        "durationMs": 1,
+        "watched": true,
+        "updatedAtMs": 1
+      },
+      "tmdbRating": 1.0
+    },
+    "episode": {
+      "season": 1,
+      "episode": 3
+    },
+    "episodeTitle": "fixture-episodeTitle",
+    "positionMs": 1,
+    "durationMs": 1,
+    "paused": true,
+    "audio": [
+      {
+        "id": "audio-1",
+        "label": "fixture-label",
+        "language": "ru",
+        "selected": true,
+        "supported": true
+      }
+    ],
+    "subtitles": [
+      {
+        "id": "subtitles-1",
+        "label": "fixture-label",
+        "language": "ru",
+        "selected": true,
+        "supported": true
+      }
+    ],
+    "stats": {
+      "bufferMs": 1,
+      "downloadBytesPerSecond": 1,
+      "seeds": 1
+    },
+    "backdropUrl": "https://example.invalid/fixture.jpg"
+  },
+  "connections": {
+    "torrServer": "connected",
+    "search": "unreachable",
+    "sync": "connecting"
+  },
+  "revisions": {
+    "catalog": 1,
+    "library": 1,
+    "settings": 1
+  },
+  "epoch": "fixture-epoch",
+  "sequence": 4294967297,
+  "tvName": "fixture-tvName"
+}

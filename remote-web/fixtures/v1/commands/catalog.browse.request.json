@@ -1,0 +1,19 @@
+{
+  "id": "00000000-0000-4000-8000-000000000002",
+  "type": "catalog.browse",
+  "args": {
+    "type": "movie",
+    "genre": "fixture-genre",
+    "filters": {
+      "yearFrom": 1,
+      "yearTo": 1,
+      "country": "KZ",
+      "minRating": 1.0,
+      "runtimeFrom": 1,
+      "runtimeTo": 1
+    },
+    "sort": "FOR_YOU",
+    "page": 1
+  },
+  "expectedProfileRevision": 4294967297
+}

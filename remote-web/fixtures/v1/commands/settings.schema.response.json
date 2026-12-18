@@ -1,0 +1,164 @@
+{
+  "id": "00000000-0000-4000-8000-000000000002",
+  "result": {
+    "fields": [
+      {
+        "key": "fixture.text",
+        "version": 1,
+        "section": "fixture-section",
+        "label": {
+          "ru": "fixture-ru",
+          "en": "fixture-en"
+        },
+        "type": "text",
+        "scope": "SHARED",
+        "isSecret": false,
+        "remoteWritable": true,
+        "options": [],
+        "description": {
+          "ru": "Прокси получит ключ TMDB; используйте https",
+          "en": "The proxy will receive your TMDB key; use https"
+        }
+      },
+      {
+        "key": "fixture.boolean",
+        "version": 1,
+        "section": "fixture-section",
+        "label": {
+          "ru": "fixture-ru",
+          "en": "fixture-en"
+        },
+        "type": "boolean",
+        "scope": "SHARED",
+        "isSecret": false,
+        "remoteWritable": true,
+        "options": []
+      },
+      {
+        "key": "fixture.integer",
+        "version": 1,
+        "section": "fixture-section",
+        "label": {
+          "ru": "fixture-ru",
+          "en": "fixture-en"
+        },
+        "type": "integer",
+        "scope": "SHARED",
+        "isSecret": false,
+        "remoteWritable": true,
+        "options": [],
+        "minimum": 1.0,
+        "maximum": 10.0
+      },
+      {
+        "key": "fixture.decimal",
+        "version": 1,
+        "section": "fixture-section",
+        "label": {
+          "ru": "fixture-ru",
+          "en": "fixture-en"
+        },
+        "type": "decimal",
+        "scope": "SHARED",
+        "isSecret": false,
+        "remoteWritable": true,
+        "options": [],
+        "minimum": 1.0,
+        "maximum": 10.0
+      },
+      {
+        "key": "fixture.choice",
+        "version": 1,
+        "section": "fixture-section",
+        "label": {
+          "ru": "fixture-ru",
+          "en": "fixture-en"
+        },
+        "type": "choice",
+        "scope": "SHARED",
+        "isSecret": false,
+        "remoteWritable": true,
+        "options": [
+          {
+            "value": "fixture",
+            "label": {
+              "ru": "Вариант",
+              "en": "Option"
+            }
+          }
+        ]
+      },
+      {
+        "key": "fixture.secret",
+        "version": 1,
+        "section": "fixture-section",
+        "label": {
+          "ru": "fixture-ru",
+          "en": "fixture-en"
+        },
+        "type": "secret",
+        "scope": "SHARED",
+        "isSecret": true,
+        "remoteWritable": true,
+        "secretStatus": {
+          "set": false,
+          "needsReentry": true
+        },
+        "options": []
+      },
+      {
+        "key": "fixture.list",
+        "version": 1,
+        "section": "fixture-section",
+        "label": {
+          "ru": "fixture-ru",
+          "en": "fixture-en"
+        },
+        "type": "list",
+        "scope": "SHARED",
+        "isSecret": false,
+        "remoteWritable": true,
+        "options": []
+      },
+      {
+        "key": "fixture.address",
+        "version": 1,
+        "section": "fixture-section",
+        "label": {
+          "ru": "fixture-ru",
+          "en": "fixture-en"
+        },
+        "type": "address",
+        "scope": "SHARED",
+        "isSecret": false,
+        "remoteWritable": true,
+        "options": []
+      },
+      {
+        "key": "fixture.json",
+        "version": 1,
+        "section": "fixture-section",
+        "label": {
+          "ru": "fixture-ru",
+          "en": "fixture-en"
+        },
+        "type": "json",
+        "scope": "SHARED",
+        "isSecret": false,
+        "remoteWritable": true,
+        "options": []
+      }
+    ],
+    "sections": [
+      {
+        "id": "fixture-section",
+        "label": {
+          "ru": "fixture-ru",
+          "en": "fixture-en"
+        },
+        "order": 1,
+        "status": "ok"
+      }
+    ]
+  }
+}

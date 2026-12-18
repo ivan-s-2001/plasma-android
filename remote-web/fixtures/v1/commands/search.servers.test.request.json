@@ -1,0 +1,7 @@
+{
+  "id": "00000000-0000-4000-8000-000000000053",
+  "type": "search.servers.test",
+  "args": {
+    "id": "builtin.jac.red"
+  }
+}

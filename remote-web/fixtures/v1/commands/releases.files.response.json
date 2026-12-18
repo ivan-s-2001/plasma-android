@@ -1,0 +1,23 @@
+{
+  "id": "00000000-0000-4000-8000-000000000002",
+  "result": {
+    "infoHash": "0123456789abcdef0123456789abcdef01234567",
+    "files": [
+      {
+        "fileId": "engine-file-3",
+        "path": "Сезон 1/Серия 3.mkv",
+        "sizeBytes": 1,
+        "episode": {
+          "season": 1,
+          "episode": 1
+        },
+        "progress": {
+          "positionMs": 1,
+          "durationMs": 1,
+          "watched": true,
+          "updatedAtMs": 1
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "id": "00000000-0000-4000-8000-000000000002",
+  "type": "library.favorites",
+  "args": {
+    "page": 1
+  },
+  "expectedProfileRevision": 4294967297
+}

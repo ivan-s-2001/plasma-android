@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shell_invalid_link">Link not recognized. Opened Home.</string>
+    <string name="shell_mark_error">Could not change watched status. Try again.</string>
+    <string name="shell_favorite_error">Could not update favorites</string>
+    <string name="shell_favorite_error_hint">Try again. Your favorites are unchanged.</string>
+</resources>

@@ -1,0 +1,7 @@
+{
+  "id": "00000000-0000-4000-8000-000000000002",
+  "error": {
+    "code": "FORBIDDEN_ORIGIN",
+    "message": "Тестовая ошибка FORBIDDEN_ORIGIN"
+  }
+}

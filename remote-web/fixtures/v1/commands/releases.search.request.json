@@ -1,0 +1,13 @@
+{
+  "id": "00000000-0000-4000-8000-000000000002",
+  "type": "releases.search",
+  "args": {
+    "mediaKey": "tmdb:tv:100",
+    "episode": {
+      "season": 1,
+      "episode": 1
+    },
+    "sourceId": "fixture-source"
+  },
+  "expectedProfileRevision": 4294967297
+}

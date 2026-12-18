@@ -1,0 +1,8 @@
+{
+  "operationId": "fixture-operation",
+  "state": "running",
+  "progress": {
+    "stage": "search",
+    "fraction": 0.5
+  }
+}

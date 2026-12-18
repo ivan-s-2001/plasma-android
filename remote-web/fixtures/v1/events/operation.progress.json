@@ -1,0 +1,15 @@
+{
+  "epoch": "fixture-epoch",
+  "sequence": 4294967297,
+  "type": "operation.progress",
+  "data": {
+    "operation": {
+      "operationId": "fixture-operationId",
+      "state": "running",
+      "progress": {
+        "stage": "search",
+        "fraction": 0.5
+      }
+    }
+  }
+}

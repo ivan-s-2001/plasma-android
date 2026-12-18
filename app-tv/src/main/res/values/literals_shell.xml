@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shell_invalid_link">Ссылка не распознана. Открыта главная.</string>
+    <string name="shell_mark_error">Не удалось изменить отметку. Повторите попытку.</string>
+    <string name="shell_favorite_error">Не удалось сохранить избранное</string>
+    <string name="shell_favorite_error_hint">Повторите попытку. Предыдущее состояние сохранено.</string>
+</resources>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plasma TV brand asset. Generated; source geometry: brand/src/*.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="17.0" android:translateY="16.63" android:scaleX="0.74" android:scaleY="0.74">
+        <path android:pathData="M28.5,14 L28.5,14 A8.5,8.5 0 0 1 37,22.5 L37,77.5 A8.5,8.5 0 0 1 28.5,86 L28.5,86 A8.5,8.5 0 0 1 20,77.5 L20,22.5 A8.5,8.5 0 0 1 28.5,14 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="20" android:startY="86" android:endX="80" android:endY="13">
+                    <item android:offset="0" android:color="#FF9B5CFF"/>
+                    <item android:offset="1" android:color="#FFFF4D9D"/>
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:fillType="evenOdd" android:pathData="M26,40 A27,27 0 1 1 80,40 A27,27 0 1 1 26,40 Z M48.760,27.341 L66.760,37.841 A2.5,2.5 0 0 1 66.760,42.159 L48.760,52.659 A2.5,2.5 0 0 1 45.000,50.500 L45.000,29.500 A2.5,2.5 0 0 1 48.760,27.341 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="20" android:startY="86" android:endX="80" android:endY="13">
+                    <item android:offset="0" android:color="#FF9B5CFF"/>
+                    <item android:offset="1" android:color="#FFFF4D9D"/>
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+</vector>

@@ -1,0 +1,25 @@
+/* Sizes are the phone-search-servers mockup (px / 2): rows 54 pt, gaps 10 pt, buttons 40 pt. */
+.servers { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; padding: 0 20px 24px; }
+.segment { display: flex; gap: 4px; padding: 4px; border-radius: 20px; background: var(--Surface2); }
+.segment button { flex: 1; height: 36px; min-height: 36px; border-radius: 18px; background: none; color: var(--TextSecondary); font-size: 14px; line-height: 18px; font-weight: 600; }
+.segment button.on { background: var(--Surface4); color: var(--TextPrimary); }
+.segment button:disabled { opacity: .6; }
+.mode-hint { margin: 0; padding: 0 2px; font-size: 12px; line-height: 16px; color: var(--TextSecondary); overflow-wrap: break-word; }
+.server-list { margin: 0; padding: 0; list-style: none; }
+.server-list li { border-bottom: 1px solid var(--Surface2); }
+.server-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 9px 0; border-radius: 0; background: none; color: var(--TextPrimary); text-align: left; }
+.server-position { flex: none; width: 20px; text-align: center; font-size: 13px; line-height: 16px; font-weight: 600; color: var(--TextTertiary); font-variant-numeric: tabular-nums; }
+.server-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.server-name { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; font-size: 15px; line-height: 19px; font-weight: 600; }
+.badge { flex: none; padding: 1px 8px; border-radius: 8px; background: var(--PlasmaContainer); color: var(--PlasmaText); font-size: 11px; line-height: 14px; font-weight: 600; }
+.server-status { font-size: 12px; line-height: 16px; font-weight: 500; overflow-wrap: anywhere; }
+.server-status.good { color: var(--Success); }
+.server-status.bad { color: var(--Danger); }
+.server-status.off { color: var(--TextTertiary); }
+.icon.server-chevron { flex: none; width: 16px; height: 16px; color: var(--TextTertiary); }
+.server-actions { display: flex; gap: 10px; }
+.panel > .result { margin: 8px 20px 0; }
+.panel-rows { display: flex; flex-direction: column; padding: 4px 0 8px; }
+.panel-rows .sheet-row { min-height: 48px; font-size: 15px; }
+.panel-rows .sheet-row.danger { color: var(--Danger); }
+.panel-rows .toggle-row { margin: 4px 12px; }

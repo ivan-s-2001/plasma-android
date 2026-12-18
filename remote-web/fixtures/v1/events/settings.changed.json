@@ -1,0 +1,8 @@
+{
+  "epoch": "fixture-epoch",
+  "sequence": 4294967297,
+  "type": "settings.changed",
+  "data": {
+    "revision": 1
+  }
+}

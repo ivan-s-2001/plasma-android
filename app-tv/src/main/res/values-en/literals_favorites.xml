@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="favorites_title">Favorites</string>
+    <string name="favorites_empty">No favorites yet</string>
+    <string name="favorites_empty_hint">Choose Add to favorites on a movie or series to see it here.</string>
+    <string name="favorites_catalog">Browse catalog</string>
+    <string name="favorites_no_unwatched">You have started or watched all your favorites</string>
+    <string name="favorites_filter_empty">No favorites in this category</string>
+    <string name="favorites_new">New episodes</string>
+    <string name="favorites_new_hint">from your favorite series</string>
+    <string name="favorites_all_titles">All favorites</string>
+    <string name="favorites_sort">Sort by</string>
+    <string name="favorites_recent">Recently added</string>
+    <string name="favorites_by_title">By title</string>
+    <string name="favorites_by_year">By year</string>
+    <string name="favorites_unwatched">Unwatched</string>
+    <string name="favorites_aired">%1$s · aired %2$s</string>
+    <plurals name="favorites_movie_count">
+        <item quantity="one">%1$d movie</item>
+        <item quantity="other">%1$d movies</item>
+    </plurals>
+    <plurals name="favorites_series_count">
+        <item quantity="one">%1$d series</item>
+        <item quantity="other">%1$d series</item>
+    </plurals>
+    <plurals name="favorites_mixed_count">
+        <item quantity="one">%1$d movie and series</item>
+        <item quantity="other">%1$d movies and series</item>
+    </plurals>
+</resources>

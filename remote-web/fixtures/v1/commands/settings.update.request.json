@@ -1,0 +1,20 @@
+{
+  "id": "00000000-0000-4000-8000-000000000002",
+  "type": "settings.update",
+  "args": {
+    "values": {
+      "autopick.voices": [
+        "Тестовая озвучка"
+      ],
+      "search.servers": [
+        {
+          "id": "fixture-server",
+          "enabled": true
+        }
+      ],
+      "fixture.null": null,
+      "ui.reducedMotion": false
+    }
+  },
+  "expectedProfileRevision": 4294967297
+}

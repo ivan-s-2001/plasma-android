@@ -1,0 +1,448 @@
+{
+  "Results": [
+    {
+      "Tracker": "rutracker, rutor, kinozal",
+      "Details": "https://tracker.example.invalid/details/1000",
+      "Title": "Интерстеллар / Interstellar (IMAX Edition) / 2014 / ДБ, ПМ, АП (Сербин, Живов, Есарев), СТ / 4K, HEVC, HDR / BDRip (2160p) | Дубляж | Интер | Inter | Сербин | Живов | Есарев",
+      "Size": 44452911513,
+      "PublishDate": "2026-04-26T00:07:00",
+      "Category": [
+        2000
+      ],
+      "CategoryDesc": "Movies",
+      "Seeders": 415,
+      "Peers": 39,
+      "MagnetUri": "magnet:?xt=urn:btih:6109b6a4b225148072ceb7b9cefd9e6270cbcff2&dn=fixture&tr=udp%3a%2f%2ftracker.example.invalid%3a6969%2fannounce",
+      "ffprobe": [
+        {
+          "index": 0,
+          "codec_name": "hevc",
+          "codec_long_name": "H.265 / HEVC (High Efficiency Video Coding)",
+          "codec_type": "video",
+          "width": 3840,
+          "height": 2160,
+          "coded_width": 3840,
+          "coded_height": 2160,
+          "tags": {
+            "title": "Rip by VoX"
+          }
+        },
+        {
+          "index": 1,
+          "codec_name": "eac3",
+          "codec_long_name": "ATSC A/52B (AC-3, E-AC-3)",
+          "codec_type": "audio",
+          "sample_fmt": "fltp",
+          "sample_rate": "48000",
+          "channels": 6,
+          "tags": {
+            "language": "rus",
+            "title": "Dub, ATMOSPHERE"
+          }
+        },
+        {
+          "index": 2,
+          "codec_name": "eac3",
+          "codec_long_name": "ATSC A/52B (AC-3, E-AC-3)",
+          "codec_type": "audio",
+          "sample_fmt": "fltp",
+          "sample_rate": "48000",
+          "channels": 6,
+          "tags": {
+            "language": "rus",
+            "title": "MVO, Омикрон"
+          }
+        }
+      ],
+      "languages": [
+        "ukr",
+        "rus",
+        "eng"
+      ],
+      "info": {
+        "quality": 2160,
+        "videotype": "hdr",
+        "voices": [
+          "Дубляж",
+          "Интер",
+          "Inter",
+          "Сербин",
+          "Живов",
+          "Есарев"
+        ],
+        "types": [
+          "movie"
+        ],
+        "sizeName": "41.4 GB",
+        "name": "Интерстеллар",
+        "originalname": "Interstellar",
+        "relased": 2014
+      }
+    },
+    {
+      "Tracker": "rutracker",
+      "Details": "https://tracker.example.invalid/details/1001",
+      "Title": "Интерстеллар / Interstellar (Кристофер Нолан / Christopher Nolan) [2014, США, Великобритания, Канада, фантастика, драма, приключения, BDRip] Dub",
+      "Size": 3124588707,
+      "PublishDate": "2026-07-18T22:32:00",
+      "Category": [
+        2000
+      ],
+      "CategoryDesc": "Movies",
+      "Seeders": 385,
+      "Peers": 19,
+      "MagnetUri": "magnet:?xt=urn:btih:20db124ffb7d97cfdfc1d47ca3bc2f206a53ebc8&dn=fixture&tr=udp%3a%2f%2ftracker.example.invalid%3a6969%2fannounce",
+      "languages": [
+        "ukr"
+      ],
+      "info": {
+        "quality": 480,
+        "videotype": "sdr",
+        "voices": [
+          "Интер",
+          "Inter"
+        ],
+        "types": [
+          "movie"
+        ],
+        "sizeName": "2.91 GB",
+        "name": "Интерстеллар",
+        "originalname": "Interstellar",
+        "relased": 2014
+      }
+    },
+    {
+      "Tracker": "rutracker",
+      "Details": "https://tracker.example.invalid/details/1002",
+      "Title": "Интерстеллар / Interstellar (Кристофер Нолан / Christopher Nolan) [2014, США, Великобритания, фантастика, боевик, детектив, приключения, BDRip 1080p] Dub + MVO (Омикрон) + AVO (Сербин) + AVO (Живов) + Sub Rus, Eng + Original Eng",
+      "Size": 30322469109,
+      "PublishDate": "2026-06-10T19:35:00",
+      "Category": [
+        2000
+      ],
+      "CategoryDesc": "Movies",
+      "Seeders": 272,
+      "Peers": 21,
+      "MagnetUri": "magnet:?xt=urn:btih:e278240740d655bf641dafeb9ff3e99b82056406&dn=fixture&tr=udp%3a%2f%2ftracker.example.invalid%3a6969%2fannounce",
+      "languages": [
+        "ukr",
+        "rus",
+        "eng"
+      ],
+      "info": {
+        "quality": 1080,
+        "videotype": "sdr",
+        "voices": [
+          "Дубляж",
+          "Сербин",
+          "Живов",
+          "Интер",
+          "Омикрон",
+          "Inter"
+        ],
+        "types": [
+          "movie"
+        ],
+        "sizeName": "28.24 GB",
+        "name": "Интерстеллар",
+        "originalname": "Interstellar",
+        "relased": 2014
+      }
+    },
+    {
+      "Tracker": "rutracker, rutor, kinozal",
+      "Details": "https://tracker.example.invalid/details/1003",
+      "Title": "Интерстеллар / Interstellar (IMAX Edition) / 2014 / 2 x ДБ, ПМ, АП, СТ / 4K, HEVC, HDR, Dolby Vision P8, Hybrid / Blu-Ray Remux (2160p) | Дубляж | Интер | Inter | Сербин | Живов | Есарев | Omicron | Ю. Сербин | Ю. Живов | Д. Есарев",
+      "Size": 94510755348,
+      "PublishDate": "2026-04-11T11:01:00",
+      "Category": [
+        2000
+      ],
+      "CategoryDesc": "Movies",
+      "Seeders": 168,
+      "Peers": 22,
+      "MagnetUri": "magnet:?xt=urn:btih:06d2e9160f596c59d110633195f3b40a3d0d25f1&dn=fixture&tr=udp%3a%2f%2ftracker.example.invalid%3a6969%2fannounce",
+      "languages": [
+        "ukr",
+        "rus",
+        "eng"
+      ],
+      "info": {
+        "quality": 2160,
+        "videotype": "hdr",
+        "voices": [
+          "Дубляж",
+          "Интер",
+          "Inter",
+          "Сербин",
+          "Живов",
+          "Есарев",
+          "Omicron",
+          "Ю. Сербин",
+          "Ю. Живов",
+          "Д. Есарев"
+        ],
+        "types": [
+          "movie"
+        ],
+        "sizeName": "88.02 GB",
+        "name": "Интерстеллар",
+        "originalname": "Interstellar",
+        "relased": 2014
+      }
+    },
+    {
+      "Tracker": "knaben",
+      "Details": "https://tracker.example.invalid/details/1004",
+      "Title": "Interstellar (2014) 2160p BRRip 5.1 10Bit x265 -YTS HDR",
+      "Size": 8976481648,
+      "PublishDate": "2021-05-26T10:30:10Z",
+      "Category": [
+        2000
+      ],
+      "CategoryDesc": "Movies",
+      "Seeders": 100,
+      "Peers": 74,
+      "MagnetUri": "magnet:?xt=urn:btih:5D6ED5879FD7473809F52C3C5E49164254218809&dn=fixture&tr=udp%3a%2f%2ftracker.example.invalid%3a6969%2fannounce",
+      "info": {
+        "quality": 2160,
+        "videotype": "hdr",
+        "voices": [],
+        "types": [
+          "movie"
+        ],
+        "sizeName": "8.36 GB",
+        "name": "Interstellar",
+        "originalname": "Interstellar",
+        "relased": 2014
+      }
+    },
+    {
+      "Tracker": "mazepa, toloka",
+      "Details": "https://tracker.example.invalid/details/1005",
+      "Title": "Інтерстеллар / Interstellar (2014) IMAX UHD BDRemux 2160p HDR DV Ukr/Eng",
+      "Size": 72048076390,
+      "PublishDate": "2026-08-30T21:41:08.5507653Z",
+      "Category": [
+        2000
+      ],
+      "CategoryDesc": "Movies",
+      "Seeders": 63,
+      "Peers": 1,
+      "MagnetUri": "magnet:?xt=urn:btih:66319be674c1cb30443f6644efde63f8aef3ef5f&dn=fixture&tr=udp%3a%2f%2ftracker.example.invalid%3a6969%2fannounce",
+      "languages": [
+        "ukr",
+        "eng"
+      ],
+      "info": {
+        "quality": 2160,
+        "videotype": "hdr",
+        "voices": [
+          "Inter",
+          "інтер"
+        ],
+        "types": [
+          "movie"
+        ],
+        "sizeName": "67.1 GB",
+        "name": "Інтерстеллар",
+        "originalname": "Interstellar",
+        "relased": 2014
+      }
+    },
+    {
+      "Tracker": "nnmclub",
+      "Details": "https://tracker.example.invalid/details/1006",
+      "Title": "Интерстеллар / Interstellar (2014) BDRip [H.265/2160p] [4K, HDR10, 10-bit] [IMAX Edition]",
+      "Size": 25984552140,
+      "PublishDate": "2026-01-31T00:27:52",
+      "Category": [
+        2000
+      ],
+      "CategoryDesc": "Movies",
+      "Seeders": 25,
+      "Peers": 1,
+      "MagnetUri": "magnet:?xt=urn:btih:2296053AA79AF09ADCE0A285D8D028246A919949&dn=fixture&tr=udp%3a%2f%2ftracker.example.invalid%3a6969%2fannounce",
+      "languages": [
+        "ukr"
+      ],
+      "info": {
+        "quality": 2160,
+        "videotype": "hdr",
+        "voices": [
+          "Интер",
+          "Inter"
+        ],
+        "types": [
+          "movie"
+        ],
+        "sizeName": "24.2 GB",
+        "name": "Интерстеллар",
+        "originalname": "Interstellar",
+        "relased": 2014
+      }
+    },
+    {
+      "Tracker": "rutracker, kinozal",
+      "Details": "https://tracker.example.invalid/details/1007",
+      "Title": "Интерстеллар / Interstellar (IMAX Edition) / 2014 / ДБ, СТ / 4K, HEVC, HDR / Blu-Ray EUR (2160p) | Дубляж | Интер | Inter",
+      "Size": 90301687398,
+      "PublishDate": "2026-03-31T18:44:00",
+      "Category": [
+        2000
+      ],
+      "CategoryDesc": "Movies",
+      "Seeders": 15,
+      "Peers": 2,
+      "MagnetUri": "magnet:?xt=urn:btih:96f3a52960d12b0d9277333cb29aea1d5e42267c&dn=fixture&tr=udp%3a%2f%2ftracker.example.invalid%3a6969%2fannounce",
+      "languages": [
+        "ukr"
+      ],
+      "info": {
+        "quality": 2160,
+        "videotype": "sdr",
+        "voices": [
+          "Дубляж",
+          "Интер",
+          "Inter"
+        ],
+        "types": [
+          "movie"
+        ],
+        "sizeName": "84.1 GB",
+        "name": "Интерстеллар",
+        "originalname": "Interstellar",
+        "relased": 2014
+      }
+    },
+    {
+      "Tracker": "toloka",
+      "Details": "https://tracker.example.invalid/details/1008",
+      "Title": "Інтерстеллар / Interstellar (2014) BDRip 4K 2160p H.265 HDR Dolby Vision Ukr/Eng | Sub Ukr/Eng [IMAX]",
+      "Size": 40834401566,
+      "PublishDate": "2026-11-12T16:13:00",
+      "Category": [
+        2000
+      ],
+      "CategoryDesc": "Movies",
+      "Seeders": 12,
+      "Peers": 0,
+      "MagnetUri": "magnet:?xt=urn:btih:5716dde4279ae461c58a5c2f55e543400d495892&dn=fixture&tr=udp%3a%2f%2ftracker.example.invalid%3a6969%2fannounce",
+      "languages": [
+        "ukr",
+        "eng"
+      ],
+      "info": {
+        "quality": 2160,
+        "videotype": "hdr",
+        "voices": [],
+        "types": [
+          "movie"
+        ],
+        "sizeName": "38.03 GB",
+        "name": "Інтерстеллар",
+        "originalname": "Interstellar",
+        "relased": 2014
+      }
+    },
+    {
+      "Tracker": "rutor, bitru",
+      "Details": "https://tracker.example.invalid/details/1009",
+      "Title": "Интерстеллар / Interstellar (2014) HDRip-AVC от DoMiNo | IMAX Edition | Лицензия",
+      "Size": 789116354,
+      "PublishDate": "2023-09-13T00:00:00",
+      "Category": [
+        2000
+      ],
+      "CategoryDesc": "Movies",
+      "Seeders": 11,
+      "Peers": 1,
+      "MagnetUri": "magnet:?xt=urn:btih:ace747b37d364821f85a3f0ad6dcfb0228487311&dn=fixture&tr=udp%3a%2f%2ftracker.example.invalid%3a6969%2fannounce",
+      "languages": [
+        "ukr",
+        "rus"
+      ],
+      "info": {
+        "quality": 480,
+        "videotype": "sdr",
+        "voices": [
+          "Интер",
+          "Inter"
+        ],
+        "types": [
+          "movie"
+        ],
+        "sizeName": "752.56 MB",
+        "name": "Интерстеллар",
+        "originalname": "Interstellar",
+        "relased": 2014
+      }
+    },
+    {
+      "Tracker": "bitru, nnmclub",
+      "Details": "https://tracker.example.invalid/details/1010",
+      "Title": "Интерстеллар / Interstellar (2014) BDRip | SDR, 10-bit | IMAX",
+      "Size": 18382460026,
+      "PublishDate": "2024-02-04T17:19:49Z",
+      "Category": [
+        2000
+      ],
+      "CategoryDesc": "Movies",
+      "Seeders": 10,
+      "Peers": 2,
+      "MagnetUri": "magnet:?xt=urn:btih:34dd73664676d02ec1fe72fa306e462f9b77bdc9&dn=fixture&tr=udp%3a%2f%2ftracker.example.invalid%3a6969%2fannounce",
+      "languages": [
+        "ukr",
+        "rus"
+      ],
+      "info": {
+        "quality": 480,
+        "videotype": "sdr",
+        "voices": [
+          "Интер",
+          "Inter"
+        ],
+        "types": [
+          "movie"
+        ],
+        "sizeName": "17.12 ГБ",
+        "name": "Интерстеллар",
+        "originalname": "Interstellar",
+        "relased": 2014
+      }
+    },
+    {
+      "Tracker": "nnmclub",
+      "Details": "https://tracker.example.invalid/details/1011",
+      "Title": "Интерстеллар / Interstellar (2014) BDRip [AV1/2160p] [4K, HDR10, 10-bit] [IMAX Edition]",
+      "Size": 38654705664,
+      "PublishDate": "2026-03-20T00:14:30",
+      "Category": [
+        2000
+      ],
+      "CategoryDesc": "Movies",
+      "Seeders": 7,
+      "Peers": 0,
+      "MagnetUri": "magnet:?xt=urn:btih:AE09EFDFEF9A961FBCDADBB42166A1288A6EAB89&dn=fixture&tr=udp%3a%2f%2ftracker.example.invalid%3a6969%2fannounce",
+      "languages": [
+        "ukr"
+      ],
+      "info": {
+        "quality": 2160,
+        "videotype": "hdr",
+        "voices": [
+          "Интер",
+          "Inter"
+        ],
+        "types": [
+          "movie"
+        ],
+        "sizeName": "36 GB",
+        "name": "Интерстеллар",
+        "originalname": "Interstellar",
+        "relased": 2014
+      }
+    }
+  ],
+  "jacred": true
+}

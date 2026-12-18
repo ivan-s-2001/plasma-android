@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="files_correct">Исправить серию</string>
+    <string name="files_assign">Указать серию</string>
+    <string name="files_play_file">Смотреть как файл</string>
+    <string name="files_multi_hint">Можно отметить несколько серий, если файл содержит их подряд</string>
+    <string name="files_load_failed">Не удалось загрузить серии</string>
+    <string name="files_no_catalog_episodes">В каталоге нет серий для этого сезона</string>
+    <string name="files_select">Выберите серии</string>
+    <string name="files_selected">Выбрано: %1$s</string>
+    <string name="files_mapping_failed">Не удалось сохранить привязку серии</string>
+    <string name="files_assign_action">Привязать</string>
+    <string name="files_unassign">Убрать привязку</string>
+    <string name="files_episode_number">Серия %1$d</string>
+    <string name="files_existing_file">Уже есть файл · %1$s</string>
+    <string name="files_uncheck">Снять отметку</string>
+    <string name="files_check">Отметить</string>
+    <string name="files_episodes">Серии в раздаче</string>
+    <string name="files_title">Файлы в раздаче</string>
+    <string name="files_hold">Удерживайте OK — указать серию</string>
+    <string name="files_unknown_hint">Не удалось однозначно определить сезон и серию. OK — указать вручную или просто посмотреть файл.</string>
+    <string name="files_no_video">В раздаче нет видеофайлов</string>
+    <string name="files_choose_release">Вернитесь к раздачам и выберите другую.</string>
+    <string name="files_back_to_releases">К раздачам</string>
+    <string name="files_sample">Сэмпл</string>
+    <string name="files_samples">Сэмплы (%1$d)</string>
+    <string name="files_subtitles">субтитры (%1$d)</string>
+    <string name="files_hide">скрыть</string>
+    <string name="files_show">показать</string>
+    <string name="files_unrecognized">Не распознано</string>
+    <string name="files_bonus">Дополнения</string>
+    <string name="files_specials">Спецвыпуски</string>
+    <string name="files_season_number">Сезон %1$d</string>
+    <string name="files_episode_range">Серии %1$s</string>
+    <string name="files_episode_label">Серия %1$s</string>
+    <string name="files_review">Проверьте серию</string>
+    <string name="files_sample_tag">сэмпл</string>
+    <string name="files_assign_hint">Укажите сезон и серию, чтобы сохранить прогресс по серии.</string>
+    <string name="files_assigned_elsewhere">Эта серия привязана к другому файлу</string>
+    <string name="files_conflict">Другой файл претендует на ту же серию</string>
+    <string name="files_multiple_seasons">Два разных сезона в одном имени</string>
+    <string name="files_unknown_season">Не удалось определить сезон</string>
+    <string name="files_ambiguous">Неоднозначный номер серии</string>
+    <string name="files_no_number">В имени нет номера серии</string>
+    <plurals name="files_seasons">
+        <item quantity="one">%1$d сезон</item>
+        <item quantity="few">%1$d сезона</item>
+        <item quantity="many">%1$d сезонов</item>
+        <item quantity="other">%1$d сезона</item>
+    </plurals>
+</resources>

@@ -1,0 +1,274 @@
+{
+ "name": "Plasma TV",
+ "version": 1,
+ "color": {
+  "themes": [
+   {
+    "id": "dark",
+    "name": "Dark"
+   }
+  ],
+  "tokens": [
+   {
+    "name": "bg",
+    "value": "#0A0A0F",
+    "usage": "Фон приложения; цель scrim-градиентов поверх artwork."
+   },
+   {
+    "name": "surface1",
+    "value": "#121219",
+    "usage": "Раскрытый rail, боковые панели, диалоги."
+   },
+   {
+    "name": "surface2",
+    "value": "#1A1A23",
+    "usage": "Placeholder постера, поля ввода, клавиши, статус-карточки."
+   },
+   {
+    "name": "surface3",
+    "value": "#24242F",
+    "usage": "Вторичные кнопки и чипы в покое. textTertiary на нём не использовать."
+   },
+   {
+    "name": "surface4",
+    "value": "#2F2F3B",
+    "usage": "Выбранный сегмент, нажатая строка в панели."
+   },
+   {
+    "name": "stroke",
+    "value": "#34343F",
+    "usage": "Декоративные разделители, не несут смысла."
+   },
+   {
+    "name": "strokeStrong",
+    "value": "#66637A",
+    "usage": "Контуры контролов (≥3:1 к bg)."
+   },
+   {
+    "name": "textPrimary",
+    "value": "#F4F3F8",
+    "usage": "Заголовки и названия; ≥13.9:1 на всех surface."
+   },
+   {
+    "name": "textSecondary",
+    "value": "#B9B7C6",
+    "usage": "Метаданные, описание; ≥7.8:1."
+   },
+   {
+    "name": "textTertiary",
+    "value": "#8A889C",
+    "usage": "Подсказки на bg…surface2 (5.0–5.7:1)."
+   },
+   {
+    "name": "focus",
+    "value": "#FFFFFF",
+    "usage": "Рамка фокуса 2dp и заливка кнопок/пунктов в фокусе."
+   },
+   {
+    "name": "onFocus",
+    "value": "#0A0A0F",
+    "usage": "Текст и иконки на белой фокусной заливке."
+   },
+   {
+    "name": "plasma",
+    "value": "#C7B6F7",
+    "usage": "Единственный акцент UI: текущий раздел, прогресс, Primary-кнопка (текст bg, 5.8:1)."
+   },
+   {
+    "name": "plasmaText",
+    "value": "#CDBFF8",
+    "usage": "Акцентный текст на plasmaContainer и surface3."
+   },
+   {
+    "name": "plasmaContainer",
+    "value": "#2B2645",
+    "usage": "Фон активного фильтра/чипа."
+   },
+   {
+    "name": "plasmaHot",
+    "value": "#FF4D9D",
+    "usage": "Только бренд: верх градиента знака. В UI не используется."
+   },
+   {
+    "name": "brandViolet",
+    "value": "#9B5CFF",
+    "usage": "Только бренд: низ градиента знака."
+   },
+   {
+    "name": "success",
+    "value": "#46D39A",
+    "usage": "Статус «Подключено», досмотрено; всегда с иконкой/текстом."
+   },
+   {
+    "name": "warning",
+    "value": "#FFB547",
+    "usage": "Частичные данные, медленный источник."
+   },
+   {
+    "name": "danger",
+    "value": "#FF6B6B",
+    "usage": "Ошибки."
+   }
+  ]
+ },
+ "type": {
+  "fonts": [],
+  "families": {
+   "sans": "\"Inter\", system-ui, sans-serif"
+  },
+  "groups": [
+   {
+    "name": "TV (sp, 960×540 viewport)",
+    "family": "sans",
+    "styles": [
+     {
+      "name": "displayL",
+      "fontSize": "40px",
+      "lineHeight": "46px",
+      "fontWeight": 700
+     },
+     {
+      "name": "displayM",
+      "fontSize": "34px",
+      "lineHeight": "40px",
+      "fontWeight": 700
+     },
+     {
+      "name": "headline",
+      "fontSize": "24px",
+      "lineHeight": "30px",
+      "fontWeight": 600
+     },
+     {
+      "name": "titleL",
+      "fontSize": "18px",
+      "lineHeight": "24px",
+      "fontWeight": 600
+     },
+     {
+      "name": "titleM",
+      "fontSize": "15px",
+      "lineHeight": "20px",
+      "fontWeight": 600
+     },
+     {
+      "name": "bodyL",
+      "fontSize": "15px",
+      "lineHeight": "22px",
+      "fontWeight": 400
+     },
+     {
+      "name": "bodyM",
+      "fontSize": "13px",
+      "lineHeight": "18px",
+      "fontWeight": 400
+     },
+     {
+      "name": "label",
+      "fontSize": "14px",
+      "lineHeight": "18px",
+      "fontWeight": 600
+     },
+     {
+      "name": "caption",
+      "fontSize": "12px",
+      "lineHeight": "16px",
+      "fontWeight": 500
+     }
+    ]
+   }
+  ]
+ },
+ "spacing": {
+  "tokens": [
+   {
+    "name": "space-1",
+    "value": "4px",
+    "usage": "Мелкие зазоры иконка–текст в бейджах."
+   },
+   {
+    "name": "space-2",
+    "value": "8px",
+    "usage": "Иконка–подпись в кнопке, шаг пунктов rail."
+   },
+   {
+    "name": "space-3",
+    "value": "12px",
+    "usage": "Между карточками в ряду; заголовок ряда → карточки."
+   },
+   {
+    "name": "space-4",
+    "value": "16px",
+    "usage": "Между колонками сетки, padding полей."
+   },
+   {
+    "name": "space-5",
+    "value": "20px",
+    "usage": "Горизонтальный padding кнопок."
+   },
+   {
+    "name": "space-6",
+    "value": "24px",
+    "usage": "Между рядами сетки, секциями панели."
+   },
+   {
+    "name": "space-8",
+    "value": "32px",
+    "usage": "Между рядами главной; rail → контент."
+   },
+   {
+    "name": "space-12",
+    "value": "48px",
+    "usage": "Правая безопасная зона."
+   },
+   {
+    "name": "space-contentStart",
+    "value": "112px",
+    "usage": "Левый край контента (rail 80 + 32)."
+   },
+   {
+    "name": "space-railExpanded",
+    "value": "240px",
+    "usage": "Ширина раскрытого rail."
+   }
+  ]
+ },
+ "radius": {
+  "tokens": [
+   {
+    "name": "radius-xs",
+    "value": "4px",
+    "usage": "Прогресс-бар, мелкие бейджи."
+   },
+   {
+    "name": "radius-sm",
+    "value": "8px",
+    "usage": "Поля, клавиши, строки настроек."
+   },
+   {
+    "name": "radius-md",
+    "value": "12px",
+    "usage": "Постеры, карточки, плитки."
+   },
+   {
+    "name": "radius-lg",
+    "value": "20px",
+    "usage": "Диалоги, панели, статус-карточки."
+   },
+   {
+    "name": "radius-pill",
+    "value": "999px",
+    "usage": "Кнопки, чипы, фокус пунктов rail."
+   }
+  ]
+ },
+ "shadow": {
+  "tokens": [
+   {
+    "name": "shadow-focus",
+    "value": "0 8px 24px rgba(0,0,0,0.6)",
+    "usage": "Только элемент в фокусе."
+   }
+  ]
+ }
+}

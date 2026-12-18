@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Player icon from docs/design/screens (24 × 24 stroke 2, round caps); tinted by Icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M9,7h11 M9,12h11 M9,17h11" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M3.9,7a0.9,0.9 0,1 0,1.8 0a0.9,0.9 0,1 0,-1.8 0z M3.9,12a0.9,0.9 0,1 0,1.8 0a0.9,0.9 0,1 0,-1.8 0z M3.9,17a0.9,0.9 0,1 0,1.8 0a0.9,0.9 0,1 0,-1.8 0z" />
+</vector>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sync indicator in the rail (18-design-system.md 7.8). -->
+    <string name="sync_indicator_syncing">Syncing…</string>
+    <string name="sync_indicator_updated">Updated</string>
+    <string name="sync_indicator_offline">No connection to the cloud</string>
+    <!-- «Updating data…» block (7.8): the section caption arrives as a parameter (14-sync). -->
+    <string name="sync_section_updating">Updating data…</string>
+</resources>

@@ -1,0 +1,11 @@
+.field { display: flex; align-items: center; gap: 9px; height: 48px; margin: 12px 20px 0; padding: 0 16px; border-radius: 24px; background: var(--Surface2); }
+.field .icon { width: 22px; height: 22px; flex: none; color: var(--TextSecondary); }
+.field input { flex: 1; min-width: 0; height: 100%; border: 0; padding: 0; background: none; color: var(--TextPrimary); caret-color: var(--Plasma); font: 400 16px/20px Inter, sans-serif; appearance: none; }
+.field input::-webkit-search-cancel-button { display: none; }
+.field input::placeholder { color: var(--TextTertiary); }
+.field input:focus-visible { outline: none; }
+.field:focus-within { outline: 2px solid var(--Plasma); outline-offset: -2px; }
+.field-clear { display: grid; place-items: center; width: 44px; margin-right: -12px; padding: 0; background: none; }
+.search-chips { margin-top: 8px; }
+.search-results { padding-top: 18px; }
+.search-end { height: 1px; }

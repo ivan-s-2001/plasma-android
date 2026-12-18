@@ -1,0 +1,52 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <instrumentation android:name="app.plasmatv.tv.playback.CodecProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.playback.WatchNextProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.playback.WatchNextReviewProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.playback.SoftwareVideoProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.playback.ExternalPlayerProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.playback.FrameRateProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.playback.EmbeddedEngineProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.playback.EmbeddedTimeoutProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <application>
+        <activity android:name="app.plasmatv.tv.playback.ExternalVideoReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <!-- Without it Android hides this app for http links behind players that declare it, like VLC. -->
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" android:mimeType="video/x-matroska" />
+            </intent-filter>
+        </activity>
+    </application>
+    <instrumentation android:name="app.plasmatv.tv.ui.settings.EngineSettingsUiProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.ui.settings.SettingsPagesProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.ui.settings.TorrServerParamsFocusProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.ui.settings.SettingsMenuTitleProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.ui.settings.SettingFieldValueProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.ui.settings.OpenSourceLicensesProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.ui.sync.PlasmaSyncUiProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.playback.HistoryProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.playback.ProfilesProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.playback.PlaybackSwitchProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.playback.UiProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.playback.PosterGeometryProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.playback.MediaRowScrollProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.playback.NavigationProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.playback.SyncCoreProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.playback.SyncReviewProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.playback.SyncRuntimeProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.playback.GoogleOAuthProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.ui.details.DetailsProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.ui.details.AutoPickQualityProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.ui.catalog.SearchProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.playback.IntroSkipProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.remote.RemoteBridgeProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.remote.settings.RemoteSettingsProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.remote.RemoteServerProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.remote.PhoneToastProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.remote.settings.PlasmaSyncProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.ui.sync.PlasmaSyncE2EProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.ui.sync.SyncIndicatorProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.ui.sync.CloudSignInUiProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.playback.NetworkSpeedProbe" android:targetPackage="app.plasmatv.tv.debug" />
+</manifest>

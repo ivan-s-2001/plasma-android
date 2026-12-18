@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ts_params_saved">Settings saved</string>
+    <string name="ts_params_save_failed">Could not save settings</string>
+    <string name="ts_params_edit_address">Edit address</string>
+    <string name="ts_params_cache">Cache</string>
+    <string name="ts_params_cache_size">Cache size</string>
+    <string name="ts_params_cache_size_hint">Memory allocated to the torrent cache</string>
+    <string name="ts_params_megabytes">%1$d MB</string>
+    <string name="ts_params_preload">Preload</string>
+    <string name="ts_params_preload_hint">Fill the cache before playback</string>
+    <string name="ts_params_read_ahead">Read-ahead</string>
+    <string name="ts_params_read_ahead_hint">Data to cache ahead of playback, 5–100%</string>
+    <string name="ts_params_disk_cache">Disk cache</string>
+    <string name="ts_params_disk_cache_hint">Store the torrent cache on disk</string>
+    <string name="ts_params_path">Save path</string>
+    <string name="ts_params_path_hint">Folder for the cache file</string>
+    <string name="ts_params_path_help">Folder for the cache file. Leave blank to use the server default.</string>
+    <string name="ts_params_drop">Clear cache on exit</string>
+    <string name="ts_params_drop_hint">Clear the cache when the server stops</string>
+    <string name="ts_params_network">Network</string>
+    <string name="ts_params_peers">Connection limit</string>
+    <string name="ts_params_peers_hint">Maximum simultaneous peer connections</string>
+    <string name="ts_params_download">Download limit</string>
+    <string name="ts_params_download_hint">Download speed, 0 for unlimited</string>
+    <string name="ts_params_kilobytes_second">%1$d KB/s</string>
+    <string name="ts_params_upload">Upload limit</string>
+    <string name="ts_params_upload_hint">Upload speed, 0 for unlimited</string>
+    <string name="ts_params_disable_upload">Disable uploads</string>
+    <string name="ts_params_disable_upload_hint">Stop uploading to other peers</string>
+    <string name="ts_params_defaults">Restore defaults</string>
+    <string name="ts_params_retrackers">Retracker mode</string>
+    <string name="ts_params_retrackers_hint">How the server handles torrent trackers</string>
+    <string name="ts_params_reset_title">Reset TorrServer settings?</string>
+    <string name="ts_params_reset_body">Cache, limits and retracker mode will return to TorrServer defaults.</string>
+    <string name="ts_params_reset">Reset</string>
+    <string name="ts_params_retrack_keep">Keep</string>
+    <string name="ts_params_retrack_add">Add</string>
+    <string name="ts_params_retrack_remove">Remove</string>
+    <string name="ts_params_retrack_replace">Replace</string>
+</resources>

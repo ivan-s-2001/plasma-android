@@ -1,0 +1,7 @@
+{
+  "id": null,
+  "error": {
+    "code": "PAYLOAD_TOO_LARGE",
+    "message": "Fixture-only PAYLOAD_TOO_LARGE"
+  }
+}

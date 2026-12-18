@@ -1,0 +1,24 @@
+{
+  "title": "plasma-tv probe",
+  "category": "",
+  "poster": "",
+  "timestamp": 1794845429,
+  "name": "BIG_BUCK_BUNNY.iso",
+  "hash": "832de964bd23bc899bdb057795abc29eaa7d992a",
+  "stat": 3,
+  "stat_string": "Torrent working",
+  "torrent_size": 2494562304,
+  "total_peers": 4,
+  "active_peers": 2,
+  "connected_seeders": 2,
+  "half_open_peers": 2,
+  "bytes_written": 1472,
+  "bytes_read": 42785,
+  "file_stats": [
+    {
+      "id": 1,
+      "path": "BIG_BUCK_BUNNY.iso",
+      "length": 2494562304
+    }
+  ]
+}

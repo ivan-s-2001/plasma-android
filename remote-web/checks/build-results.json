@@ -1,0 +1,61 @@
+{
+  "commands": [
+    {
+      "command": "pnpm --dir remote-web install --frozen-lockfile",
+      "exit": 0,
+      "seconds": 0.24,
+      "log": "/tmp/a54-install-final.log"
+    },
+    {
+      "command": "pnpm --dir remote-web test",
+      "exit": 0,
+      "seconds": 24.3,
+      "log": "/tmp/a54-web-final.log"
+    },
+    {
+      "command": "./gradlew :app-tv:assembleDebug --no-build-cache",
+      "exit": 0,
+      "seconds": 66.12,
+      "log": "/tmp/a54-clean-1.log"
+    },
+    {
+      "command": "./gradlew :app-tv:assembleDebug --no-build-cache",
+      "exit": 0,
+      "seconds": 3.54,
+      "log": "/tmp/a54-clean-2.log"
+    },
+    {
+      "command": "./gradlew :app-tv:assembleDebug",
+      "exit": 0,
+      "seconds": 10.34,
+      "log": "/tmp/a54-uptodate.log"
+    },
+    {
+      "command": "./gradlew test",
+      "exit": 0,
+      "seconds": 3.88,
+      "log": "/tmp/a54-jvm-final.log"
+    },
+    {
+      "command": "./gradlew :app-tv:lintDebug",
+      "exit": 0,
+      "seconds": 80.86,
+      "log": "/tmp/a54-lint-final.log"
+    }
+  ],
+  "hashes": [
+    {
+      "sha256": "9473612af65ae35c3d0c75523e5ff892427b559aaf968010c578ca3dd9d6a304",
+      "manifest": "56cbba91abbc61773af56a03a6602351375a242d80d90f6bee659a39a2dfba5e  assets/index-83cYSuo7.js\n72ace835407efd1f45abc70a73434feb1d3a8e90d1a4bea6f3581bfb55e74c57  assets/index-BX3JTi0d.css\n54486de552948bc252ecb42232b1d820e248108b51cd63123a62177072e1f3ca  assets/inter_bold-CMD8Lmr1.ttf\ne68fe7292c15a0c5ff099b0d55ab8ac8e2a7cc189d5fc81d0181da9429e04781  assets/inter_regular-DDIEpJZd.ttf\n30100619de84952255b313c5340232cff0abc5e8ca63c08ff6810e2b4da87f8e  index.html\n781ffde332be9bdb6ccc527e6ccd6d6a586f3960c2d598b5580b8c7d1ae53d66  licenses/Inter.txt\n59a76ed2f4a3ebe8d20a58869ef9c09420f796aa179420c8fb916f5557defc9b  licenses/Solid.txt\n"
+    },
+    {
+      "sha256": "9473612af65ae35c3d0c75523e5ff892427b559aaf968010c578ca3dd9d6a304",
+      "manifest": "56cbba91abbc61773af56a03a6602351375a242d80d90f6bee659a39a2dfba5e  assets/index-83cYSuo7.js\n72ace835407efd1f45abc70a73434feb1d3a8e90d1a4bea6f3581bfb55e74c57  assets/index-BX3JTi0d.css\n54486de552948bc252ecb42232b1d820e248108b51cd63123a62177072e1f3ca  assets/inter_bold-CMD8Lmr1.ttf\ne68fe7292c15a0c5ff099b0d55ab8ac8e2a7cc189d5fc81d0181da9429e04781  assets/inter_regular-DDIEpJZd.ttf\n30100619de84952255b313c5340232cff0abc5e8ca63c08ff6810e2b4da87f8e  index.html\n781ffde332be9bdb6ccc527e6ccd6d6a586f3960c2d598b5580b8c7d1ae53d66  licenses/Inter.txt\n59a76ed2f4a3ebe8d20a58869ef9c09420f796aa179420c8fb916f5557defc9b  licenses/Solid.txt\n"
+    }
+  ],
+  "apkAssets": {
+    "bytes": 1265718,
+    "compressedBytes": 525853,
+    "files": 7
+  }
+}

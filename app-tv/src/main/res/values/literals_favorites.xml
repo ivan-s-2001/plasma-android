@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="favorites_title">Избранное</string>
+    <string name="favorites_empty">В избранном пока пусто</string>
+    <string name="favorites_empty_hint">Добавляйте фильмы и сериалы кнопкой «В избранное» в карточке — они появятся здесь.</string>
+    <string name="favorites_catalog">Перейти в каталог</string>
+    <string name="favorites_no_unwatched">Всё избранное уже начато или просмотрено</string>
+    <string name="favorites_filter_empty">В этом разделе избранного пока ничего нет</string>
+    <string name="favorites_new">Новые серии</string>
+    <string name="favorites_new_hint">в сериалах из избранного</string>
+    <string name="favorites_all_titles">Все</string>
+    <string name="favorites_sort">Сортировка</string>
+    <string name="favorites_recent">Недавно добавленные</string>
+    <string name="favorites_by_title">По названию</string>
+    <string name="favorites_by_year">По году</string>
+    <string name="favorites_unwatched">Не смотрел</string>
+    <string name="favorites_aired">%1$s · вышла %2$s</string>
+    <plurals name="favorites_movie_count">
+        <item quantity="one">%1$d фильм</item>
+        <item quantity="few">%1$d фильма</item>
+        <item quantity="many">%1$d фильмов</item>
+        <item quantity="other">%1$d фильма</item>
+    </plurals>
+    <plurals name="favorites_series_count">
+        <item quantity="one">%1$d сериал</item>
+        <item quantity="few">%1$d сериала</item>
+        <item quantity="many">%1$d сериалов</item>
+        <item quantity="other">%1$d сериала</item>
+    </plurals>
+    <plurals name="favorites_mixed_count">
+        <item quantity="one">%1$d фильм и сериал</item>
+        <item quantity="few">%1$d фильма и сериала</item>
+        <item quantity="many">%1$d фильмов и сериалов</item>
+        <item quantity="other">%1$d фильма и сериала</item>
+    </plurals>
+</resources>

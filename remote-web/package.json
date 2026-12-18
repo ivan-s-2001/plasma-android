@@ -1,0 +1,21 @@
+{
+  "name": "@plasma-tv/remote-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@12.5.1",
+  "engines": { "node": "24.15.0", "pnpm": "12.5.1" },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "node scripts/build.mjs",
+    "test": "vitest run --config vitest.config.ts"
+  },
+  "dependencies": { "@solidjs/web": "2.0.4", "solid-js": "2.0.4" },
+  "devDependencies": {
+    "@solidjs/vite-plugin": "3.0.1",
+    "happy-dom": "21.0.4",
+    "typescript": "7.0.2",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  }
+}

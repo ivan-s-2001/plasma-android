@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Plasma TV — Плеер — подготовка потока</title>
+<meta name="viewport" content="width=1920">
+<!-- Макет Plasma TV. 1920×1080 px = 960×540 dp (px ÷ 2 = dp). Artwork — абстрактные заглушки, в приложении это изображения TMDB.
+     Нормативный источник значений — docs/18-design-system.md; при расхождении прав документ. -->
+<style>
+@font-face{font-family:'Inter';font-weight:400;font-style:normal;src:url('fonts/Inter-Regular.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-weight:500;font-style:normal;src:url('fonts/Inter-Medium.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-weight:600;font-style:normal;src:url('fonts/Inter-SemiBold.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-weight:700;font-style:normal;src:url('fonts/Inter-Bold.woff2') format('woff2')}
+body{margin:0}
+a{color:#CDBFF8}a:hover{color:#FFFFFF}
+html{background:#000}
+</style>
+</head>
+<body>
+<div style="position:relative; width:1920px; height:1080px; overflow:hidden; background:#0A0A0F; font-family:Inter, system-ui, sans-serif; color:#F4F3F8">
+<div aria-hidden="true" style="position:absolute; left:0px; top:0px; width:1920px; height:1080px; opacity:.6; background: radial-gradient(ellipse 38% 30% at 62% 30%, #FFC27A 0%, #FFC27A00 70%), radial-gradient(ellipse 60% 45% at 75% 45%, #C2552A88 0%, #C2552A00 70%), radial-gradient(ellipse 120% 40% at 40% 100%, #0B090C 55%, #0B090C00 56%), linear-gradient(185deg, #3A2620 0%, #5A2E1E 38%, #1A1013 70%)"><div style="position:absolute; left:58%; top:30%; width:6px; height:44%; background:#120B0C"></div><div style="position:absolute; left:52%; top:34%; width:150px; height:190px; background:#1A0F10; clip-path:polygon(100% 0, 100% 100%, 0 100%)"></div><div style="position:absolute; left:78%; top:38%; width:5px; height:36%; background:#120B0C"></div><div style="position:absolute; left:73%; top:42%; width:110px; height:140px; background:#1A0F10; clip-path:polygon(100% 0, 100% 100%, 0 100%)"></div><div style="position:absolute; left:30%; top:22%; width:120px; height:78%; background:#0E090A; border-radius:60px 60px 0 0; clip-path:polygon(30% 0,70% 0,100% 30%,85% 100%,15% 100%,0 30%)"></div></div><div aria-hidden="true" style="position:absolute; left:0; right:0; bottom:0; height:420px; background:linear-gradient(180deg, #0A0A0F00, #0A0A0FF2)"></div><section aria-live="polite" style="position:absolute; left:0; right:0; top:600px; display:flex; flex-direction:column; align-items:center; gap:22px; text-align:center">
+<h1 style="margin:0; font:700 96px/104px Inter, sans-serif; letter-spacing:.14em; text-transform:uppercase; ">Одиссея</h1>
+<div style="font:500 26px/34px Inter, sans-serif; color:#B9B7C6">Буферизация · 42%</div>
+<div style="width:440px; height:4px; border-radius:2px; background:#FFFFFF33"><div style="width:42%; height:4px; border-radius:2px; background:#C7B6F7"></div></div>
+<div style="display:flex; align-items:center; gap:14px; font:500 22px/28px Inter, sans-serif; color:#B9B7C6"><span style="display:inline-flex; align-items:center; gap:8px"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#B9B7C6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:#B9B7C6;flex:none"><path d="M12 5v14M6.5 13.5 12 19l5.5-5.5"/></svg><span style="color:#B9B7C6">19,1 МБ загружено</span></span><span style="color:#FFFFFF40">·</span><span style="display:inline-flex; align-items:center; gap:8px"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#B9B7C6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:#B9B7C6;flex:none"><path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/></svg><span style="color:#B9B7C6">36 сидов</span></span><span style="color:#FFFFFF40">·</span><span style="display:inline-flex; align-items:center; gap:8px"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#B9B7C6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:#B9B7C6;flex:none"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.4"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14.5 18.5a4 4 0 0 1 6 -3.4"/></svg><span style="color:#B9B7C6">45 пиров</span></span><span style="color:#FFFFFF40">·</span><span>1,5 МБ/с</span></div>
+</section>
+<div style="position:absolute; left:0; right:0; bottom:56px; text-align:center; font:500 22px/28px Inter, sans-serif; color:#8A889C">Назад — отменить и вернуться к раздачам</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108">
+<defs><radialGradient id="glow" cx="62" cy="40" r="70" gradientUnits="userSpaceOnUse">
+ <stop offset="0" stop-color="#3A1A4F"/><stop offset="0.55" stop-color="#16121F"/><stop offset="1" stop-color="#0A0A0F"/></radialGradient><linearGradient id="pl" x1="20" y1="86" x2="80" y2="13" gradientUnits="userSpaceOnUse">
+  <stop offset="0" stop-color="#9B5CFF"/><stop offset="1" stop-color="#FF4D9D"/></linearGradient><clipPath id="c"><rect width="108" height="108" rx="30"/></clipPath></defs><g clip-path="url(#c)"><rect width="108" height="108" fill="url(#glow)"/><g transform="translate(17.0,16.63) scale(0.74)"><g fill="url(#pl)"><path d="M28.5,14 L28.5,14 A8.5,8.5 0 0 1 37,22.5 L37,77.5 A8.5,8.5 0 0 1 28.5,86 L28.5,86 A8.5,8.5 0 0 1 20,77.5 L20,22.5 A8.5,8.5 0 0 1 28.5,14 Z"/><path fill-rule="evenodd" d="M26,40 A27,27 0 1 1 80,40 A27,27 0 1 1 26,40 Z M48.760,27.341 L66.760,37.841 A2.5,2.5 0 0 1 66.760,42.159 L48.760,52.659 A2.5,2.5 0 0 1 45.000,50.500 L45.000,29.500 A2.5,2.5 0 0 1 48.760,27.341 Z"/></g></g></g>
+</svg>

@@ -1,0 +1,32 @@
+{
+  "title": "plasma-tv probe",
+  "category": "",
+  "poster": "",
+  "timestamp": 1794845252,
+  "name": "Elephants_dream_720p.mkv",
+  "hash": "336b21fe1a888afb8afd48beef0f104b21a9b6a9",
+  "stat": 3,
+  "stat_string": "Torrent working",
+  "loaded_size": 2474632,
+  "torrent_size": 360874632,
+  "preloaded_bytes": 2474632,
+  "total_peers": 2,
+  "pending_peers": 1,
+  "active_peers": 1,
+  "connected_seeders": 1,
+  "bytes_written": 6590,
+  "bytes_read": 3343348,
+  "bytes_read_data": 3310864,
+  "bytes_read_useful_data": 2474632,
+  "chunks_read": 204,
+  "chunks_read_useful": 152,
+  "chunks_read_wasted": 52,
+  "pieces_dirtied_good": 5,
+  "file_stats": [
+    {
+      "id": 1,
+      "path": "Elephants_dream_720p.mkv",
+      "length": 360874632
+    }
+  ]
+}

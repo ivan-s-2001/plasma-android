@@ -1,0 +1,13 @@
+{
+  "id": "00000000-0000-4000-8000-000000000002",
+  "result": {
+    "status": "connected",
+    "reason": "ok",
+    "version": "fixture-version",
+    "latencyMs": 1,
+    "message": {
+      "ru": "fixture-ru",
+      "en": "fixture-en"
+    }
+  }
+}

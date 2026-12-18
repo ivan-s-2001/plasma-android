@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onedrive_reauth">Нужен вход в Microsoft</string>
+    <string name="sync_cloud_unavailable">Недоступно</string>
+    <string name="onedrive_sign_out_text">Синхронизация на этом телевизоре остановится. История останется здесь и в OneDrive, другие ТВ продолжат работать. Чтобы вернуться, войдите снова через QR.</string>
+    <string name="onedrive_sign_out_footnote">Полностью закрыть доступ Plasma TV можно на странице account.live.com/consent/Manage, для рабочего аккаунта — myapplications.microsoft.com.</string>
+    <string name="onedrive_signin_title">Вход в OneDrive</string>
+    <string name="onedrive_signin_unavailable">В этой сборке вход в OneDrive недоступен.</string>
+    <string name="onedrive_signin_offline_waiting">Нет связи с Microsoft · продолжаем ждать</string>
+    <string name="onedrive_signin_again">Войдите в Microsoft повторно.</string>
+    <string name="onedrive_signin_network">Нет связи с Microsoft. Повторите позже.</string>
+    <string name="onedrive_signin_quota">Microsoft временно ограничил запросы. Повторите позже.</string>
+    <string name="onedrive_signin_intro">Войдите в Microsoft для обмена через личное хранилище.</string>
+    <string name="onedrive_signin_qr">QR-код для входа в Microsoft</string>
+    <string name="onedrive_error_network">Не удалось связаться с OneDrive. Повторите позже.</string>
+    <string name="onedrive_error_quota">OneDrive ограничил обмен или закончилось место.</string>
+    <string name="onedrive_error_auth">Нет доступа к OneDrive. Войдите в Microsoft повторно.</string>
+    <string name="onedrive_error_conflict">В OneDrive две разные версии данных. Выберите, какие оставить.</string>
+    <string name="onedrive_error_invalid">Не удалось прочитать данные из OneDrive.</string>
+    <string name="onedrive_restore_hint">Данные подтянулись из OneDrive. Проверили подключения на этом телевизоре.</string>
+    <string name="sync_choice_hint_onedrive">История есть и на этом ТВ, и в OneDrive. Выбранный набор заменит другой.</string>
+    <string name="sync_choice_remote_onedrive">Данные из OneDrive</string>
+    <string name="sync_connecting_onedrive">Подключаем OneDrive…</string>
+</resources>

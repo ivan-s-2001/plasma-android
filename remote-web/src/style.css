@@ -1,0 +1,13 @@
+@font-face { font-family: Inter; src: url('./fonts/inter_regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+@font-face { font-family: Inter; src: url('./fonts/inter_medium.ttf') format('truetype'); font-weight: 500; font-display: swap; }
+@font-face { font-family: Inter; src: url('./fonts/inter_semibold.ttf') format('truetype'); font-weight: 600; font-display: swap; }
+@font-face { font-family: Inter; src: url('./fonts/inter_bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }
+* { box-sizing: border-box; }
+:root { font-family: Inter, sans-serif; color: var(--TextPrimary); background: var(--Bg); color-scheme: dark; }
+body { margin: 0; }
+.shell { min-height: 100dvh; max-width: 768px; margin: auto; }
+button, select { font: inherit; min-height: var(--Button); color: inherit; background: var(--Surface2); border: 0; border-radius: var(--Sm); padding: var(--x2); }
+.network { color: var(--Warning); line-height: 1.5; }
+.language { display: flex; align-items: center; gap: var(--x3); margin-top: var(--x8); color: var(--TextSecondary); }
+button:active, a:active { filter: brightness(.92); }
+:focus-visible { outline: 2px solid var(--Plasma); outline-offset: 2px; }

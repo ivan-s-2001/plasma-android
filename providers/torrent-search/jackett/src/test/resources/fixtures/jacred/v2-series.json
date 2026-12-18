@@ -1,0 +1,340 @@
+{
+  "Results": [
+    {
+      "Tracker": "rutracker, nnmclub",
+      "Details": "https://tracker.example.invalid/details/1000",
+      "Title": "Во все тяжкие / Breaking Bad / Сезон: 1 / Серии 1-7 (7) (Винс Гиллиган / Vince Gilligan) [2008, США, драма, криминал, BDRip 1080p] Dub (Selena International) + MVO (FoxCrime / Amedia) + DVO (LostFilm, Кубик в Кубе) + AVO (Юрий Сербин, Дмитрий «Goblin» Пучков) + Original (Eng) + Sub (Rus, Eng)",
+      "Size": 55297703936,
+      "PublishDate": "2026-03-25T08:10:00",
+      "Category": [
+        5000
+      ],
+      "CategoryDesc": "TV",
+      "Seeders": 356,
+      "Peers": 45,
+      "MagnetUri": "magnet:?xt=urn:btih:2D0C796127BEF4B8332D9B13D061173757CD4FCB&dn=fixture&tr=udp%3a%2f%2ftracker.example.invalid%3a6969%2fannounce",
+      "ffprobe": [
+        {
+          "index": 0,
+          "codec_name": "h264",
+          "codec_long_name": "H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10",
+          "codec_type": "video",
+          "width": 1920,
+          "height": 1080,
+          "coded_width": 1920,
+          "coded_height": 1088,
+          "tags": {
+            "language": "eng",
+            "title": "[BDRip by SOFCJ]"
+          }
+        },
+        {
+          "index": 1,
+          "codec_name": "ac3",
+          "codec_long_name": "ATSC A/52A (AC-3)",
+          "codec_type": "audio",
+          "sample_fmt": "fltp",
+          "sample_rate": "48000",
+          "channels": 2,
+          "channel_layout": "stereo",
+          "bit_rate": "192000",
+          "tags": {
+            "language": "rus",
+            "title": "Дубляж, Телеканал Че (Селена Интернэшнл)"
+          }
+        },
+        {
+          "index": 2,
+          "codec_name": "dts",
+          "codec_long_name": "DCA (DTS Coherent Acoustics)",
+          "codec_type": "audio",
+          "sample_fmt": "fltp",
+          "sample_rate": "48000",
+          "channels": 6,
+          "channel_layout": "5.1(side)",
+          "bit_rate": "1536000",
+          "tags": {
+            "language": "rus",
+            "title": "Многоголосый закадровый [FoxCrime/Amedia]"
+          }
+        }
+      ],
+      "languages": [
+        "ukr",
+        "rus",
+        "eng"
+      ],
+      "info": {
+        "quality": 1080,
+        "videotype": "sdr",
+        "voices": [
+          "Дубляж",
+          "LostFilm",
+          "Кубик в Кубе",
+          "Сербин",
+          "Amedia",
+          "Selena International",
+          "Selena",
+          "Пучков",
+          "Inter"
+        ],
+        "seasons": [
+          1
+        ],
+        "types": [
+          "serial"
+        ],
+        "sizeName": "51.5 GB",
+        "name": "Во все тяжкие",
+        "originalname": "Во все тяжкие",
+        "relased": 0
+      }
+    },
+    {
+      "Tracker": "knaben",
+      "Details": "https://tracker.example.invalid/details/1001",
+      "Title": "Breaking Bad S03E09 Kafkaesque 2160p NF WEB-DL DDP5 1 H 265-XEBEC | The Pirate Bay",
+      "Size": 5937792286,
+      "PublishDate": "2026-03-21T20:14:21Z",
+      "Category": [
+        5000
+      ],
+      "CategoryDesc": "TV",
+      "Seeders": 123,
+      "Peers": 17,
+      "MagnetUri": "magnet:?xt=urn:btih:2B3AF944F7444BB6AF9285B2250BA9D51DEA0740&dn=fixture&tr=udp%3a%2f%2ftracker.example.invalid%3a6969%2fannounce",
+      "languages": [
+        "eng"
+      ],
+      "info": {
+        "quality": 2160,
+        "videotype": "sdr",
+        "voices": [],
+        "seasons": [
+          3
+        ],
+        "types": [
+          "serial"
+        ],
+        "sizeName": "5.53 GB",
+        "name": "Breaking Bad",
+        "originalname": "Breaking Bad",
+        "relased": 0
+      }
+    },
+    {
+      "Tracker": "rutracker, kinozal",
+      "Details": "https://tracker.example.invalid/details/1002",
+      "Title": "Во все тяжкие (1-5 сезоны: 1-62 серии из 62) / Breaking Bad / 2008-2013 / АП (Пучков) / BDRip (720p) | Пучков",
+      "Size": 184629906636,
+      "PublishDate": "2026-04-15T19:08:00",
+      "Category": [
+        5000
+      ],
+      "CategoryDesc": "TV",
+      "Seeders": 119,
+      "Peers": 83,
+      "MagnetUri": "magnet:?xt=urn:btih:49f8e6833c6dec5d18da34d339229553733fb74d&dn=fixture&tr=udp%3a%2f%2ftracker.example.invalid%3a6969%2fannounce",
+      "languages": [
+        "rus",
+        "eng"
+      ],
+      "info": {
+        "quality": 720,
+        "videotype": "sdr",
+        "voices": [
+          "Пучков"
+        ],
+        "seasons": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "types": [
+          "serial"
+        ],
+        "sizeName": "171.95 GB",
+        "name": "Во все тяжкие",
+        "originalname": "Breaking Bad",
+        "relased": 2008
+      }
+    },
+    {
+      "Tracker": "knaben",
+      "Details": "https://tracker.example.invalid/details/1003",
+      "Title": "Breaking Bad S04E07 Problem Dog 2160p NF WEB-DL DDP5 1 H 265-XEBEC | The Pirate Bay",
+      "Size": 5927054868,
+      "PublishDate": "2026-03-21T21:22:49Z",
+      "Category": [
+        5000
+      ],
+      "CategoryDesc": "TV",
+      "Seeders": 94,
+      "Peers": 17,
+      "MagnetUri": "magnet:?xt=urn:btih:A68842C0EE0F2F1F16747EAA61F4FE37655C68E4&dn=fixture&tr=udp%3a%2f%2ftracker.example.invalid%3a6969%2fannounce",
+      "languages": [
+        "eng"
+      ],
+      "info": {
+        "quality": 2160,
+        "videotype": "sdr",
+        "voices": [],
+        "seasons": [
+          4
+        ],
+        "types": [
+          "serial"
+        ],
+        "sizeName": "5.52 GB",
+        "name": "Breaking Bad",
+        "originalname": "Breaking Bad",
+        "relased": 0
+      }
+    },
+    {
+      "Tracker": "knaben",
+      "Details": "https://tracker.example.invalid/details/1004",
+      "Title": "Breaking.Bad.S05.2160p.AMZN.WEB-DL.DDP5.1.H.265-XEBEC | The Pirate Bay",
+      "Size": 88723286917,
+      "PublishDate": "2024-05-03T23:00:00Z",
+      "Category": [
+        5000
+      ],
+      "CategoryDesc": "TV",
+      "Seeders": 72,
+      "Peers": 55,
+      "MagnetUri": "magnet:?xt=urn:btih:8BE518646EF00CAD7410716DE12F86E4FC789C5E&dn=fixture&tr=udp%3a%2f%2ftracker.example.invalid%3a6969%2fannounce",
+      "info": {
+        "quality": 2160,
+        "videotype": "sdr",
+        "voices": [],
+        "seasons": [
+          5
+        ],
+        "types": [
+          "serial"
+        ],
+        "sizeName": "82.63 GB",
+        "name": "Breaking Bad",
+        "originalname": "Breaking Bad",
+        "relased": 0
+      }
+    },
+    {
+      "Tracker": "rutracker, kinozal",
+      "Details": "https://tracker.example.invalid/details/1005",
+      "Title": "Во все тяжкие (2 сезон: 1-13 серии из 13) / Breaking Bad / 2009 / ПМ (LostFilm, FoxCrime), ПД (Кубик в Кубе), СТ / 4K, HEVC, SDR / WEB-DL (2160p) | LostFilm | Fox Crime | Кубик в Кубе",
+      "Size": 103583873761,
+      "PublishDate": "2026-11-12T23:04:00",
+      "Category": [
+        5000
+      ],
+      "CategoryDesc": "TV",
+      "Seeders": 59,
+      "Peers": 18,
+      "MagnetUri": "magnet:?xt=urn:btih:09881DFBE5FD309B804BA47851466A35774ACBCC&dn=fixture&tr=udp%3a%2f%2ftracker.example.invalid%3a6969%2fannounce",
+      "languages": [
+        "rus",
+        "eng"
+      ],
+      "info": {
+        "quality": 2160,
+        "videotype": "sdr",
+        "voices": [
+          "LostFilm",
+          "Fox Crime",
+          "Кубик в Кубе"
+        ],
+        "seasons": [
+          2
+        ],
+        "types": [
+          "serial"
+        ],
+        "sizeName": "96.47 GB",
+        "name": "Во все тяжкие",
+        "originalname": "Breaking Bad",
+        "relased": 2009
+      }
+    },
+    {
+      "Tracker": "nnmclub, korsars, torrentby, rutor, bitru, kinozal, megapeer",
+      "Details": "https://tracker.example.invalid/details/1006",
+      "Title": "Во все тяжкие (1-5 сезоны: 1-62 серии из 62) / Breaking Bad / 2008-2013 / ПМ (LostFilm) / BDRip | LostFilm",
+      "Size": 50036368998,
+      "PublishDate": "2023-10-07T18:06:26",
+      "Category": [
+        5000
+      ],
+      "CategoryDesc": "TV",
+      "Seeders": 53,
+      "Peers": 109,
+      "MagnetUri": "magnet:?xt=urn:btih:aa6a32c07bc36d23586b27998331c565de5b541e&dn=fixture&tr=udp%3a%2f%2ftracker.example.invalid%3a6969%2fannounce",
+      "languages": [
+        "rus"
+      ],
+      "info": {
+        "quality": 480,
+        "videotype": "sdr",
+        "voices": [
+          "LostFilm"
+        ],
+        "seasons": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "types": [
+          "serial"
+        ],
+        "sizeName": "46.6 GB",
+        "name": "Во все тяжкие",
+        "originalname": "Breaking Bad",
+        "relased": 2008
+      }
+    },
+    {
+      "Tracker": "kinozal",
+      "Details": "https://tracker.example.invalid/details/1007",
+      "Title": "Во все тяжкие (1-5 сезоны: 1-62 серии из 62) / Breaking Bad / 2008-2013 / ПМ (LostFilm) / HDRip",
+      "Size": 31857919918,
+      "PublishDate": "2022-01-31T23:41:00Z",
+      "Category": [
+        5000
+      ],
+      "CategoryDesc": "TV",
+      "Seeders": 37,
+      "Peers": 10,
+      "MagnetUri": "magnet:?xt=urn:btih:0A2EB01AD397216832FF9A2407D94D0894E013C1&dn=fixture&tr=udp%3a%2f%2ftracker.example.invalid%3a6969%2fannounce",
+      "languages": [
+        "rus"
+      ],
+      "info": {
+        "quality": 480,
+        "videotype": "sdr",
+        "voices": [
+          "LostFilm"
+        ],
+        "seasons": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "types": [
+          "serial"
+        ],
+        "sizeName": "29.67 ГБ",
+        "name": "Во все тяжкие",
+        "originalname": "Breaking Bad",
+        "relased": 2008
+      }
+    }
+  ],
+  "jacred": true
+}

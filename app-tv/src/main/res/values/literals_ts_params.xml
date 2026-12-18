@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ts_params_saved">Настройки сохранены</string>
+    <string name="ts_params_save_failed">Не удалось сохранить</string>
+    <string name="ts_params_edit_address">Изменить адрес</string>
+    <string name="ts_params_cache">Кеш</string>
+    <string name="ts_params_cache_size">Размер кеша</string>
+    <string name="ts_params_cache_size_hint">Объём памяти под кеш раздачи</string>
+    <string name="ts_params_megabytes">%1$d МБ</string>
+    <string name="ts_params_preload">Предзагрузка</string>
+    <string name="ts_params_preload_hint">Заполнить кеш до старта воспроизведения</string>
+    <string name="ts_params_read_ahead">Упреждающее чтение</string>
+    <string name="ts_params_read_ahead_hint">Запас данных в кеше на опережение, 5–100 %</string>
+    <string name="ts_params_disk_cache">Кеш на диске</string>
+    <string name="ts_params_disk_cache_hint">Хранить кеш раздачи на диске устройства</string>
+    <string name="ts_params_path">Путь сохранения</string>
+    <string name="ts_params_path_hint">Папка для файла кеша на диске</string>
+    <string name="ts_params_path_help">Папка для файла кеша на диске; пусто — папка по умолчанию сервера.</string>
+    <string name="ts_params_drop">Удалять кеш при закрытии</string>
+    <string name="ts_params_drop_hint">Очищать кеш при остановке сервера</string>
+    <string name="ts_params_network">Сеть</string>
+    <string name="ts_params_peers">Лимит соединений</string>
+    <string name="ts_params_peers_hint">Максимум одновременных соединений с пирами</string>
+    <string name="ts_params_download">Лимит загрузки</string>
+    <string name="ts_params_download_hint">Скорость загрузки, 0 — без ограничения</string>
+    <string name="ts_params_kilobytes_second">%1$d КБ/с</string>
+    <string name="ts_params_upload">Лимит отдачи</string>
+    <string name="ts_params_upload_hint">Скорость отдачи, 0 — без ограничения</string>
+    <string name="ts_params_disable_upload">Отключить отдачу</string>
+    <string name="ts_params_disable_upload_hint">Полностью запретить раздачу другим пирам</string>
+    <string name="ts_params_defaults">Сбросить к умолчаниям</string>
+    <string name="ts_params_retrackers">Режим ретрекеров</string>
+    <string name="ts_params_retrackers_hint">Как сервер обрабатывает трекеры раздачи</string>
+    <string name="ts_params_reset_title">Сбросить настройки TorrServer?</string>
+    <string name="ts_params_reset_body">Кеш, лимиты и режим ретрекеров вернутся к значениям по умолчанию TorrServer.</string>
+    <string name="ts_params_reset">Сбросить</string>
+    <string name="ts_params_retrack_keep">Не добавлять</string>
+    <string name="ts_params_retrack_add">Добавлять</string>
+    <string name="ts_params_retrack_remove">Удалять</string>
+    <string name="ts_params_retrack_replace">Заменять</string>
+</resources>

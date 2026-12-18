@@ -1,0 +1,7 @@
+{
+  "id": null,
+  "error": {
+    "code": "FORBIDDEN_ORIGIN",
+    "message": "Fixture-only FORBIDDEN_ORIGIN"
+  }
+}

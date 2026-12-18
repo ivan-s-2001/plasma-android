@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings icon from docs/design/design/screens/settings-torrserver.html (24 × 24, stroke 2); tinted by Icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M4.5,6.5h15 M9,6.5V5.2a1.7,1.7 0,0 1,1.7,-1.7h2.6a1.7,1.7 0,0 1,1.7 1.7v1.3 M6.5,6.5l0.8,12.6a1.6,1.6 0,0 0,1.6 1.4h6.2a1.6,1.6 0,0 0,1.6 -1.4l0.8,-12.6" />
+</vector>

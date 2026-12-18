@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icon from docs/design/screens (24 × 24 stroke 2, round caps); tinted by Icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M3,3l18,18 M8.5,16.5a5,5 0,0 1,7 0 M5,12.6a10,10 0,0 1,5 -2.5 M14.5,10.2A10,10 0,0 1,19 12.6 M2,8.8a15,15 0,0 1,4.6 -2.8 M11,5.1a15,15 0,0 1,11 3.7" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M11.1,20a0.9,0.9 0,1 0,1.8,0a0.9,0.9 0,1 0,-1.8,0z" />
+</vector>

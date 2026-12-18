@@ -1,0 +1,10 @@
+u0_a122       3314   346    1491208 268756 0                   0 R app.plasmatv.tv.debug
+u0_a122       3380   346    1348432 133596 0                   0 S app.plasmatv.tv.debug:torrent
+INSTRUMENTATION_RESULT: a45_drop=true
+INSTRUMENTATION_RESULT: playback_seek=true
+INSTRUMENTATION_RESULT: range=true
+INSTRUMENTATION_RESULT: torrent_file=true
+INSTRUMENTATION_RESULT: version=0.1.7
+INSTRUMENTATION_CODE: -1
+
+exit=0, seconds=13.77

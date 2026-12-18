@@ -1,0 +1,45 @@
+diff --git a/media3ext/src/main/cpp/ffvideo.cpp b/media3ext/src/main/cpp/ffvideo.cpp
+index 70f0962..92fa4b1 100644
+--- a/media3ext/src/main/cpp/ffvideo.cpp
++++ b/media3ext/src/main/cpp/ffvideo.cpp
+@@ -290,7 +290,7 @@ struct JniContext {
+ JniContext *createVideoContext(JNIEnv *env,
+                                AVCodec *codec,
+                                jbyteArray extraData,
+-                               jint threads) {
++                               jint threads, jint width, jint height) {
+     auto jniContext = std::make_unique<JniContext>();
+
+     AVCodecContext *codecContext = avcodec_alloc_context3(codec);
+@@ -312,6 +312,12 @@ JniContext *createVideoContext(JNIEnv *env,
+         env->GetByteArrayRegion(extraData, 0, size, (jbyte *) codecContext->extradata);
+     }
+
++    if (codec->id == AV_CODEC_ID_MSMPEG4V1 || codec->id == AV_CODEC_ID_MSMPEG4V2 ||
++        codec->id == AV_CODEC_ID_MSMPEG4V3 || codec->id == AV_CODEC_ID_VC1 ||
++        codec->id == AV_CODEC_ID_WMV3) {
++        codecContext->width = width > 0 ? width : 0;
++        codecContext->height = height > 0 ? height : 0;
++    }
+     codecContext->thread_count = threads;
+     // Keep dav1d's frame threading enabled. DrainingDecoder handles delayed output
+     // and drains every frame at EOS instead of forcing one frame per input.
+@@ -341,14 +347,16 @@ Java_io_github_anilbeesetti_nextlib_media3ext_ffdecoder_FfmpegVideoDecoder_ffmpe
+                                                                                  jobject thiz,
+                                                                                  jstring codec_name,
+                                                                                  jbyteArray extra_data,
+-                                                                                 jint threads) {
++                                                                                 jint threads,
++                                                                                 jint width,
++                                                                                 jint height) {
+     AVCodec *codec = getCodecByName(env, codec_name);
+     if (!codec) {
+         LOGE("Codec not found.");
+         return 0L;
+     }
+
+-    return (jlong) createVideoContext(env, codec, extra_data, threads);
++    return (jlong) createVideoContext(env, codec, extra_data, threads, width, height);
+ }
+
+ extern "C"

@@ -1,0 +1,87 @@
+package app.plasmatv.tv.data.recommendations
+
+import app.plasmatv.tv.data.storedArtwork
+import app.plasmatv.core.model.media.Artwork
+import app.plasmatv.core.model.media.MediaId
+import app.plasmatv.core.model.media.MediaSummary
+import app.plasmatv.core.model.media.Rating
+import app.plasmatv.core.model.recommendations.Recommendations
+import app.plasmatv.core.model.recommendations.Scored
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+
+/** Persistent device-only key/value cache of the recommendations (Room `reco_cache`). */
+interface RecoStore {
+    suspend fun get(key: String): Pair<String, Long>?
+    suspend fun put(key: String, json: String, atMs: Long)
+    suspend fun delete(key: String)
+    /** Drops entries of [prefix] last written before [olderThanMs]. */
+    suspend fun prune(prefix: String, olderThanMs: Long)
+    /** Drops all entries whose key starts with [prefix]. */
+    suspend fun deleteByPrefix(prefix: String) = prune(prefix, Long.MAX_VALUE)
+    /** Drops every entry in this store scope. */
+    suspend fun clear() = deleteByPrefix("")
+}
+
+@Serializable
+internal data class StoredTitle(
+    val id: String, val title: String, val original: String? = null, val year: Int? = null, val overview: String? = null,
+    val genres: List<String> = emptyList(), val poster: String? = null, val backdrop: String? = null,
+    val rating: Double? = null, val votes: Int? = null,
+) {
+    fun toSummary(): MediaSummary? = MediaId.parse(id)?.let { media ->
+        MediaSummary(media, title, original, year, overview, genres, rating?.let { Rating("TMDB", it, votes) }, Artwork(poster, backdrop)).storedArtwork()
+    }
+
+    companion object {
+        fun of(summary: MediaSummary): StoredTitle {
+            val s = summary.storedArtwork()
+            return StoredTitle(s.id.key, s.title, s.originalTitle, s.year, s.overview, s.genres,
+            s.artwork.posterUrl, s.artwork.backdropUrl, s.rating?.value, s.rating?.votes)
+        }
+    }
+}
+
+@Serializable internal data class StoredScored(val title: StoredTitle, val anchorScore: Double, val anchor: String? = null)
+
+/** The last result as stored: enough to show the home row and to feed the catalog sort without the network. */
+@Serializable
+internal data class StoredReco(
+    val version: Int,
+    val computedAtMs: Long,
+    /** What the result was built from; a different value means the history changed in a way that matters. */
+    val signature: String,
+    val shown: List<String>,
+    val pool: List<StoredScored>,
+    val genreProfile: Map<String, Double>,
+    /** Genres of the anchors, kept so later calculations need no extra requests. */
+    val anchorGenres: Map<String, List<String>> = emptyMap(),
+) {
+    fun toRecommendations(): Recommendations {
+        val scored = pool.mapNotNull { p -> p.title.toSummary()?.let { Scored(it, p.anchorScore, p.anchor?.let(MediaId::parse)) } }
+        val byKey = scored.associateBy { it.summary.id.key }
+        return Recommendations(shown.mapNotNull { byKey[it]?.summary }, scored, genreProfile)
+    }
+
+    companion object {
+        fun of(r: Recommendations, version: Int, atMs: Long, signature: String, anchorGenres: Map<MediaId, List<String>>) = StoredReco(
+            version, atMs, signature, r.shown.map { it.id.key },
+            r.pool.map { StoredScored(StoredTitle.of(it.summary), it.anchorScore, it.bestAnchor?.key) }, r.genreProfile,
+            anchorGenres.mapKeys { it.key.key })
+    }
+}
+
+internal object RecoJson {
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
+    private val titles = ListSerializer(StoredTitle.serializer())
+
+    fun encode(r: StoredReco) = json.encodeToString(StoredReco.serializer(), r)
+    fun decode(text: String): StoredReco? = try { json.decodeFromString(StoredReco.serializer(), text) } catch (_: SerializationException) { null }
+        catch (_: IllegalArgumentException) { null }
+
+    fun encodeTitles(items: List<MediaSummary>) = json.encodeToString(titles, items.map(StoredTitle::of))
+    fun decodeTitles(text: String): List<MediaSummary>? = try { json.decodeFromString(titles, text).mapNotNull { it.toSummary() } }
+        catch (_: SerializationException) { null } catch (_: IllegalArgumentException) { null }
+}

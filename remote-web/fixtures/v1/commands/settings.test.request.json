@@ -1,0 +1,9 @@
+{
+  "id": "00000000-0000-4000-8000-000000000002",
+  "type": "settings.test",
+  "args": {
+    "target": "torrServer",
+    "sourceId": "fixture-source"
+  },
+  "expectedProfileRevision": 4294967297
+}

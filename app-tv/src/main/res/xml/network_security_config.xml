@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  TorrServer in the home network is plain HTTP on a user-entered address, and Android cannot
+  scope cleartext to private IP ranges. Cleartext is therefore allowed; TLS validation for HTTPS
+  hosts stays at the platform defaults (user CAs are not trusted). See docs/06-torrents.md.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

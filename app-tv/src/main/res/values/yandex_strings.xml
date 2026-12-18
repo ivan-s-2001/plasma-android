@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="yandex_reauth">Нужен вход в Яндекс</string>
+    <string name="yandex_sign_out_text">Синхронизация на этом телевизоре остановится. История останется здесь и в Яндекс Диске, другие ТВ продолжат работать. Чтобы вернуться, войдите снова через QR.</string>
+    <string name="yandex_sign_out_footnote">Доступ этого телевизора отзывается при выходе. Все доступы приложений — на странице id.yandex.ru/personal/data-access.</string>
+    <string name="yandex_signin_title">Вход в Яндекс Диск</string>
+    <string name="yandex_signin_unavailable">В этой сборке вход в Яндекс Диск недоступен.</string>
+    <string name="yandex_signin_offline_waiting">Нет связи с Яндексом · продолжаем ждать</string>
+    <string name="yandex_signin_again">Войдите в Яндекс повторно.</string>
+    <string name="yandex_signin_network">Нет связи с Яндексом. Повторите позже.</string>
+    <string name="yandex_signin_quota">Яндекс временно ограничил запросы. Повторите позже.</string>
+    <string name="yandex_signin_intro">Войдите в Яндекс для обмена через личное хранилище.</string>
+    <string name="yandex_signin_qr">QR-код для входа в Яндекс</string>
+    <string name="yandex_error_network">Не удалось связаться с Яндекс Диском. Повторите позже.</string>
+    <string name="yandex_error_quota">Яндекс Диск ограничил обмен или закончилось место.</string>
+    <string name="yandex_error_auth">Нет доступа к Яндекс Диску. Войдите в Яндекс повторно.</string>
+    <string name="yandex_error_conflict">В Яндекс Диске две разные версии данных. Выберите, какие оставить.</string>
+    <string name="yandex_error_invalid">Не удалось прочитать данные из Яндекс Диска.</string>
+    <string name="yandex_restore_hint">Данные подтянулись из Яндекс Диска. Проверили подключения на этом телевизоре.</string>
+    <string name="sync_choice_hint_yandex">История есть и на этом ТВ, и в Яндекс Диске. Выбранный набор заменит другой.</string>
+    <string name="sync_choice_remote_yandex">Данные из Яндекс Диска</string>
+    <string name="sync_connecting_yandex">Подключаем Яндекс Диск…</string>
+</resources>

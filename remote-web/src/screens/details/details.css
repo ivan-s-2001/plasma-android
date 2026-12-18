@@ -1,0 +1,25 @@
+.details { position: relative; }
+.backdrop { position: absolute; top: 0; left: 0; right: 0; height: calc(266px + var(--safe-top)); }
+.backdrop::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 210px; background: linear-gradient(180deg, transparent, var(--Bg)); }
+.details .top.overlay { position: relative; }
+.details-body { position: relative; display: flex; flex-direction: column; gap: 10px; margin-top: 128px; padding: 0 20px; }
+.details-body > h1 { margin: 0; hyphens: auto; overflow-wrap: break-word; font-size: 30px; line-height: 34px; font-weight: 700; }
+.meta { font-size: 13px; line-height: 17px; color: var(--TextSecondary); }
+.ratings { display: flex; gap: 6px; }
+.rating { display: inline-flex; align-items: stretch; height: 20px; border-radius: 5px; overflow: hidden; background: color-mix(in srgb, white 12%, transparent); }
+.rating b { display: flex; align-items: center; padding: 0 5px; font-size: 10px; line-height: 12px; font-weight: 700; letter-spacing: .01em; }
+.rating > span { display: flex; align-items: center; padding: 0 6px; font-size: 12px; line-height: 16px; font-weight: 700; }
+.rating.imdb b { background: var(--RatingImdb); color: var(--RatingImdbInk); }
+.rating.tmdb b { background: var(--RatingTmdb); color: var(--RatingTmdbInk); }
+.watch-line { display: flex; align-items: center; gap: 7px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--PlasmaText); }
+.watch-line .ring { width: 18px; height: 18px; }
+.watch-line.done { color: var(--Success); }
+.watch-line .icon { width: 18px; height: 18px; }
+.actions { display: flex; gap: 8px; }
+.details-body p { margin: 0; }
+.note { font-size: 11px; line-height: 15px; color: var(--TextTertiary); }
+.details-body > .inline-error { font-size: 12px; line-height: 16px; color: var(--Danger); }
+.details-body > .overview { margin-top: 6px; overflow-wrap: break-word; font-size: 14px; line-height: 20px; color: var(--TextSecondary); }
+.details-body > h2 { margin: 12px 0 0; font-size: 18px; line-height: 22px; font-weight: 600; }
+.details-body .grid { padding: 0; }
+.seasons { margin: 6px -20px 0; display: flex; flex-direction: column; gap: 14px; }

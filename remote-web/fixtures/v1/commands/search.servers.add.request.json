@@ -1,0 +1,9 @@
+{
+  "id": "00000000-0000-4000-8000-000000000053",
+  "type": "search.servers.add",
+  "args": {
+    "name": "Fixture server",
+    "url": "http://192.0.2.1:9117",
+    "serverType": "JACKETT"
+  }
+}

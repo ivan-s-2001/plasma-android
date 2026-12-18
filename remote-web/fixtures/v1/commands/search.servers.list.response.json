@@ -1,0 +1,21 @@
+{
+  "id": "00000000-0000-4000-8000-000000000053",
+  "result": {
+    "servers": [
+      {
+        "id": "builtin.jac.red",
+        "name": "jac.red",
+        "url": "https://jac.red/",
+        "serverType": "JACRED",
+        "builtin": true,
+        "enabled": true,
+        "position": 0,
+        "keyStatus": {
+          "set": false
+        }
+      }
+    ],
+    "sourceId": "builtin.jac.red",
+    "status": "connected"
+  }
+}

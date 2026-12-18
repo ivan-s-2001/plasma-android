@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_all">All</string>
+    <string name="history_in_progress">In progress</string>
+    <string name="history_watched">Watched</string>
+    <string name="history_movies">Movies</string>
+    <string name="history_series">Series</string>
+    <string name="history_today_group">Today</string>
+    <string name="history_yesterday_group">Yesterday</string>
+    <string name="history_week">This week</string>
+    <string name="history_earlier">Earlier</string>
+    <string name="history_today">today</string>
+    <string name="history_yesterday">yesterday</string>
+    <string name="history_date_time">%1$s at %2$s</string>
+    <string name="history_clock">This TV\'s clock is behind the last history change. Check the date and time, then try again.</string>
+    <string name="history_update_failed">Could not update history. Try again.</string>
+    <string name="history_title">History</string>
+    <string name="history_sync_via">Sync via %1$s</string>
+    <string name="history_clear">Clear history</string>
+    <string name="history_empty">What you watch will appear here</string>
+    <string name="history_filter_empty">No history in this category</string>
+    <string name="history_untitled">Untitled</string>
+    <string name="history_error_title">History unchanged</string>
+</resources>

@@ -1,0 +1,7 @@
+{
+  "id": null,
+  "error": {
+    "code": "BAD_REQUEST",
+    "message": "Fixture-only BAD_REQUEST"
+  }
+}

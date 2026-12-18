@@ -1,0 +1,37 @@
+{
+  "profile": {
+    "activeId": "00000000-0000-4000-8000-000000000001",
+    "revision": 4294967297,
+    "profiles": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "Тестовый профиль",
+        "color": "lavender",
+        "hasPin": true,
+        "language": "ru"
+      }
+    ]
+  },
+  "playback": null,
+  "connections": {
+    "torrServer": "notConfigured",
+    "search": "notConfigured",
+    "sync": "notConfigured"
+  },
+  "revisions": {
+    "catalog": 1,
+    "library": 1,
+    "settings": 1
+  },
+  "epoch": "fixture-epoch",
+  "sequence": 4294967297,
+  "tvName": "fixture-tvName",
+  "preparationOperation": {
+    "operationId": "fixture-operationId",
+    "state": "running",
+    "progress": {
+      "stage": "search",
+      "fraction": 0.5
+    }
+  }
+}

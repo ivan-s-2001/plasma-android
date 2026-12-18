@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Plasma TV — Плеер — догрузка во время просмотра</title>
+<meta name="viewport" content="width=1920">
+<!-- Макет Plasma TV. 1920×1080 px = 960×540 dp (px ÷ 2 = dp). Artwork — абстрактные заглушки, в приложении это изображения TMDB.
+     Нормативный источник значений — docs/18-design-system.md; при расхождении прав документ. -->
+<style>
+@font-face{font-family:'Inter';font-weight:400;font-style:normal;src:url('fonts/Inter-Regular.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-weight:500;font-style:normal;src:url('fonts/Inter-Medium.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-weight:600;font-style:normal;src:url('fonts/Inter-SemiBold.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-weight:700;font-style:normal;src:url('fonts/Inter-Bold.woff2') format('woff2')}
+body{margin:0}
+a{color:#CDBFF8}a:hover{color:#FFFFFF}
+html{background:#000}
+</style>
+</head>
+<body>
+<div style="position:relative; width:1920px; height:1080px; overflow:hidden; background:#0A0A0F; font-family:Inter, system-ui, sans-serif; color:#F4F3F8">
+<div aria-hidden="true" style="position:absolute; left:0px; top:0px; width:1920px; height:1080px; background: radial-gradient(ellipse 30% 26% at 70% 24%, #E8F0D8CC 0%, #E8F0D800 70%), radial-gradient(ellipse 60% 50% at 60% 60%, #4E6B3A99 0%, #4E6B3A00 70%), linear-gradient(180deg, #5E7A6A 0%, #3B5244 40%, #1A231C 75%, #0D110E 100%)"><div style="position:absolute; left:34%; top:22%; width:120px; height:62%; background:#141B16; clip-path:polygon(0 8%,100% 0,100% 100%,0 100%)"></div><div style="position:absolute; left:48%; top:12%; width:170px; height:72%; background:#18211A; clip-path:polygon(0 0,82% 6%,100% 100%,0 100%)"></div><div style="position:absolute; left:74%; top:30%; width:110px; height:54%; background:#121813"></div><div style="position:absolute; left:30%; top:70%; width:60%; height:30%; background:radial-gradient(ellipse 60% 70% at 50% 100%, #2E4426 50%, #2E442600 52%)"></div></div><div aria-hidden="true" style="position:absolute; inset:0; background:#0A0A0F; opacity:0.35"></div><div role="status" style="position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; gap:20px">
+<svg width="72" height="72" viewBox="0 0 72 72" role="img" aria-label="Буфер заполнен на 20%"><circle cx="36" cy="36" r="30" fill="none" stroke="#FFFFFF33" stroke-width="5"/><circle cx="36" cy="36" r="30" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-dasharray="37.7 188.5" transform="rotate(-90 36 36)"/></svg>
+<div style="display:flex; align-items:center; gap:14px; font:500 24px/30px Inter, sans-serif; color:#F4F3F8; "><span style="display:inline-flex; align-items:center; gap:8px"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFB547" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:#FFB547;flex:none"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg><span style="color:#FFB547">Буфер 2 с</span></span><span style="color:#FFFFFF40">·</span><span style="display:inline-flex; align-items:center; gap:8px"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#B9B7C6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:#B9B7C6;flex:none"><path d="M12 5v14M6.5 13.5 12 19l5.5-5.5"/></svg><span style="color:#B9B7C6">2,9 МБ/с</span></span><span style="color:#FFFFFF40">·</span><span style="display:inline-flex; align-items:center; gap:8px"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#B9B7C6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:#B9B7C6;flex:none"><path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/></svg><span style="color:#B9B7C6">65 сидов</span></span><span style="color:#FFFFFF40">·</span><span style="display:inline-flex; align-items:center; gap:8px"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#B9B7C6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:#B9B7C6;flex:none"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.4"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14.5 18.5a4 4 0 0 1 6 -3.4"/></svg><span style="color:#B9B7C6">101 пир</span></span></div>
+<div style="font:500 22px/28px Inter, sans-serif; color:#8A889C">Продолжим, когда наберётся 10 с</div>
+</div>
+</div>
+</body>
+</html>
