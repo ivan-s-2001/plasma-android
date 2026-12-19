@@ -414,8 +414,13 @@ internal fun menuStatus(section: Section, s: AppSettings, probe: Probe, credenti
     Section.SEARCH -> ((s.searchServers.mode as? app.plasmatv.core.model.source.SearchMode.Pinned)?.let { mode ->
         s.searchServers.servers.firstOrNull { it.id == mode.serverId }?.name
     } ?: text(R.string.settings_status_search_auto)) to null
-    // A custom TMDB proxy outweighs the manifest mirrors: it is the first API candidate.
-    Section.TMDB_PROXY -> (if (s.tmdbProxyUrl.isNotBlank()) text(R.string.settings_status_tmdb_proxy_custom) else null) to null
+    // The source mode outweighs the custom proxy word: DIRECT/CHOSEN pin the API host (owner 2026-12-20).
+    Section.TMDB_PROXY -> when (s.tmdbApiMode) {
+        app.plasmatv.providers.catalog.tmdb.TmdbSourceMode.DIRECT -> text(R.string.settings_status_tmdb_direct) to null
+        app.plasmatv.providers.catalog.tmdb.TmdbSourceMode.CHOSEN -> text(R.string.settings_status_tmdb_chosen) to null
+        app.plasmatv.providers.catalog.tmdb.TmdbSourceMode.AUTO ->
+            (if (s.tmdbProxyUrl.isNotBlank()) text(R.string.settings_status_tmdb_proxy_custom) else null) to null
+    }
     // The built-in engine needs no connection: the list names it, unless it cannot start.
     Section.TORRSERVER -> if (s.engineMode != "external" && probe !is Probe.Failed) text(R.string.torrent_engine_embedded) to null else when (probe) {
         Probe.NotConfigured -> text(R.string.settings_status_not_configured) to StatusLevel.Warning

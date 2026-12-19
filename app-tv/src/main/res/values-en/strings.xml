@@ -12,6 +12,14 @@
     <string name="tmdb_proxy_api_hosts">API mirrors</string>
     <string name="tmdb_proxy_image_hosts">Image mirrors</string>
     <string name="tmdb_proxy_manifest">manifest</string>
+    <string name="tmdb_source_direct">Direct only</string>
+    <string name="tmdb_source_chosen">One source</string>
+    <string name="tmdb_source_chosen_badge">Chosen</string>
+    <string name="tmdb_source_pick">Pick a source</string>
+    <string name="tmdb_source_direct_notice">TMDB only; failures are shown, no mirrors</string>
+    <string name="tmdb_source_chosen_notice">Only %1$s; no failover to mirrors</string>
+    <string name="tmdb_image_url">Image URL</string>
+    <string name="tmdb_image_key_notice">Images load directly; the TMDB key never goes there</string>
     <string name="tmdb_attribution">Movie and TV series data is provided by TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
     <string name="skip_intro">Skip intro</string>
     <!-- Setting options on the phone, worded as in the TV settings screen. -->
@@ -74,6 +82,8 @@
     <string name="settings_status_key_missing">No key</string>
     <string name="settings_status_search_auto">Auto</string>
     <string name="settings_status_tmdb_proxy_custom">Custom proxy</string>
+    <string name="settings_status_tmdb_direct">Direct only</string>
+    <string name="settings_status_tmdb_chosen">One source</string>
     <string name="settings_status_not_configured">Not set up</string>
     <string name="settings_status_checking">Checking</string>
     <string name="settings_status_connected">Connected</string>

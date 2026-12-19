@@ -10,7 +10,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.plasmatv.core.model.source.ServerStatus
 import app.plasmatv.design.*
-import app.plasmatv.providers.catalog.tmdb.TmdbConfig
+import app.plasmatv.providers.catalog.tmdb.TmdbSourceMode
 import app.plasmatv.tv.R
 import app.plasmatv.tv.data.*
 import app.plasmatv.tv.di.AppContainer
@@ -21,10 +21,11 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
- * «Настройки → Прокси TMDB» (owner 2026-12-19): the JacRed screen's system and look reused whole —
- * a status card, the same rows with the same status indicators, a custom URL field with its validation,
- * and the same focus behaviour (Right enters the first control, Back returns to the menu). API candidates
- * are ordered user proxy first, then the verified manifest; images never take the key.
+ * «Настройки → Прокси TMDB» (задача 202, владелец 2026-12-20): система экрана JacRed — режимы
+ * «Авто / Только напрямую / Один источник» отдельно для API и для изображений, строки-кандидаты с
+ * бейджами, свой URL изображений с той же проверкой, что у прокси. AUTO сохраняет прежний порядок
+ * (свой прокси → прямой TMDB → зеркала манифеста), DIRECT и CHOSEN не переключаются на зеркала;
+ * ключ TMDB уходит только на API-хост.
  */
 @Composable
 internal fun ColumnScope.TmdbProxySection(
@@ -37,11 +38,13 @@ internal fun ColumnScope.TmdbProxySection(
     val scope = rememberCoroutineScope()
     var checks by remember { mutableStateOf<Map<String, ServerStatus>>(emptyMap()) }
     var checking by remember { mutableStateOf(false) }
+    var pickingApi by remember { mutableStateOf(false) }
+    var pickingImage by remember { mutableStateOf(false) }
+    var apiSheetHost by remember { mutableStateOf<HttpUrl?>(null) }
+    var imageSheetHost by remember { mutableStateOf<HttpUrl?>(null) }
     val manifest = container.serviceManifests.snapshot.collectAsState().value?.manifest
     val credential = container.tmdbCredentials.effective(s.tmdbKey)
-    val config = TmdbConfig(credential, language = s.language, proxyUrl = s.tmdbProxyUrl,
-        apiHosts = manifest?.tmdbApi?.mapNotNull { it.url.toHttpUrlOrNull() }.orEmpty(),
-        imageHosts = manifest?.tmdbImage?.mapNotNull { it.url.toHttpUrlOrNull() }.orEmpty())
+    val config = tmdbConfigFrom(s, credential)
     val userProxyBase = config.customApiBase
     val imageStatuses by container.tmdbImages.statuses.collectAsState()
 
@@ -68,12 +71,42 @@ internal fun ColumnScope.TmdbProxySection(
             } finally { checking = false }
         }
     }
+    fun setApiMode(mode: TmdbSourceMode) = save(mapOf(SettingKeys.TMDB_API_MODE to mode.name.lowercase()))
+    fun setImageMode(mode: TmdbSourceMode) = save(mapOf(SettingKeys.TMDB_IMAGE_MODE to mode.name.lowercase()))
+    fun chooseApi(host: HttpUrl) = save(mapOf(SettingKeys.TMDB_API_MODE to "chosen",
+        SettingKeys.TMDB_API_HOST to host.toString()))
+    fun chooseImage(host: HttpUrl) = save(mapOf(SettingKeys.TMDB_IMAGE_MODE to "chosen",
+        SettingKeys.TMDB_IMAGE_HOST to host.toString()))
 
+    val apiMode = s.tmdbApiMode
+    val imageMode = s.tmdbImageMode
     SettingsPage(text(R.string.settings_section_tmdb_proxy)) {
-        StatusCard(if (userProxyBase == null) StatusLevel.Neutral else StatusLevel.Ok,
-            if (userProxyBase == null) text(R.string.tmdb_proxy_route_direct) else text(R.string.tmdb_proxy_route_custom), null)
+        // --- API: режимы и кандидаты ---
+        StatusCard(
+            if (apiMode == TmdbSourceMode.AUTO && userProxyBase == null) StatusLevel.Neutral else StatusLevel.Ok,
+            when (apiMode) {
+                TmdbSourceMode.DIRECT -> text(R.string.tmdb_source_direct)
+                TmdbSourceMode.CHOSEN -> text(R.string.tmdb_source_chosen)
+                TmdbSourceMode.AUTO -> if (userProxyBase == null) text(R.string.tmdb_proxy_route_direct)
+                    else text(R.string.tmdb_proxy_route_custom)
+            },
+            when (apiMode) {
+                TmdbSourceMode.DIRECT -> text(R.string.tmdb_source_direct_notice)
+                TmdbSourceMode.CHOSEN -> s.tmdbApiHost.ifEmpty { null }
+                    ?.let { text(R.string.tmdb_source_chosen_notice, it) } ?: text(R.string.tmdb_source_pick)
+                TmdbSourceMode.AUTO -> null
+            }) {
+            Row(horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x2)) {
+                FilterChip(text(R.string.search_servers_auto), apiMode == TmdbSourceMode.AUTO,
+                    Modifier.focusRequester(first)) { setApiMode(TmdbSourceMode.AUTO) }
+                FilterChip(text(R.string.tmdb_source_direct), apiMode == TmdbSourceMode.DIRECT) {
+                    setApiMode(TmdbSourceMode.DIRECT)
+                }
+                FilterChip(text(R.string.tmdb_source_chosen), apiMode == TmdbSourceMode.CHOSEN) { pickingApi = true }
+            }
+        }
         SettingField(text(R.string.tv_settings_tmdb_proxy), s.tmdbProxyUrl,
-            { save(mapOf(SettingKeys.TMDB_PROXY_URL to it)) }, Modifier.focusRequester(first), icon = PlasmaIcon.Route,
+            { save(mapOf(SettingKeys.TMDB_PROXY_URL to it)) }, icon = PlasmaIcon.Route,
             empty = text(R.string.tv_settings_direct), hint = text(R.string.tv_settings_proxy_hint),
             validate = { raw ->
                 val clean = cleanTmdbProxy(raw)
@@ -87,13 +120,14 @@ internal fun ColumnScope.TmdbProxySection(
         }
         config.apiCandidates.forEach { host ->
             key(host) {
-                val inManifest = manifest?.tmdbApi?.any { it.url.toHttpUrlOrNull() == host } == true
-                SettingRow(host.host, null, { probe(host) }, height = PlasmaSize.ServerRowHeight, trailing = {
-                    val badge = when {
-                        host == userProxyBase -> text(R.string.search_servers_custom)
-                        inManifest -> text(R.string.tmdb_proxy_manifest)
-                        else -> null
-                    }
+                val badge = when {
+                    apiMode == TmdbSourceMode.DIRECT -> null
+                    apiMode == TmdbSourceMode.CHOSEN && host.toString() == s.tmdbApiHost -> text(R.string.tmdb_source_chosen_badge)
+                    host == userProxyBase -> text(R.string.search_servers_custom)
+                    manifest?.tmdbApi?.any { it.url.toHttpUrlOrNull() == host } == true -> text(R.string.tmdb_proxy_manifest)
+                    else -> null
+                }
+                SettingRow(host.host, null, { apiSheetHost = host }, height = PlasmaSize.ServerRowHeight, trailing = {
                     if (badge != null) {
                         Text(badge, style = MaterialTheme.typography.bodySmall, color = PlasmaColors.TextSecondary)
                         Spacer(Modifier.width(PlasmaSpace.x3))
@@ -102,15 +136,92 @@ internal fun ColumnScope.TmdbProxySection(
                 })
             }
         }
+        // --- Изображения: режимы, свой URL и кандидаты; ключ TMDB сюда не идёт ---
+        StatusCard(
+            if (imageMode == TmdbSourceMode.AUTO && s.tmdbImageUrl.isEmpty()) StatusLevel.Neutral else StatusLevel.Ok,
+            when (imageMode) {
+                TmdbSourceMode.DIRECT -> text(R.string.tmdb_source_direct)
+                TmdbSourceMode.CHOSEN -> text(R.string.tmdb_source_chosen)
+                TmdbSourceMode.AUTO -> text(R.string.tmdb_proxy_image_hosts)
+            },
+            when (imageMode) {
+                TmdbSourceMode.DIRECT -> text(R.string.tmdb_source_direct_notice)
+                TmdbSourceMode.CHOSEN -> s.tmdbImageHost.ifEmpty { null }
+                    ?.let { text(R.string.tmdb_source_chosen_notice, it) } ?: text(R.string.tmdb_source_pick)
+                TmdbSourceMode.AUTO -> text(R.string.tmdb_image_key_notice)
+            }) {
+            Row(horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x2)) {
+                FilterChip(text(R.string.search_servers_auto), imageMode == TmdbSourceMode.AUTO) { setImageMode(TmdbSourceMode.AUTO) }
+                FilterChip(text(R.string.tmdb_source_direct), imageMode == TmdbSourceMode.DIRECT) {
+                    setImageMode(TmdbSourceMode.DIRECT)
+                }
+                FilterChip(text(R.string.tmdb_source_chosen), imageMode == TmdbSourceMode.CHOSEN) { pickingImage = true }
+            }
+        }
+        SettingField(text(R.string.tmdb_image_url), s.tmdbImageUrl,
+            { save(mapOf(SettingKeys.TMDB_IMAGE_URL to it)) }, icon = PlasmaIcon.Route,
+            empty = text(R.string.tv_settings_direct), hint = text(R.string.tmdb_image_key_notice),
+            validate = { raw -> if (cleanTmdbProxy(raw) == null) text(R.string.tv_settings_proxy_invalid) else null })
         Text(text(R.string.tmdb_proxy_image_hosts), style = MaterialTheme.typography.titleMedium)
         config.imageCandidates.forEach { host ->
-            Row(Modifier.fillMaxWidth().height(PlasmaSize.ServerRowHeight), verticalAlignment = Alignment.CenterVertically) {
-                Text(host.host, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                if (manifest?.tmdbImage?.any { it.url.toHttpUrlOrNull() == host } == true) {
-                    Text(text(R.string.tmdb_proxy_manifest), style = MaterialTheme.typography.bodySmall, color = PlasmaColors.TextSecondary)
-                    Spacer(Modifier.width(PlasmaSpace.x3))
+            key(host) {
+                val badge = when {
+                    imageMode == TmdbSourceMode.DIRECT -> null
+                    imageMode == TmdbSourceMode.CHOSEN && host.toString() == s.tmdbImageHost -> text(R.string.tmdb_source_chosen_badge)
+                    host == config.customImageBase -> text(R.string.search_servers_custom)
+                    manifest?.tmdbImage?.any { it.url.toHttpUrlOrNull() == host } == true -> text(R.string.tmdb_proxy_manifest)
+                    else -> null
                 }
-                ServerStatusLine(imageStatuses[host] ?: ServerStatus.Unknown)
+                SettingRow(host.host, null, { imageSheetHost = host }, height = PlasmaSize.ServerRowHeight, trailing = {
+                    if (badge != null) {
+                        Text(badge, style = MaterialTheme.typography.bodySmall, color = PlasmaColors.TextSecondary)
+                        Spacer(Modifier.width(PlasmaSpace.x3))
+                    }
+                    ServerStatusLine(imageStatuses[host] ?: ServerStatus.Unknown)
+                })
+            }
+        }
+    }
+
+    // --- Шиты: выбор кандидата, проверка и закрепление ---
+    if (pickingApi) OptionSheet(text(R.string.tmdb_source_pick), { pickingApi = false },
+        closeLabel = text(R.string.settings_cancel), width = PlasmaSize.SettingsSheet) {
+        config.apiCandidates.forEach { host ->
+            OptionRow(host.host, null, host.toString() == s.tmdbApiHost, {
+                chooseApi(host); pickingApi = false
+            })
+        }
+    }
+    if (pickingImage) OptionSheet(text(R.string.tmdb_source_pick), { pickingImage = false },
+        closeLabel = text(R.string.settings_cancel), width = PlasmaSize.SettingsSheet) {
+        config.imageCandidates.forEach { host ->
+            OptionRow(host.host, null, host.toString() == s.tmdbImageHost, {
+                chooseImage(host); pickingImage = false
+            })
+        }
+    }
+    apiSheetHost?.let { host ->
+        OptionSheet(host.host, { apiSheetHost = null }, closeLabel = text(R.string.settings_cancel),
+            width = PlasmaSize.SettingsSheet) {
+            SettingRow(text(R.string.search_servers_check_now), null, { probe(host) }, height = PlasmaSize.ServerActionRow)
+            if (s.tmdbApiHost != host.toString()) {
+                SettingRow(text(R.string.search_servers_pin), null, { chooseApi(host); apiSheetHost = null },
+                    height = PlasmaSize.ServerActionRow)
+            } else if (apiMode == TmdbSourceMode.CHOSEN) {
+                SettingRow(text(R.string.search_servers_unpin), null, { setApiMode(TmdbSourceMode.AUTO); apiSheetHost = null },
+                    height = PlasmaSize.ServerActionRow)
+            }
+        }
+    }
+    imageSheetHost?.let { host ->
+        OptionSheet(host.host, { imageSheetHost = null }, closeLabel = text(R.string.settings_cancel),
+            width = PlasmaSize.SettingsSheet) {
+            if (s.tmdbImageHost != host.toString()) {
+                SettingRow(text(R.string.search_servers_pin), null, { chooseImage(host); imageSheetHost = null },
+                    height = PlasmaSize.ServerActionRow)
+            } else if (imageMode == TmdbSourceMode.CHOSEN) {
+                SettingRow(text(R.string.search_servers_unpin), null, { setImageMode(TmdbSourceMode.AUTO); imageSheetHost = null },
+                    height = PlasmaSize.ServerActionRow)
             }
         }
     }

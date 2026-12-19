@@ -12,6 +12,14 @@
     <string name="tmdb_proxy_api_hosts">Зеркала API</string>
     <string name="tmdb_proxy_image_hosts">Зеркала изображений</string>
     <string name="tmdb_proxy_manifest">манифест</string>
+    <string name="tmdb_source_direct">Только напрямую</string>
+    <string name="tmdb_source_chosen">Один источник</string>
+    <string name="tmdb_source_chosen_badge">Выбран</string>
+    <string name="tmdb_source_pick">Выберите источник</string>
+    <string name="tmdb_source_direct_notice">Только TMDB; при сбое — ошибка, без зеркал</string>
+    <string name="tmdb_source_chosen_notice">Только %1$s; без переключения на зеркала</string>
+    <string name="tmdb_image_url">URL изображений</string>
+    <string name="tmdb_image_key_notice">Изображения идут напрямую; ключ TMDB туда не отправляется</string>
     <string name="tmdb_attribution">Данные о фильмах и сериалах предоставлены TMDB. Этот продукт использует TMDB API, но не одобрен и не сертифицирован TMDB.</string>
     <string name="skip_intro">Пропустить заставку</string>
     <!-- Setting options on the phone, worded as in the TV settings screen. -->
@@ -74,6 +82,8 @@
     <string name="settings_status_key_missing">Нет ключа</string>
     <string name="settings_status_search_auto">Авто</string>
     <string name="settings_status_tmdb_proxy_custom">Свой прокси</string>
+    <string name="settings_status_tmdb_direct">Только напрямую</string>
+    <string name="settings_status_tmdb_chosen">Один источник</string>
     <string name="settings_status_not_configured">Не настроен</string>
     <string name="settings_status_checking">Проверка</string>
     <string name="settings_status_connected">Подключён</string>
