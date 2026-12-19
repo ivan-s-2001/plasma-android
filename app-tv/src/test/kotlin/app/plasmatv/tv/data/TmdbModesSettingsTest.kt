@@ -1,0 +1,105 @@
+package app.plasmatv.tv.data
+
+import app.plasmatv.providers.catalog.tmdb.TmdbConfig
+import app.plasmatv.providers.catalog.tmdb.TmdbSourceMode
+import app.plasmatv.tv.data.services.ManifestHost
+import app.plasmatv.tv.data.services.ServiceManifest
+import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.junit.Assert.*
+import org.junit.Test
+
+/**
+ * The settings layer of the source modes (задача 202, владелец 2026-12-20): missing values migrate
+ * to AUTO with the custom API URL kept, every mode field changes the configuration key, and the
+ * image routing follows the same rules as [TmdbConfig].
+ */
+class TmdbModesSettingsTest {
+    private fun manifest(api: String = "https://api.themoviedb.org/3/", image: String = "https://image.tmdb.org/t/p/") =
+        ServiceManifest(0, listOf(ManifestHost("a", api)), listOf(ManifestHost("i", image)),
+            listOf(app.plasmatv.tv.data.services.ManifestJacredServer("j", "J", "https://jac.example/", "A")))
+
+    private val base = AppSettings("key", "tmdb", emptyMap(), "", "", "", "")
+
+    @Test fun missingModeWordsMigrateToAuto() {
+        assertEquals(TmdbSourceMode.AUTO, tmdbMode(null))
+        assertEquals(TmdbSourceMode.AUTO, tmdbMode(JsonPrimitive("nonsense")))
+        assertEquals(TmdbSourceMode.DIRECT, tmdbMode(JsonPrimitive("DIRECT")))
+        assertEquals(TmdbSourceMode.CHOSEN, tmdbMode(JsonPrimitive("chosen")))
+        // An install before the modes has only the proxy URL: AUTO keeps its order, the URL survives.
+        val legacy = base.copy(tmdbProxyUrl = "https://user.example/", serviceManifest = manifest())
+        assertEquals(TmdbSourceMode.AUTO, legacy.tmdbApiMode)
+        assertEquals(TmdbSourceMode.AUTO, legacy.tmdbImageMode)
+        val config = tmdbConfigFrom(legacy, "key")
+        assertEquals(listOf("https://user.example/3/", "https://api.themoviedb.org/3/"), config.apiCandidates.map { it.toString() })
+    }
+
+    @Test fun everyModeFieldChangesTheConfigurationKey() {
+        val auto = tmdbConfigurationKey(base.copy(serviceManifest = manifest()), "key")
+        assertNotEquals(auto, tmdbConfigurationKey(base.copy(serviceManifest = manifest(), tmdbApiMode = TmdbSourceMode.DIRECT), "key"))
+        assertNotEquals(auto, tmdbConfigurationKey(base.copy(serviceManifest = manifest(), tmdbImageMode = TmdbSourceMode.DIRECT), "key"))
+        assertNotEquals(auto, tmdbConfigurationKey(base.copy(serviceManifest = manifest(), tmdbApiHost = "https://m.example/3/"), "key"))
+        assertNotEquals(auto, tmdbConfigurationKey(base.copy(serviceManifest = manifest(), tmdbImageHost = "https://m.example/t/p/"), "key"))
+        assertNotEquals(auto, tmdbConfigurationKey(base.copy(serviceManifest = manifest(), tmdbImageUrl = "https://img.example/t/p/"), "key"))
+        assertEquals(auto, tmdbConfigurationKey(base.copy(serviceManifest = manifest()), "key"))
+    }
+
+    @Test fun configFromSettingsFollowsTheMode() {
+        val withManifest = base.copy(serviceManifest = manifest(),
+            tmdbApiMode = TmdbSourceMode.DIRECT, tmdbImageMode = TmdbSourceMode.DIRECT)
+        val direct = tmdbConfigFrom(withManifest, "key")
+        assertEquals(listOf(TmdbConfig.DEFAULT_API), direct.apiCandidates)
+        assertEquals(listOf(TmdbConfig.DEFAULT_IMAGE), direct.imageCandidates)
+
+        val chosen = tmdbConfigFrom(base.copy(serviceManifest = manifest(),
+            tmdbApiMode = TmdbSourceMode.CHOSEN, tmdbApiHost = "https://chosen.example/3/",
+            tmdbImageMode = TmdbSourceMode.CHOSEN, tmdbImageHost = "https://img.example/t/p/"), "key")
+        assertEquals(listOf("https://chosen.example/3/"), chosen.apiCandidates.map { it.toString() })
+        assertEquals(listOf("https://img.example/t/p/"), chosen.imageCandidates.map { it.toString() })
+
+        // A broken chosen host falls back to AUTO instead of failing every request.
+        val broken = tmdbConfigFrom(base.copy(serviceManifest = manifest(),
+            tmdbApiMode = TmdbSourceMode.CHOSEN, tmdbApiHost = "not a url"), "key")
+        assertEquals("https://api.themoviedb.org/3/", broken.apiCandidates.first().toString())
+    }
+
+    @Test fun imageRoutingFollowsTheMode() {
+        val withManifest = base.copy(serviceManifest = manifest())
+        // AUTO: no custom URL — the manifest order is unchanged.
+        assertEquals(listOf("https://image.tmdb.org/t/p/"), tmdbImageCandidates(withManifest).map { it.toString() })
+        assertEquals(withManifest.tmdbImageBase, "https://image.tmdb.org/t/p/")
+        // AUTO with a custom URL: it comes first, and the failover stays on.
+        val custom = withManifest.copy(tmdbImageUrl = "https://img.example/t/p/")
+        assertEquals(listOf("https://img.example/t/p/", "https://image.tmdb.org/t/p/"), tmdbImageCandidates(custom).map { it.toString() })
+        assertTrue(tmdbImageRouting(custom).failover)
+        // DIRECT: only the TMDB host, no failover.
+        val direct = withManifest.copy(tmdbImageMode = TmdbSourceMode.DIRECT)
+        assertEquals(listOf("https://image.tmdb.org/t/p/"), tmdbImageCandidates(direct).map { it.toString() })
+        assertFalse(tmdbImageRouting(direct).failover)
+        // CHOSEN: only the chosen host; a broken value falls back to AUTO.
+        val chosen = withManifest.copy(tmdbImageMode = TmdbSourceMode.CHOSEN, tmdbImageHost = "https://img.example/t/p/")
+        assertEquals(listOf("https://img.example/t/p/"), tmdbImageCandidates(chosen).map { it.toString() })
+        assertFalse(tmdbImageRouting(chosen).failover)
+        val broken = withManifest.copy(tmdbImageMode = TmdbSourceMode.CHOSEN, tmdbImageHost = "nope")
+        assertEquals(listOf("https://image.tmdb.org/t/p/"), tmdbImageCandidates(broken).map { it.toString() })
+        // A custom URL on an API host never serves images.
+        val wrongHost = withManifest.copy(tmdbImageUrl = "https://api.themoviedb.org/t/p/")
+        assertEquals(listOf("https://image.tmdb.org/t/p/"), tmdbImageCandidates(wrongHost).map { it.toString() })
+        // Known bases cover every host seen, so a stale mirror URL is rewritten, not fetched.
+        val known = tmdbImageKnownBases(custom)
+        assertTrue(known.any { it.toString() == "https://img.example/t/p/" })
+        assertTrue(known.any { it.toString() == "https://image.tmdb.org/t/p/" })
+    }
+
+    @Test fun imageFieldsValidateLikeTheProxy() {
+        assertEquals("", cleanTmdbProxy("  "))
+        assertEquals("https://img.example/t/p/", cleanTmdbProxy("https://img.example/t/p/"))
+        assertNull(cleanTmdbProxy("http://img.example/t/p/"))
+        assertNull(cleanTmdbProxy("https://plasma-media.github.io"))
+        assertEquals(SettingScope.SHARED, SettingKeys.TMDB_IMAGE_URL.scope)
+        assertEquals(SettingScope.SHARED, SettingKeys.TMDB_API_MODE.scope)
+        assertTrue(SettingKeys.TMDB_IMAGE_URL in SettingKeys.ALL)
+        assertTrue(SettingKeys.TMDB_API_MODE in SettingKeys.ALL)
+        assertTrue(SettingKeys.TMDB_IMAGE_HOST in SettingKeys.ALL)
+    }
+}
