@@ -14,17 +14,29 @@ import okhttp3.Request
 import okhttp3.Interceptor
 import okhttp3.Response
 
-/** Routes Coil's TMDB images across the verified image bases. Other artwork uses its original URL. */
+/** The image routing of one settings state: ordered candidates, every base ever seen, and whether failover is allowed. */
+internal data class TmdbImageRouting(
+    val candidates: List<HttpUrl>,
+    val known: List<HttpUrl>,
+    val failover: Boolean,
+)
+
+/**
+ * Routes Coil's TMDB images across the verified image bases. Other artwork uses its original URL.
+ * The mode of owner 2026-12-20 decides the candidates: DIRECT and CHOSEN carry one host and never
+ * fail over, AUTO keeps the JacRed-style switching. A URL of a base outside the candidates (a stale
+ * mirror address) is rewritten to the mode's hosts, never fetched from its own host.
+ */
 internal class TmdbImageFailover(
     private val client: OkHttpClient,
-    private val candidates: () -> List<HttpUrl>,
+    private val routing: () -> TmdbImageRouting,
 ) : Call.Factory {
     private val tmdbClient = client.newBuilder().followRedirects(false)
         .callTimeout(FailoverTiming.SEARCH_LIMIT_MS, TimeUnit.MILLISECONDS)
         .addInterceptor(::route).build()
 
     override fun newCall(request: Request): Call =
-        (if (matches(request.url, DEFAULT_BASE) || candidates().any { matches(request.url, it) }) tmdbClient else client)
+        (if (matches(request.url, DEFAULT_BASE) || routing().known.any { matches(request.url, it) }) tmdbClient else client)
             .newCall(request)
 
     private val mutableStatuses = MutableStateFlow<Map<HttpUrl, ServerStatus>>(emptyMap())
@@ -33,13 +45,14 @@ internal class TmdbImageFailover(
 
     private fun route(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        val bases = candidates()
+        val bases = routing().candidates
         val url = request.url
         val originalBase = bases.firstOrNull { matches(url, it) }
+            ?: routing().known.firstOrNull { matches(url, it) }
             ?: DEFAULT_BASE.takeIf { matches(url, it) }
             ?: throw IOException("TMDB image source changed")
         val path = url.encodedPath.removePrefix(prefix(originalBase))
-        val eligible = bases.filterNot { FailoverTiming.isPaused(pausedUntil[it], elapsedMs()) }
+        val eligible = if (routing().failover) bases.filterNot { FailoverTiming.isPaused(pausedUntil[it], elapsedMs()) } else bases
         val timed = chain.withConnectTimeout(FailoverTiming.HOST_LIMIT_MS.toInt(), TimeUnit.MILLISECONDS)
             .withReadTimeout(FailoverTiming.HOST_LIMIT_MS.toInt(), TimeUnit.MILLISECONDS)
         val deadline = elapsedMs() + FailoverTiming.SEARCH_LIMIT_MS

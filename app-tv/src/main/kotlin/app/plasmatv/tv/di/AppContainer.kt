@@ -21,6 +21,7 @@ import app.plasmatv.core.model.torrent.TorrentEngineError
 import app.plasmatv.core.model.torrent.TorrentEngineException
 import app.plasmatv.providers.catalog.tmdb.TmdbCatalogProvider
 import app.plasmatv.providers.catalog.tmdb.TmdbConfig
+import app.plasmatv.tv.data.tmdbImageRouting
 import app.plasmatv.core.torrentsearch.DefaultSearchCoordinator
 import app.plasmatv.core.torrentsearch.SearchEndpoint
 import app.plasmatv.providers.torrentsearch.jacred.JacredSearchAdapters
@@ -145,10 +146,11 @@ class AppContainer(context: Context) {
         io = ioDispatcher,
     )
 
-    internal val tmdbImages = app.plasmatv.tv.data.services.TmdbImageFailover(httpClient) {
-        serviceManifests.snapshot.value?.manifest?.tmdbImage
-            ?.mapNotNull { it.url.toHttpUrlOrNull() } ?: listOf(TmdbConfig.DEFAULT_IMAGE)
-    }
+    /** Image routing of the current settings (owner 2026-12-20); the settings flow below keeps it current. */
+    internal val tmdbImageRoute = kotlinx.coroutines.flow.MutableStateFlow(
+        app.plasmatv.tv.data.services.TmdbImageRouting(listOf(TmdbConfig.DEFAULT_IMAGE), listOf(TmdbConfig.DEFAULT_IMAGE), true))
+
+    internal val tmdbImages = app.plasmatv.tv.data.services.TmdbImageFailover(httpClient) { tmdbImageRoute.value }
 
     /** The signed pair bundled into the APK assets, or null when this build carries none. */
     private fun bundledServiceManifest(): Pair<ByteArray, ByteArray>? {
@@ -172,6 +174,13 @@ class AppContainer(context: Context) {
     val settings = SettingsRepository(context, SecretStore(), ioDispatcher, currentProfile, database,
         serviceManifests = serviceManifests.snapshot.map { it?.manifest }.onStart { serviceManifests.awaitLocal() },
         builtinSearchServers = ::builtinSearchServers)
+
+    init {
+        appScope.launch {
+            settings.settings.map(::tmdbImageRouting).distinctUntilChanged()
+                .collect { tmdbImageRoute.value = it }
+        }
+    }
 
     /** The built-in JacRed list: the verified manifest's list when present, an empty list while no copy is verified. */
     internal fun builtinSearchServers(): List<app.plasmatv.core.model.source.SearchServer> =
@@ -397,10 +406,7 @@ class AppContainer(context: Context) {
             create = { s ->
                 val credential = tmdbCredentials.effective(s.tmdbKey)
                 if (credential.isBlank()) throw CatalogException(CatalogError.NotConfigured)
-                val manifest = s.serviceManifest
-                TmdbCatalogProvider(TmdbConfig(credential, language = s.language, proxyUrl = s.tmdbProxyUrl,
-                    apiHosts = manifest?.tmdbApi?.mapNotNull { it.url.toHttpUrlOrNull() }.orEmpty(),
-                    imageHosts = manifest?.tmdbImage?.mapNotNull { it.url.toHttpUrlOrNull() }.orEmpty()),
+                TmdbCatalogProvider(app.plasmatv.tv.data.tmdbConfigFrom(s, credential),
                     httpClient, ioDispatcher,
                     genreStore = app.plasmatv.tv.data.home.RoomGenreStore(catalogStore, "genres:${s.language}"))
             })),
@@ -414,7 +420,7 @@ class AppContainer(context: Context) {
 
     suspend fun catalog() = catalog(settings.current())
     fun catalog(s: AppSettings) = catalogs.catalog(s, s.catalogAdapter)
-    fun catalogConfiguration(s: AppSettings) = "${selectedCatalog(s).id}/${s.language}/${s.tmdbProxyUrl}/${s.serviceManifest?.issued}" to tmdbCredentials.effective(s.tmdbKey)
+    fun catalogConfiguration(s: AppSettings) = "${selectedCatalog(s).id}/${s.language}/${s.tmdbProxyUrl}/${s.tmdbApiMode}/${s.tmdbApiHost}/${s.tmdbImageMode}/${s.tmdbImageHost}/${s.tmdbImageUrl}/${s.serviceManifest?.issued}" to tmdbCredentials.effective(s.tmdbKey)
 
     /** Single reset point for all catalog/language-dependent caches on catalog configuration change. */
     internal val catalogCacheReset by lazy {

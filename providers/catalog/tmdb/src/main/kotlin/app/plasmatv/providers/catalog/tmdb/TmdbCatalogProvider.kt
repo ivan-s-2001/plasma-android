@@ -98,12 +98,12 @@ class TmdbConfig(
         apiCandidates = when (apiMode) {
             TmdbSourceMode.DIRECT -> listOf(directApiHost)
             // The chosen host arrives validated from the settings layer; a broken value falls back to AUTO.
-            TmdbSourceMode.CHOSEN -> listOfNotNull(chosenApiHost.trim().toHttpUrlOrNull()).ifEmpty { autoApi() }
+            TmdbSourceMode.CHOSEN -> listOfNotNull(chosenApiHost.trim().toHttpUrlOrNull()?.takeIf { it.isHttps }).ifEmpty { autoApi() }
             TmdbSourceMode.AUTO -> autoApi()
         }.distinct()
         imageCandidates = when (imageMode) {
             TmdbSourceMode.DIRECT -> listOf(directImageHost)
-            TmdbSourceMode.CHOSEN -> listOfNotNull(chosenImageHost.trim().toHttpUrlOrNull()).ifEmpty { autoImage() }
+            TmdbSourceMode.CHOSEN -> listOfNotNull(chosenImageHost.trim().toHttpUrlOrNull()?.takeIf { it.isHttps }).ifEmpty { autoImage() }
             TmdbSourceMode.AUTO -> autoImage()
         }.distinct()
     }

@@ -158,6 +158,14 @@ object SettingKeys {
 
     val REMOTE_ENABLED = SettingDefinition("remote.enabled", SettingScope.DEVICE)
     val TMDB_PROXY_URL = SettingDefinition("tmdb.proxyUrl", SettingScope.SHARED, address = true)
+    // Source modes per kind (owner 2026-12-20, задача 202): "auto" / "direct" / "chosen"; the chosen
+    // host travels with the mode. Missing values migrate to AUTO, the custom API URL is kept as before.
+    val TMDB_API_MODE = SettingDefinition("tmdb.apiMode", SettingScope.SHARED, type = SettingType.TEXT)
+    val TMDB_IMAGE_MODE = SettingDefinition("tmdb.imageMode", SettingScope.SHARED, type = SettingType.TEXT)
+    val TMDB_API_HOST = SettingDefinition("tmdb.apiHost", SettingScope.SHARED, address = true)
+    val TMDB_IMAGE_HOST = SettingDefinition("tmdb.imageHost", SettingScope.SHARED, address = true)
+    /** Custom image address; HTTPS only like the API proxy, and it never receives the TMDB key. */
+    val TMDB_IMAGE_URL = SettingDefinition("tmdb.imageUrl", SettingScope.SHARED, address = true)
     val TMDB_KEY = SettingDefinition("tmdb.credential", SettingScope.DEVICE, secret = true)
     val CATALOG_ADAPTER = SettingDefinition("catalog.adapter", SettingScope.DEVICE)
     val LAST_SEARCH_ADAPTER = SettingDefinition("search.lastAdapter", SettingScope.DEVICE)
@@ -202,7 +210,7 @@ object SettingKeys {
     val RECO = listOf(RECO_USE_HISTORY, RECO_RESET_AT)
 
     val ADDRESSES = listOf(TORRSERVER_URL)
-    val ALL = listOf(PLASMA_URL, PLASMA_NAME, PLASMA_PASSWORD, PLASMA_TOKEN, PLASMA_DEVICE_NAME, PLASMA_DEVICE_URL, PLASMA_DEVICE_SERVER_NAME, ENGINE_MODE, ENGINE_PORT, ENGINE_MAPPING, ENGINE_CACHE, ENGINE_PROFILE, ENGINE_UPLOAD, RECENT_SEARCHES, REDUCED_MOTION, SCREENSAVER_MINUTES, TMDB_KEY, TMDB_PROXY_URL, CATALOG_ADAPTER, LAST_SEARCH_ADAPTER,
+    val ALL = listOf(PLASMA_URL, PLASMA_NAME, PLASMA_PASSWORD, PLASMA_TOKEN, PLASMA_DEVICE_NAME, PLASMA_DEVICE_URL, PLASMA_DEVICE_SERVER_NAME, ENGINE_MODE, ENGINE_PORT, ENGINE_MAPPING, ENGINE_CACHE, ENGINE_PROFILE, ENGINE_UPLOAD, RECENT_SEARCHES, REDUCED_MOTION, SCREENSAVER_MINUTES, TMDB_KEY, TMDB_PROXY_URL, TMDB_API_MODE, TMDB_IMAGE_MODE, TMDB_API_HOST, TMDB_IMAGE_HOST, TMDB_IMAGE_URL, CATALOG_ADAPTER, LAST_SEARCH_ADAPTER,
         SEARCH_SERVERS, JACRED.url, JACRED.apiKey, JACKETT.url, JACKETT.apiKey, TORRSERVER_URL, TORRSERVER_USER, TORRSERVER_PASSWORD,
         PLAYER_PACKAGE, NEXT_EPISODE_AUTO_PLAY, POSTER_WATCH_STATUS, FRAME_RATE_AUTO, BUFFER_CUSTOM, BUFFER_MIN, BUFFER_MAX, BUFFER_START,
         BUFFER_REBUFFER, BUFFER_BACK, BUFFER_TARGET, REMOTE_ENABLED) + AUTOPICK + RECO + LANGUAGE
@@ -245,6 +253,14 @@ data class AppSettings(
     val posterWatchStatus: Boolean = true,
     val searchServers: SearchServerSettings = SearchServerSettings(),
     val tmdbProxyUrl: String = "",
+    /** Source modes per kind (owner 2026-12-20): AUTO keeps the previous order, DIRECT and CHOSEN do not fail over. */
+    val tmdbApiMode: app.plasmatv.providers.catalog.tmdb.TmdbSourceMode = app.plasmatv.providers.catalog.tmdb.TmdbSourceMode.AUTO,
+    val tmdbImageMode: app.plasmatv.providers.catalog.tmdb.TmdbSourceMode = app.plasmatv.providers.catalog.tmdb.TmdbSourceMode.AUTO,
+    /** The chosen host per kind; used only while the matching mode is CHOSEN. */
+    val tmdbApiHost: String = "",
+    val tmdbImageHost: String = "",
+    /** Custom HTTPS image address; first in AUTO, never receives the TMDB key. */
+    val tmdbImageUrl: String = "",
     val serviceManifest: app.plasmatv.tv.data.services.ServiceManifest? = null,
     val plasmaSyncUrl: String = "",
     val plasmaSyncName: String? = null,
@@ -333,6 +349,9 @@ internal fun cleanTmdbProxy(raw: String): String? {
     return value.toHttpUrlOrNull()?.takeUnless { it.host in app.plasmatv.tv.data.services.manifestDeliveryHosts }
         ?.let { sharedAddress(value) }
 }
+
+/** The stored words of [app.plasmatv.providers.catalog.tmdb.TmdbSourceMode]; missing values migrate to AUTO. */
+internal val TMDB_MODE_VALUES = setOf("auto", "direct", "chosen")
 
 /** What leaves the device for a server address: no user info, query or fragment. */
 internal fun sharedAddress(raw: String): String {
@@ -551,8 +570,15 @@ class SettingsRepository(
         }
         val passwordAddress = values[SettingKeys.TORRSERVER_URL] ?: current().torrServerUrl
         val normalized = values.mapValues { (def, value) ->
-            if (def == SettingKeys.TMDB_PROXY_URL) requireNotNull(cleanTmdbProxy(value)) { "Invalid TMDB proxy address" }
-            else value
+            when (def) {
+                SettingKeys.TMDB_PROXY_URL -> requireNotNull(cleanTmdbProxy(value)) { "Invalid TMDB proxy address" }
+                SettingKeys.TMDB_IMAGE_URL -> requireNotNull(cleanTmdbProxy(value)) { "Invalid TMDB image address" }
+                SettingKeys.TMDB_API_HOST -> requireNotNull(cleanTmdbProxy(value)) { "Invalid TMDB source host" }
+                SettingKeys.TMDB_IMAGE_HOST -> requireNotNull(cleanTmdbProxy(value)) { "Invalid TMDB image source host" }
+                SettingKeys.TMDB_API_MODE, SettingKeys.TMDB_IMAGE_MODE ->
+                    value.lowercase().also { require(it in TMDB_MODE_VALUES) { "Invalid TMDB source mode" } }
+                else -> value
+            }
         }
         require(values.keys.all { it in SettingKeys.ALL })
         val search = normalized.filterKeys(searchStorage::handles)
@@ -585,7 +611,22 @@ class SettingsRepository(
 
 /** Relevant TMDB inputs; do not log this key (it includes the credential). */
 internal fun tmdbConfigurationKey(settings: AppSettings, credential: String) =
-    listOf(credential, settings.language, settings.tmdbProxyUrl, settings.serviceManifest)
+    listOf(credential, settings.language, settings.tmdbProxyUrl, settings.tmdbApiMode, settings.tmdbApiHost,
+        settings.tmdbImageMode, settings.tmdbImageHost, settings.tmdbImageUrl, settings.serviceManifest)
+
+/** A missing or damaged mode word falls back to AUTO: installs before the modes keep their previous order. */
+internal fun tmdbMode(value: JsonElement?): app.plasmatv.providers.catalog.tmdb.TmdbSourceMode =
+    (value as? JsonPrimitive)?.contentOrNull?.lowercase()?.let { word ->
+        runCatching { app.plasmatv.providers.catalog.tmdb.TmdbSourceMode.valueOf(word.uppercase()) }.getOrNull()
+    } ?: app.plasmatv.providers.catalog.tmdb.TmdbSourceMode.AUTO
+
+/** The provider config of the current settings: modes, chosen hosts and the custom image URL travel together. */
+internal fun tmdbConfigFrom(s: AppSettings, credential: String): app.plasmatv.providers.catalog.tmdb.TmdbConfig =
+    app.plasmatv.providers.catalog.tmdb.TmdbConfig(credential, language = s.language, proxyUrl = s.tmdbProxyUrl,
+        apiHosts = s.serviceManifest?.tmdbApi?.mapNotNull { it.url.toHttpUrlOrNull() }.orEmpty(),
+        imageHosts = s.serviceManifest?.tmdbImage?.mapNotNull { it.url.toHttpUrlOrNull() }.orEmpty(),
+        apiMode = s.tmdbApiMode, imageMode = s.tmdbImageMode, imageUrl = s.tmdbImageUrl,
+        chosenApiHost = s.tmdbApiHost, chosenImageHost = s.tmdbImageHost)
 
 internal fun sharedSettingsValues(records: List<Event>, id: ProfileId?): Map<String, JsonElement?> {
     val common = records.filter { it.address.section == "settings" && it.profileSection() == null && it.action == "put" }
@@ -641,6 +682,11 @@ internal fun readProfileSettings(
         plasmaSyncDeviceUrl = cleanPlasmaSyncAddress(plain(SettingKeys.PLASMA_DEVICE_URL), resolveHttp = false).orEmpty(),
         plasmaSyncDeviceServerName = cleanPlasmaSyncName(plain(SettingKeys.PLASMA_DEVICE_SERVER_NAME)),
         tmdbProxyUrl = cleanTmdbProxy(address(SettingKeys.TMDB_PROXY_URL)).orEmpty(),
+        tmdbApiMode = tmdbMode(sharedValues[SettingKeys.TMDB_API_MODE.name]),
+        tmdbImageMode = tmdbMode(sharedValues[SettingKeys.TMDB_IMAGE_MODE.name]),
+        tmdbApiHost = cleanTmdbProxy(address(SettingKeys.TMDB_API_HOST)).orEmpty(),
+        tmdbImageHost = cleanTmdbProxy(address(SettingKeys.TMDB_IMAGE_HOST)).orEmpty(),
+        tmdbImageUrl = cleanTmdbProxy(address(SettingKeys.TMDB_IMAGE_URL)).orEmpty(),
         catalogAdapter = plain(SettingKeys.CATALOG_ADAPTER),
         searchEndpoints = legacySearchEndpoints,
         searchServers = searchServers,

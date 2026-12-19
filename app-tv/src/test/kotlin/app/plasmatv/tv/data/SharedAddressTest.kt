@@ -22,7 +22,8 @@ class SharedAddressTest {
     @Test
     fun `search list and legacy addresses are shared without keys or device state`() {
         val shared = SettingKeys.ALL.filter { it.scope == SettingScope.SHARED }.map { it.name }.toSet()
-        assertEquals(setOf("ui.reducedMotion", "search.servers", "search.jacred.url", "search.jackett.url", "torrserver.url", "tmdb.proxyUrl", "sync.plasma.url", "sync.plasma.name") +
+        assertEquals(setOf("ui.reducedMotion", "search.servers", "search.jacred.url", "search.jackett.url", "torrserver.url", "tmdb.proxyUrl",
+            "tmdb.apiMode", "tmdb.imageMode", "tmdb.apiHost", "tmdb.imageHost", "tmdb.imageUrl", "sync.plasma.url", "sync.plasma.name") +
             SettingKeys.AUTOPICK.map { it.name } + SettingKeys.RECO.map { it.name } + setOf(SettingKeys.LANGUAGE.name, SettingKeys.NEXT_EPISODE_AUTO_PLAY.name, SettingKeys.POSTER_WATCH_STATUS.name), shared)
         assertTrue(SettingKeys.ALL.filter { it.secret }.none { it.scope == SettingScope.SHARED })
         assertEquals(SharedSchema.settings + setOf("ui.language", "autopick.subtitles", "playback.nextEpisodeAutoPlay", "ui.posterWatchStatus"), shared)
