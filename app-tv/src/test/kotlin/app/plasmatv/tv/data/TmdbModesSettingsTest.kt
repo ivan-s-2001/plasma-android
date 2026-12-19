@@ -15,7 +15,8 @@ import org.junit.Test
  * image routing follows the same rules as [TmdbConfig].
  */
 class TmdbModesSettingsTest {
-    private fun manifest(api: String = "https://api.themoviedb.org/3/", image: String = "https://image.tmdb.org/t/p/") =
+    // The manifest hosts differ from the TMDB defaults, so DIRECT/CHOSEN are observable against AUTO.
+    private fun manifest(api: String = "https://api.themoviedb.org/3/", image: String = "https://img-manifest.example/t/p/") =
         ServiceManifest(0, listOf(ManifestHost("a", api)), listOf(ManifestHost("i", image)),
             listOf(app.plasmatv.tv.data.services.ManifestJacredServer("j", "J", "https://jac.example/", "A")))
 
@@ -65,14 +66,14 @@ class TmdbModesSettingsTest {
 
     @Test fun imageRoutingFollowsTheMode() {
         val withManifest = base.copy(serviceManifest = manifest())
-        // AUTO: no custom URL — the manifest order is unchanged.
-        assertEquals(listOf("https://image.tmdb.org/t/p/"), tmdbImageCandidates(withManifest).map { it.toString() })
-        assertEquals(withManifest.tmdbImageBase, "https://image.tmdb.org/t/p/")
+        // AUTO: no custom URL — the manifest order is unchanged, not the TMDB default.
+        assertEquals(listOf("https://img-manifest.example/t/p/"), tmdbImageCandidates(withManifest).map { it.toString() })
+        assertEquals(withManifest.tmdbImageBase, "https://img-manifest.example/t/p/")
         // AUTO with a custom URL: it comes first, and the failover stays on.
         val custom = withManifest.copy(tmdbImageUrl = "https://img.example/t/p/")
-        assertEquals(listOf("https://img.example/t/p/", "https://image.tmdb.org/t/p/"), tmdbImageCandidates(custom).map { it.toString() })
+        assertEquals(listOf("https://img.example/t/p/", "https://img-manifest.example/t/p/"), tmdbImageCandidates(custom).map { it.toString() })
         assertTrue(tmdbImageRouting(custom).failover)
-        // DIRECT: only the TMDB host, no failover.
+        // DIRECT: only the TMDB host, no failover — the manifest host is never used.
         val direct = withManifest.copy(tmdbImageMode = TmdbSourceMode.DIRECT)
         assertEquals(listOf("https://image.tmdb.org/t/p/"), tmdbImageCandidates(direct).map { it.toString() })
         assertFalse(tmdbImageRouting(direct).failover)
@@ -81,14 +82,14 @@ class TmdbModesSettingsTest {
         assertEquals(listOf("https://img.example/t/p/"), tmdbImageCandidates(chosen).map { it.toString() })
         assertFalse(tmdbImageRouting(chosen).failover)
         val broken = withManifest.copy(tmdbImageMode = TmdbSourceMode.CHOSEN, tmdbImageHost = "nope")
-        assertEquals(listOf("https://image.tmdb.org/t/p/"), tmdbImageCandidates(broken).map { it.toString() })
+        assertEquals(listOf("https://img-manifest.example/t/p/"), tmdbImageCandidates(broken).map { it.toString() })
         // A custom URL on an API host never serves images.
         val wrongHost = withManifest.copy(tmdbImageUrl = "https://api.themoviedb.org/t/p/")
-        assertEquals(listOf("https://image.tmdb.org/t/p/"), tmdbImageCandidates(wrongHost).map { it.toString() })
+        assertEquals(listOf("https://img-manifest.example/t/p/"), tmdbImageCandidates(wrongHost).map { it.toString() })
         // Known bases cover every host seen, so a stale mirror URL is rewritten, not fetched.
         val known = tmdbImageKnownBases(custom)
         assertTrue(known.any { it.toString() == "https://img.example/t/p/" })
-        assertTrue(known.any { it.toString() == "https://image.tmdb.org/t/p/" })
+        assertTrue(known.any { it.toString() == "https://img-manifest.example/t/p/" })
     }
 
     @Test fun imageFieldsValidateLikeTheProxy() {
