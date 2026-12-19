@@ -41,7 +41,6 @@ class SettingsMenuRhythmTest {
     private val statuses: Map<Section, List<Int>> = mapOf(
         Section.CATALOG to listOf(R.string.settings_status_key_own, R.string.settings_status_key_app, R.string.settings_status_key_missing),
         Section.SEARCH to listOf(R.string.settings_status_search_auto),
-        Section.TMDB_PROXY to listOf(R.string.settings_status_tmdb_proxy_custom),
         Section.TORRSERVER to listOf(R.string.torrent_engine_embedded, R.string.settings_status_not_configured,
             R.string.settings_status_checking, R.string.settings_status_connected, R.string.settings_status_no_link),
         Section.SYNC to listOf(R.string.settings_status_sync_sign_in, R.string.settings_status_sync_on),

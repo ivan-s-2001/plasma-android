@@ -14,6 +14,7 @@
 | UI без новых токенов/литералов вне `:ui:design`; строки ru+en | выполнено | `TmdbProxySection.kt` по образцу `SearchServersSection.kt` (StatusCard + FilterChips, SettingRow с бейджами «свой»/«манифест»/«Выбран», OptionSheet, пикер-лист); `values/strings.xml`, `values-en/strings.xml`; `check-i18n-literals.py` → 0 |
 | Схема телефона не изменилась | выполнено | новые ключи вне allowlist `settingMetadata` → не remoteWritable; тест `RemoteSettingsTest` (14) |
 | appVersion 1.1.1; точечные правки документов | выполнено | `app-tv/build.gradle.kts`; `docs/10-roadmap.md`, `docs/32-search-plan.md`; «О себе» на эмуляторе показывает 1.1.1 |
+| Дополнение владельца 2026-12-20: отдельного верхнего раздела «Прокси TMDB» нет — пункт внутри настроек выбранного провайдера каталога, видим только при TMDB; крошки «Каталог › Прокси TMDB»; «Назад» возвращает фокус на строку | выполнено | `SettingsScreen.kt` (раздел удалён из `Section`, страница-шелл под CATALOG, Back-обработчик, запрос фокуса на первый контрол страницы), `TmdbProxySection.kt` (`parent`-крошки, `TmdbProxyNav`), `CatalogSection` (строка-пункт с суммой режима); тесты `TmdbProxyPlacementTest` (3), `SettingsMenuRhythmTest`; `[решение](11-decisions.md#решения)` |
 
 ## 2. Прогоны (команда → код выхода → время)
 
@@ -26,6 +27,8 @@
 - `python3 tools/check-i18n-literals.py` → 0.
 - `python3 docs/agents/check-links.py` по изменённым документам → 0.
 - Адресные после правки фикстуры: `TmdbModesSettingsTest` (5), `TmdbImageFailoverTest` (4), `SharedAddressTest` (2), `RemoteSettingsTest` (14), `TmdbModesTest` (10) → 0.
+- После дополнения о размещении: `./gradlew test` → 0; `:app-tv:assembleDebug` → 0; `:app-tv:lintDebug` → 0; `services-manifest.py verify` → 0; `check-i18n-literals.py` → 0; `check-links.py` по изменённым документам → 0; `check-privacy.py` → первый прогон 1 (паттерн #10 — имя ветки в отчёте), после правки отчёта → 0.
+- `:app-tv:testDebugUnitTest --tests '*TmdbProxyPlacementTest' --tests '*Settings*'` → 0; `:app-tv:testDebugUnitTest --tests '*TmdbModesSettingsTest' --tests '*TmdbImageFailoverTest' --tests '*SharedAddressTest' --tests '*RemoteSettingsTest' --tests '*TmdbModesTest'` → 0.
 
 ## 3. Мутации (после коммитов, откат `git checkout -- <файл>`)
 
@@ -51,7 +54,9 @@
 - Валидация URL: `http://` отклонено — красная рамка и подсказка про `https://` (скриншот 20).
 - Персистентность: после перезапуска приложения список настроек показывает «Только напрямую» (скриншот 25); режимы возвращены в AUTO (скриншоты 26, 38).
 - Секция JacRed снята рядом — идентичная визуальная система (скриншот 39). «О себе» показывает 1.1.1.
-- Реальный TMDB-ключ не использовался; физические ТВ не трогались. Скриншоты 01–39 в `/tmp/opencode/plasma-202/` (вне репозитория).
+- Второй прогон после дополнения владельца о размещении (скриншоты `/tmp/opencode/plasma-202b/`, 01–14): корень настроек без «TMDB proxy» (05); страница «Каталог» с пунктом «TMDB proxy» и суммой режима — «Auto», затем «Direct only» после переключения, затем снова «Auto» (06, 07, 10, 13, 14); вложенная страница с крошками «Catalog › TMDB proxy» и фокусом на чипе «Auto» при открытии (11); «Назад» возвращает фокус на строку, что открыла страницу (12).
+- Первый вход на вложенную страницу показал дефет фокуса: фокус оставался на строке списка разделов. Исправлено запросом фокуса на первый контрол страницы (`LaunchedEffect(tmdbProxyPage)` по образцу `autoPickPage`); после правки фокус на чипе «Auto» подтверждён скриншотом 11.
+- Реальный TMDB-ключ не использовался; физические ТВ не трогались. Скриншоты 01–39 в `/tmp/opencode/plasma-202/`, 01–14 в `/tmp/opencode/plasma-202b/` (вне репозитория).
 
 ## 6. Что НЕ проверено
 
@@ -62,7 +67,7 @@
 
 ## 7. Риски и вопросы
 
-Блокирующих нет. 7 коммитов на ветке `alternativniy/tmdb-modes`; не пушились, релиз не собирался. Новые ключи настроек SHARED-скоупа не экспонируются на телефон (вне allowlist `settingMetadata`).
+Блокирующих нет. Коммиты задачи — на рабочей ветке 202; не пушились, релиз не собирался. Новые ключи настроек SHARED-скоупа не экспонируются на телефон (вне allowlist `settingMetadata`).
 
 ## 8. Версии инструментов
 
@@ -70,4 +75,4 @@ JDK 21; Android SDK (эмулятор AVD `tv34`); Gradle wrapper из `gradle/`
 
 ## 9. Изменённые файлы
 
-`providers/catalog/tmdb/src/{main,test}/.../{TmdbCatalogProvider.kt,TmdbModesTest.kt}`, `app-tv/src/main/kotlin/app/plasmatv/tv/{data/{SettingsRepository.kt,TmdbArtwork.kt,services/TmdbImageFailover.kt},di/AppContainer.kt,ui/settings/{TmdbProxySection.kt,SettingsScreen.kt}}`, `app-tv/src/{main/res/values,main/res/values-en}/strings.xml`, `app-tv/build.gradle.kts`, `app-tv/src/test/.../{TmdbModesSettingsTest.kt,SharedAddressTest.kt,services/TmdbImageFailoverTest.kt}`, `core/sync/src/main/.../Protocol.kt`, `docs/{10-roadmap.md,32-search-plan.md}`, `docs/reviews/TMDB-SOURCE-MODES-202.md`.
+`providers/catalog/tmdb/src/{main,test}/.../{TmdbCatalogProvider.kt,TmdbModesTest.kt}`, `app-tv/src/main/kotlin/app/plasmatv/tv/{data/{SettingsRepository.kt,TmdbArtwork.kt,services/TmdbImageFailover.kt},di/AppContainer.kt,ui/settings/{TmdbProxySection.kt,SettingsScreen.kt}}`, `app-tv/src/{main/res/values,main/res/values-en}/strings.xml`, `app-tv/build.gradle.kts`, `app-tv/src/test/.../{TmdbModesSettingsTest.kt,SharedAddressTest.kt,services/TmdbImageFailoverTest.kt,ui/settings/{TmdbProxyPlacementTest.kt,SettingsMenuRhythmTest.kt}}`, `core/sync/src/main/.../Protocol.kt`, `docs/{10-roadmap.md,32-search-plan.md,11-decisions.md}`, `docs/reviews/TMDB-SOURCE-MODES-202.md`.

@@ -62,7 +62,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 internal enum class Section(@StringRes val title: Int, val icon: PlasmaIcon) {
     PROFILES(R.string.profile_profiles, PlasmaIcon.Person),
     CATALOG(R.string.settings_section_catalog, PlasmaIcon.Catalog),
-    TMDB_PROXY(R.string.settings_section_tmdb_proxy, PlasmaIcon.Route),
     SEARCH(R.string.settings_section_search, PlasmaIcon.Search),
     TORRSERVER(R.string.settings_section_torrent, PlasmaIcon.Server), PLAYBACK(R.string.settings_section_playback, PlasmaIcon.Play),
     SYNC(R.string.settings_section_sync, PlasmaIcon.Sync), REMOTE(R.string.remote_section_title, PlasmaIcon.Phone),
@@ -120,6 +119,11 @@ fun SettingsScreen(container: AppContainer, s: AppSettings?, initialSection: Str
     // «Автовыбор раздачи» is a page of its own under «Воспроизведение»; Back returns to the row that opened it.
     var autoPickNav by rememberSaveable(stateSaver = AutoPickNav.Saver) { mutableStateOf(AutoPickNav()) }
     val autoPickPage = autoPickNav.open && pageSection == Section.PLAYBACK && s != null
+    // «Прокси TMDB» — страница шелла под «Каталог» (владелец 2026-12-20): отдельного раздела нет,
+    // пункт живёт внутри настроек выбранного провайдера и виден, только пока провайдер — TMDB.
+    var tmdbProxyNav by rememberSaveable(stateSaver = TmdbProxyNav.Saver) { mutableStateOf(TmdbProxyNav()) }
+    val tmdbProxyPage = tmdbProxyNav.open && pageSection == Section.CATALOG && s != null &&
+        container.selectedCatalog(s).id == MediaId.TMDB
     // Entry focus: the section asked for, or the one restored after process death.
     val initial = remember { section }
     var error by remember { mutableStateOf<Int?>(null) }
@@ -178,6 +182,7 @@ fun SettingsScreen(container: AppContainer, s: AppSettings?, initialSection: Str
                 returnToParamsRow = false
                 paramsOpen = false
                 autoPickNav = autoPickNav.otherSection()
+                tmdbProxyNav = tmdbProxyNav.otherSection()
                 pageSection = section
             }
         }
@@ -222,9 +227,13 @@ fun SettingsScreen(container: AppContainer, s: AppSettings?, initialSection: Str
     // Registered after the handler above, so it wins while the focus is on the page.
     androidx.activity.compose.BackHandler(paramsPage && inDetails) { returnToParamsRow = true; engineParams = false }
     androidx.activity.compose.BackHandler(autoPickPage && inDetails) { autoPickNav = backFromAutoPick(autoPickNav) }
+    androidx.activity.compose.BackHandler(tmdbProxyPage && inDetails) { tmdbProxyNav = backFromTmdbProxy(tmdbProxyNav) }
     val detailsScroll = rememberScrollState()
     LaunchedEffect(autoPickPage) {
         if (autoPickPage) { detailsScroll.scrollTo(0); withFrameNanos { }; runCatching { detailsFocus.requestFocus() } }
+    }
+    LaunchedEffect(tmdbProxyPage) {
+        if (tmdbProxyPage) { detailsScroll.scrollTo(0); withFrameNanos { }; runCatching { detailsFocus.requestFocus() } }
     }
     LaunchedEffect(paramsPage) {
         if (paramsPage) { detailsScroll.scrollTo(0); withFrameNanos { }; runCatching { paramsFocus.requestFocus() } }
@@ -321,8 +330,11 @@ fun SettingsScreen(container: AppContainer, s: AppSettings?, initialSection: Str
                         onAnchorChanged = { profileFocusId = it },
                         returning = returningToProfiles,
                         onReturned = { returningToProfiles = false })
-                    Section.CATALOG -> CatalogSection(s, container, detailsFocus, ::save)
-                    Section.TMDB_PROXY -> TmdbProxySection(s, container, detailsFocus, ::save)
+                    Section.CATALOG -> if (tmdbProxyPage) TmdbProxySection(s, container, detailsFocus, ::save)
+                        else CatalogSection(s, container, detailsFocus, ::save,
+                            onOpenTmdbProxy = { tmdbProxyNav = tmdbProxyNav.show() },
+                            returnToTmdbProxy = tmdbProxyNav.focusRow,
+                            onReturned = { tmdbProxyNav = tmdbProxyNav.focused() })
                     Section.SEARCH -> SearchServersSection(s.searchServers, container, detailsFocus, searchRuntime)
                     Section.TORRSERVER -> if (paramsOpen) {
                         // REV-PQ1 P2-4: закрытие по «Изменить адрес» (onClose) ведёт фокус к строке
@@ -414,13 +426,6 @@ internal fun menuStatus(section: Section, s: AppSettings, probe: Probe, credenti
     Section.SEARCH -> ((s.searchServers.mode as? app.plasmatv.core.model.source.SearchMode.Pinned)?.let { mode ->
         s.searchServers.servers.firstOrNull { it.id == mode.serverId }?.name
     } ?: text(R.string.settings_status_search_auto)) to null
-    // The source mode outweighs the custom proxy word: DIRECT/CHOSEN pin the API host (owner 2026-12-20).
-    Section.TMDB_PROXY -> when (s.tmdbApiMode) {
-        app.plasmatv.providers.catalog.tmdb.TmdbSourceMode.DIRECT -> text(R.string.settings_status_tmdb_direct) to null
-        app.plasmatv.providers.catalog.tmdb.TmdbSourceMode.CHOSEN -> text(R.string.settings_status_tmdb_chosen) to null
-        app.plasmatv.providers.catalog.tmdb.TmdbSourceMode.AUTO ->
-            (if (s.tmdbProxyUrl.isNotBlank()) text(R.string.settings_status_tmdb_proxy_custom) else null) to null
-    }
     // The built-in engine needs no connection: the list names it, unless it cannot start.
     Section.TORRSERVER -> if (s.engineMode != "external" && probe !is Probe.Failed) text(R.string.torrent_engine_embedded) to null else when (probe) {
         Probe.NotConfigured -> text(R.string.settings_status_not_configured) to StatusLevel.Warning
@@ -432,11 +437,25 @@ internal fun menuStatus(section: Section, s: AppSettings, probe: Probe, credenti
     else -> null to null
 }
 
+/** The value of the «Прокси TMDB» row: the pinned mode outweighs the custom proxy word (owner 2026-12-20). */
+internal fun tmdbProxySummary(s: AppSettings, text: (Int) -> String): String = when (s.tmdbApiMode) {
+    app.plasmatv.providers.catalog.tmdb.TmdbSourceMode.DIRECT -> text(R.string.settings_status_tmdb_direct)
+    app.plasmatv.providers.catalog.tmdb.TmdbSourceMode.CHOSEN -> text(R.string.settings_status_tmdb_chosen)
+    app.plasmatv.providers.catalog.tmdb.TmdbSourceMode.AUTO ->
+        if (s.tmdbProxyUrl.isNotBlank()) text(R.string.settings_status_tmdb_proxy_custom) else text(R.string.search_servers_auto)
+}
+
 @Composable
-private fun CatalogSection(s: AppSettings, container: AppContainer, first: FocusRequester, save: (Map<SettingDefinition, String>) -> Unit) {
+private fun CatalogSection(s: AppSettings, container: AppContainer, first: FocusRequester,
+                            save: (Map<SettingDefinition, String>) -> Unit,
+                            onOpenTmdbProxy: () -> Unit, returnToTmdbProxy: Boolean, onReturned: () -> Unit) {
     val text = rememberProfileText()
     val selected = container.selectedCatalog(s)
     var choosing by remember { mutableStateOf(false) }
+    val proxyRow = remember { FocusRequester() }
+    LaunchedEffect(returnToTmdbProxy) {
+        if (returnToTmdbProxy) { withFrameNanos { }; runCatching { proxyRow.requestFocus() }; onReturned() }
+    }
     SettingsPage(text(R.string.settings_section_catalog)) {
         SettingRow(text(R.string.tv_settings_catalog_source), selected.title, { choosing = true }, Modifier.focusRequester(first), icon = PlasmaIcon.Catalog)
         if (choosing) OptionSheet(text(R.string.tv_settings_catalog_source), { choosing = false }) {
@@ -448,7 +467,6 @@ private fun CatalogSection(s: AppSettings, container: AppContainer, first: Focus
             }
         }
         if (selected.id != MediaId.TMDB) return@SettingsPage
-        // The proxy lives in its own section «Прокси TMDB» (owner 2026-12-19), with the manifest hosts.
         val credentials = container.tmdbCredentials
         when (credentials.source(s.tmdbKey)) {
             TmdbKeySource.APP -> StatusCard(StatusLevel.Ok, text(R.string.tv_settings_app_key), text(R.string.tv_settings_app_key_hint))
@@ -461,6 +479,10 @@ private fun CatalogSection(s: AppSettings, container: AppContainer, first: Focus
             GhostButton(onClick = { save(mapOf(SettingKeys.TMDB_KEY to "")) }) { Text(text(R.string.tv_settings_use_app_key)) }
         }
         Footnote(text(R.string.tv_settings_key_storage))
+        // The proxy is a provider item, not a top-level section (owner 2026-12-20): its own page with
+        // the crumb «Каталог › Прокси TMDB»; Back returns to this row.
+        SettingRow(text(R.string.settings_section_tmdb_proxy), tmdbProxySummary(s, text::invoke), { onOpenTmdbProxy() },
+            Modifier.focusRequester(proxyRow), icon = PlasmaIcon.Route)
     }
 }
 

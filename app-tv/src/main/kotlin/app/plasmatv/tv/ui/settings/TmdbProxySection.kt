@@ -21,12 +21,33 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
- * «Настройки → Прокси TMDB» (задача 202, владелец 2026-12-20): система экрана JacRed — режимы
- * «Авто / Только напрямую / Один источник» отдельно для API и для изображений, строки-кандидаты с
- * бейджами, свой URL изображений с той же проверкой, что у прокси. AUTO сохраняет прежний порядок
- * (свой прокси → прямой TMDB → зеркала манифеста), DIRECT и CHOSEN не переключаются на зеркала;
- * ключ TMDB уходит только на API-хост.
+ * «Настройки → Каталог › Прокси TMDB» (задача 202, владелец 2026-12-20; размещение — владелец
+ * 2026-12-20: отдельного раздела нет, пункт живёт внутри настроек выбранного провайдера каталога):
+ * система экрана JacRed — режимы «Авто / Только напрямую / Один источник» отдельно для API и для
+ * изображений, строки-кандидаты с бейджами, свой URL изображений с той же проверкой, что у прокси.
+ * AUTO сохраняет прежний порядок (свой прокси → прямой TMDB → зеркала манифеста), DIRECT и CHOSEN
+ * не переключаются на зеркала; ключ TMDB уходит только на API-хост.
  */
+
+/** The «Прокси TMDB» page opened from the «Каталог» row, and the focus Back owes to that row. */
+internal data class TmdbProxyNav(val open: Boolean = false, val focusRow: Boolean = false) {
+    fun show() = copy(open = true)
+    /** «Назад» closes the page and the focus returns to the row it was opened from. */
+    fun back() = TmdbProxyNav(open = false, focusRow = true)
+    fun focused() = copy(focusRow = false)
+    /** Moving to another section forgets the page and the debt. */
+    fun otherSection() = TmdbProxyNav()
+
+    companion object {
+        val Saver = androidx.compose.runtime.saveable.listSaver<TmdbProxyNav, Boolean>(
+            save = { listOf(it.open, it.focusRow) },
+            restore = { TmdbProxyNav(it[0], it[1]) },
+        )
+    }
+}
+
+/** What the «Назад» key does while the TMDB proxy page is open. */
+internal fun backFromTmdbProxy(nav: TmdbProxyNav): TmdbProxyNav = nav.back()
 @Composable
 internal fun ColumnScope.TmdbProxySection(
     s: AppSettings,
@@ -80,7 +101,7 @@ internal fun ColumnScope.TmdbProxySection(
 
     val apiMode = s.tmdbApiMode
     val imageMode = s.tmdbImageMode
-    SettingsPage(text(R.string.settings_section_tmdb_proxy)) {
+    SettingsPage(text(R.string.settings_section_tmdb_proxy), parent = text(R.string.settings_section_catalog)) {
         // --- API: режимы и кандидаты ---
         StatusCard(
             if (apiMode == TmdbSourceMode.AUTO && userProxyBase == null) StatusLevel.Neutral else StatusLevel.Ok,
