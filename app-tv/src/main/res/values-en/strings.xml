@@ -7,6 +7,11 @@
     <string name="sync_disconnect_cancel">Cancel</string>
     <string name="sync_disconnect_confirm">Disconnect</string>
     <string name="tmdb_proxy_key_notice">The proxy will receive your TMDB key; use https</string>
+    <string name="tmdb_proxy_route_custom">Your proxy · then manifest mirrors</string>
+    <string name="tmdb_proxy_route_direct">Direct TMDB · then manifest mirrors</string>
+    <string name="tmdb_proxy_api_hosts">API mirrors</string>
+    <string name="tmdb_proxy_image_hosts">Image mirrors</string>
+    <string name="tmdb_proxy_manifest">manifest</string>
     <string name="tmdb_attribution">Movie and TV series data is provided by TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
     <string name="skip_intro">Skip intro</string>
     <!-- Setting options on the phone, worded as in the TV settings screen. -->
@@ -57,6 +62,7 @@
     <string name="remote_close">Close</string>
     <string name="torrent_engine">Torrent engine</string>
     <string name="settings_section_catalog">Catalog</string>
+    <string name="settings_section_tmdb_proxy">TMDB proxy</string>
     <string name="settings_section_torrent">Torrent</string>
     <string name="settings_section_search">Release search</string>
     <string name="settings_section_playback">Playback</string>
@@ -67,6 +73,7 @@
     <string name="settings_status_key_own">Own key</string>
     <string name="settings_status_key_missing">No key</string>
     <string name="settings_status_search_auto">Auto</string>
+    <string name="settings_status_tmdb_proxy_custom">Custom proxy</string>
     <string name="settings_status_not_configured">Not set up</string>
     <string name="settings_status_checking">Checking</string>
     <string name="settings_status_connected">Connected</string>

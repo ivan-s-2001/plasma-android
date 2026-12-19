@@ -1,0 +1,25 @@
+{
+  "name": "@plasma-tv/ui-proto-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@12.5.1",
+  "engines": { "node": "24.15.0", "pnpm": "12.5.1" },
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "build:tsx": "node ../../../tools/tsx-ui-compiler/src/cli.ts --entry ../../../experiments/ui-proto/tsx/Home.tsx --schema ../../../experiments/ui-proto/tsx/home.ui.json --tokens ../../../experiments/ui-proto/tsx/tokens.json --target dom --out build/tsx && tsc -p tsconfig.tsx.json && vite build --mode tsx",
+    "typecheck:tsx": "tsc -p tsconfig.tsx.json",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@solidjs/web": "2.0.4",
+    "solid-js": "2.0.4"
+  },
+  "devDependencies": {
+    "@solidjs/vite-plugin": "3.0.1",
+    "@types/node": "24.19.5",
+    "typescript": "7.0.2",
+    "vite": "8.4.0"
+  }
+}

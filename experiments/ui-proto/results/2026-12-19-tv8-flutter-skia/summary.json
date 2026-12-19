@@ -1,0 +1,278 @@
+{
+ "package": "app.plasmatv.proto.flutter.skia",
+ "serial": "[redacted]:5555",
+ "activity": "app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity",
+ "baseUrl": "http://<pc-lan-ip>:8765/",
+ "startedAt": "2026-12-18T22:35:29Z",
+ "notAvailable": {},
+ "clockOffsetMs": 1108,
+ "precondition": "проверяется перед каждой серией клавиш",
+ "coldStart": [
+  {
+   "label": "cold-1",
+   "clearCache": true,
+   "totalTimeMs": 757,
+   "readyMs": 2182,
+   "launchRefEpochMs": 1797633333779
+  },
+  {
+   "label": "cold-2",
+   "clearCache": true,
+   "totalTimeMs": 633,
+   "readyMs": 1951,
+   "launchRefEpochMs": 1797633339914
+  },
+  {
+   "label": "cold-3",
+   "clearCache": true,
+   "totalTimeMs": 653,
+   "readyMs": 2121,
+   "launchRefEpochMs": 1797633345553
+  },
+  {
+   "label": "cold-4",
+   "clearCache": true,
+   "totalTimeMs": 616,
+   "readyMs": 1907,
+   "launchRefEpochMs": 1797633351445
+  },
+  {
+   "label": "cold-5",
+   "clearCache": true,
+   "totalTimeMs": 595,
+   "readyMs": 1940,
+   "launchRefEpochMs": 1797633357186
+  },
+  {
+   "label": "cold-6",
+   "clearCache": true,
+   "totalTimeMs": 604,
+   "readyMs": 1898,
+   "launchRefEpochMs": 1797633362675
+  },
+  {
+   "label": "cold-7",
+   "clearCache": true,
+   "totalTimeMs": 621,
+   "readyMs": 1931,
+   "launchRefEpochMs": 1797633368153
+  },
+  {
+   "label": "cold-8",
+   "clearCache": true,
+   "totalTimeMs": 610,
+   "readyMs": 1787,
+   "launchRefEpochMs": 1797633373794
+  },
+  {
+   "label": "cold-9",
+   "clearCache": true,
+   "totalTimeMs": 607,
+   "readyMs": 1841,
+   "launchRefEpochMs": 1797633379186
+  },
+  {
+   "label": "cold-10",
+   "clearCache": true,
+   "totalTimeMs": 600,
+   "readyMs": 1902,
+   "launchRefEpochMs": 1797633384822
+  }
+ ],
+ "warmStart": [
+  {
+   "label": "warm-1",
+   "clearCache": false,
+   "totalTimeMs": 511,
+   "readyMs": 1244,
+   "launchRefEpochMs": 1797633389082
+  },
+  {
+   "label": "warm-2",
+   "clearCache": false,
+   "totalTimeMs": 469,
+   "readyMs": 1188,
+   "launchRefEpochMs": 1797633392759
+  },
+  {
+   "label": "warm-3",
+   "clearCache": false,
+   "totalTimeMs": 486,
+   "readyMs": 1199,
+   "launchRefEpochMs": 1797633396361
+  },
+  {
+   "label": "warm-4",
+   "clearCache": false,
+   "totalTimeMs": 486,
+   "readyMs": 1190,
+   "launchRefEpochMs": 1797633400056
+  },
+  {
+   "label": "warm-5",
+   "clearCache": false,
+   "totalTimeMs": 524,
+   "readyMs": 1185,
+   "launchRefEpochMs": 1797633403725
+  },
+  {
+   "label": "warm-6",
+   "clearCache": false,
+   "totalTimeMs": 451,
+   "readyMs": 1212,
+   "launchRefEpochMs": 1797633407381
+  },
+  {
+   "label": "warm-7",
+   "clearCache": false,
+   "totalTimeMs": 505,
+   "readyMs": 1204,
+   "launchRefEpochMs": 1797633411010
+  },
+  {
+   "label": "warm-8",
+   "clearCache": false,
+   "totalTimeMs": 472,
+   "readyMs": 1206,
+   "launchRefEpochMs": 1797633414658
+  },
+  {
+   "label": "warm-9",
+   "clearCache": false,
+   "totalTimeMs": 462,
+   "readyMs": 1164,
+   "launchRefEpochMs": 1797633418249
+  },
+  {
+   "label": "warm-10",
+   "clearCache": false,
+   "totalTimeMs": 554,
+   "readyMs": 1233,
+   "launchRefEpochMs": 1797633421876
+  }
+ ],
+ "memory": {
+  "afterReady": {
+   "totalPssKb": 147762,
+   "processes": {
+    "pid5044": 147762
+   },
+   "pids": [
+    5044
+   ]
+  },
+  "afterScroll": {
+   "totalPssKb": 337690,
+   "processes": {
+    "pid5044": 337690
+   },
+   "pids": [
+    5044
+   ]
+  },
+  "player": {
+   "totalPssKb": 274887,
+   "processes": {
+    "pid5044": 274887
+   },
+   "pids": [
+    5044
+   ]
+  },
+  "leak-cycle1": {
+   "totalPssKb": 274501,
+   "processes": {
+    "pid5044": 274501
+   },
+   "pids": [
+    5044
+   ]
+  },
+  "leak-cycle10": {
+   "totalPssKb": 275570,
+   "processes": {
+    "pid5044": 275570
+   },
+   "pids": [
+    5044
+   ]
+  },
+  "leak-cycle20": {
+   "totalPssKb": 277216,
+   "processes": {
+    "pid5044": 277216
+   },
+   "pids": [
+    5044
+   ]
+  }
+ },
+ "perfetto": {
+  "scroll": {
+   "file": "experiments/ui-proto/results/2026-12-19-tv8-flutter-skia/perfetto-scroll.pbtx",
+   "sizeBytes": 185723
+  },
+  "player": {
+   "file": "experiments/ui-proto/results/2026-12-19-tv8-flutter-skia/perfetto-player.pbtx",
+   "sizeBytes": 211023
+  }
+ },
+ "scroll": {
+  "frames": {
+   "layers": [
+    "b3ea4cf ActivityRecordInputSink app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity#11066",
+    "ActivityRecord{90fb12e u0 app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity t1594}#11062",
+    "fa0a99f app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity#11068",
+    "Background for SurfaceView[app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity]#11073",
+    "app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity#11069",
+    "Bounds for - app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity#11070",
+    "SurfaceView[app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity]#11071",
+    "SurfaceView[app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity](BLAST)#11072"
+   ],
+   "source": "surfaceflinger-latency:SurfaceView[app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity](BLAST)#11072",
+   "latency": {
+    "frames": 127,
+    "p50Ms": 33.3,
+    "p95Ms": 66.6
+   }
+  },
+  "pairs": 93,
+  "p50Ms": 87,
+  "p95Ms": 142,
+  "keys": 93
+ },
+ "player": {
+  "readyDetailsMs": 379,
+  "readyPlayerMs": 8946,
+  "overlayFrames": {
+   "source": "surfaceflinger-latency:SurfaceView[app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity](BLAST)#11072",
+   "latency": {
+    "frames": 127,
+    "p50Ms": 250.2,
+    "p95Ms": 266.9
+   }
+  },
+  "overlayKeys": 14,
+  "frames": {
+   "frames": 0,
+   "jank": 0,
+   "p50Ms": null,
+   "p95Ms": null,
+   "p99Ms": null
+  },
+  "memory": {
+   "totalPssKb": 274887,
+   "processes": {
+    "pid5044": 274887
+   },
+   "pids": [
+    5044
+   ]
+  }
+ },
+ "leak": {
+  "cycle1": 274501,
+  "cycle10": 275570,
+  "cycle20": 277216
+ }
+}

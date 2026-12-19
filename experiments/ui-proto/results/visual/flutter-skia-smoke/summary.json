@@ -1,0 +1,152 @@
+{
+ "package": "app.plasmatv.proto.flutter.skia",
+ "serial": "emulator-5580",
+ "activity": "app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity",
+ "baseUrl": "http://10.0.2.2:8765/",
+ "startedAt": "2026-12-18T21:13:07Z",
+ "notAvailable": {},
+ "clockOffsetMs": -687,
+ "precondition": "проверяется перед каждой серией клавиш",
+ "coldStart": [
+  {
+   "label": "cold-1",
+   "clearCache": true,
+   "totalTimeMs": 358,
+   "readyMs": 1476,
+   "launchRefEpochMs": 1797628389967
+  }
+ ],
+ "warmStart": [
+  {
+   "label": "warm-1",
+   "clearCache": false,
+   "totalTimeMs": 358,
+   "readyMs": 1502,
+   "launchRefEpochMs": 1797628394044
+  }
+ ],
+ "memory": {
+  "afterReady": {
+   "totalPssKb": 83366,
+   "processes": {
+    "pid2817": 83366
+   },
+   "pids": [
+    2817
+   ]
+  },
+  "afterScroll": {
+   "totalPssKb": 94582,
+   "processes": {
+    "pid2817": 94582
+   },
+   "pids": [
+    2817
+   ]
+  },
+  "player": {
+   "totalPssKb": 153029,
+   "processes": {
+    "pid2817": 153029
+   },
+   "pids": [
+    2817
+   ]
+  },
+  "leak-cycle1": {
+   "totalPssKb": 149913,
+   "processes": {
+    "pid2817": 149913
+   },
+   "pids": [
+    2817
+   ]
+  },
+  "leak-cycle10": {
+   "totalPssKb": 151548,
+   "processes": {
+    "pid2817": 151548
+   },
+   "pids": [
+    2817
+   ]
+  },
+  "leak-cycle20": {
+   "totalPssKb": 151697,
+   "processes": {
+    "pid2817": 151697
+   },
+   "pids": [
+    2817
+   ]
+  }
+ },
+ "perfetto": {
+  "scroll": {
+   "file": "results/visual/flutter-skia-smoke/perfetto-scroll.pbtx",
+   "sizeBytes": 108125
+  },
+  "player": {
+   "file": "results/visual/flutter-skia-smoke/perfetto-player.pbtx",
+   "sizeBytes": 169752
+  }
+ },
+ "scroll": {
+  "frames": {
+   "layers": [
+    "37143a ActivityRecordInputSink app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity#141",
+    "ActivityRecord{242841835 u0 app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity#133",
+    "32975f9 app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity#134",
+    "app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity#135",
+    "Bounds for - app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity#136",
+    "b446bc0 SurfaceView[app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity]#137",
+    "b446bc0 SurfaceView[app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity](BLAST)#138",
+    "Background for b446bc0 SurfaceView[app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity]#139"
+   ],
+   "source": "surfaceflinger-latency:b446bc0 SurfaceView[app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity](BLAST)#138",
+   "latency": {
+    "frames": 127,
+    "p50Ms": 17.0,
+    "p95Ms": 35.5
+   }
+  },
+  "pairs": 93,
+  "p50Ms": 31,
+  "p95Ms": 46,
+  "keys": 93
+ },
+ "player": {
+  "readyDetailsMs": 215,
+  "readyPlayerMs": 2018,
+  "overlayFrames": {
+   "source": "surfaceflinger-latency:b446bc0 SurfaceView[app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity](BLAST)#138",
+   "latency": {
+    "frames": 127,
+    "p50Ms": 249.9,
+    "p95Ms": 253.0
+   }
+  },
+  "overlayKeys": 15,
+  "frames": {
+   "frames": 0,
+   "jank": 0,
+   "p50Ms": null,
+   "p95Ms": null,
+   "p99Ms": null
+  },
+  "memory": {
+   "totalPssKb": 153029,
+   "processes": {
+    "pid2817": 153029
+   },
+   "pids": [
+    2817
+   ]
+  }
+ },
+ "leak": {
+  "cycle1": 149913,
+  "cycle10": 151548,
+  "cycle20": 151697
+ }
+}

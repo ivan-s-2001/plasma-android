@@ -1,0 +1,62 @@
+Display 0 name="Built-in Screen"#1
+WindowedMagnification:0:31#2
+HideDisplayCutout:0:14#3
+OneHanded:0:14#4
+FullscreenMagnification:0:12#5
+Leaf:0:1#6
+WallpaperWindowToken{f66ec6a token=android.os.Binder@fb23a55}#55
+4f2e4d3 com.android.systemui.wallpapers.ImageWallpaper#56
+com.android.systemui.wallpapers.ImageWallpaper#57
+Wallpaper BBQ wrapper#58
+DefaultTaskDisplayArea#7
+Task=1#44
+Task=282#60
+46fd223 ActivityRecordInputSink com.google.android.tvlauncher/.MainActivity#69
+ActivityRecord{a4854d9 u0 com.google.android.tvlauncher/.MainActivity#61
+8589864 com.google.android.tvlauncher/com.google.android.tvlauncher.MainActivity#66
+Task=287#128
+651afb0 ActivityRecordInputSink app.plasmatv.proto.web/.MainActivity#133
+ActivityRecord{66f9e29 u0 app.plasmatv.proto.web/.MainActivity#129
+5900b82 app.plasmatv.proto.web/app.plasmatv.proto.web.MainActivity#130
+app.plasmatv.proto.web/app.plasmatv.proto.web.MainActivity#131
+ImeContainer#10
+WindowToken{71c28f4 type=2011 android.os.Binder@47fcac7}#59
+Surface(name=53c98f6 InputMethod)/@0xb4ef5cd - animation-leash of insets_animation#135
+53c98f6 InputMethod#63
+Leaf:3:12#8
+WindowToken{61d7c6c type=2038 android.os.BinderProxy@ee0dd97}#51
+8077779 ShellDropTarget#52
+ImePlaceholder:13:14#9
+OneHanded:15:15#11
+FullscreenMagnification:15:15#12
+Leaf:15:15#13
+HideDisplayCutout:16:16#14
+OneHanded:16:16#15
+FullscreenMagnification:16:16#16
+Leaf:16:16#17
+OneHanded:17:17#18
+FullscreenMagnification:17:17#19
+Leaf:17:17#20
+HideDisplayCutout:18:23#21
+OneHanded:18:23#22
+FullscreenMagnification:18:23#23
+Leaf:18:23#24
+Leaf:24:25#25
+HideDisplayCutout:26:31#26
+OneHanded:26:31#27
+FullscreenMagnification:26:27#28
+Leaf:26:27#29
+Leaf:28:28#30
+FullscreenMagnification:29:31#31
+Leaf:29:31#32
+HideDisplayCutout:32:35#33
+OneHanded:32:32#34
+Leaf:32:32#35
+FullscreenMagnification:33:33#36
+Leaf:33:33#37
+OneHanded:34:35#38
+FullscreenMagnification:34:35#39
+Leaf:34:35#40
+Leaf:36:36#41
+Accessibility Overlays#43
+Display Overlays#42

@@ -18,18 +18,17 @@ import app.plasmatv.core.model.source.TorrentSearchError
 import app.plasmatv.core.model.source.TorrentSearchException
 import app.plasmatv.core.model.source.TorrentSearchProvider
 import app.plasmatv.core.model.source.TorrentSearchQuery
+import app.plasmatv.core.network.FailoverTiming
+import app.plasmatv.core.network.raceHosts
 import app.plasmatv.core.network.NetworkCounters
 import app.plasmatv.core.network.NetworkCounters.Operation.TORRENT_SEARCH
 import app.plasmatv.core.network.NetworkCounters.Outcome as MetricOutcome
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.channelFlow
@@ -186,62 +185,32 @@ class DefaultSearchCoordinator(
         query: TorrentSearchQuery,
         refresh: Boolean,
         deadline: Long,
-    ): RaceResult = coroutineScope {
-        if (candidates.isEmpty()) return@coroutineScope RaceResult(null, emptyList())
-
-        val completed = Channel<Completed>(Channel.UNLIMITED)
-        val active = linkedMapOf<SearchServerId, Job>()
+    ): RaceResult {
         val failures = mutableListOf<ServerFailure>()
-        var next = 0
-        var hedgeAt = Long.MAX_VALUE
-        suspend fun startNext() {
-            val server = candidates[next++]
-            val waiting = candidates.take(next - 1).filter { it.server.id in active }
-                .map { ServerFailure(it.server, SearchFailureReason.Timeout) }
-            emit(SearchState.Trying(server.server, next, candidates.size, failures.toList() + waiting))
-            active[server.server.id] = launch {
-                completed.send(Completed(server, attempt(server, query, refresh)))
-            }
-            hedgeAt = elapsedTimeMs() + HEDGE_DELAY_MS
-        }
-
-        try {
-            startNext()
-            while (active.isNotEmpty()) {
-                val now = elapsedTimeMs()
-                if (now >= deadline) break
-                val until = if (next < candidates.size) minOf(deadline, hedgeAt) else deadline
-                val outcome = if (until <= now) completed.tryReceive().getOrNull()
-                else withTimeoutOrNull(until - now) { completed.receive() }
-                if (outcome == null) {
-                    if (next < candidates.size && elapsedTimeMs() < deadline) startNext()
-                    continue
+        val winner = raceHosts(candidates, deadline, elapsedTimeMs,
+            attempt = { attempt(it, query, refresh) },
+            onStart = { endpoint, position, active ->
+                val waiting = active.map { ServerFailure(it.server, SearchFailureReason.Timeout) }
+                emit(SearchState.Trying(endpoint.server, position, candidates.size, failures.toList() + waiting))
+            },
+            onTimeout = { recordFailure(it.server, SearchFailureReason.Timeout) },
+        ) { endpoint, outcome ->
+            when (outcome) {
+                is Outcome.Answer -> {
+                    recordAnswer(endpoint.server, outcome)
+                    true
                 }
-                active.remove(outcome.endpoint.server.id)
-                when (val result = outcome.outcome) {
-                    is Outcome.Answer -> {
-                        active.values.forEach(Job::cancel)
-                        recordAnswer(outcome.endpoint.server, result)
-                        return@coroutineScope RaceResult(outcome, failures.toList())
-                    }
-                    is Outcome.Failed -> {
-                        failures += ServerFailure(outcome.endpoint.server, result.reason)
-                        recordFailure(outcome.endpoint.server, result.reason)
-                        if (next < candidates.size) startNext()
-                    }
+                is Outcome.Failed -> {
+                    failures += ServerFailure(endpoint.server, outcome.reason)
+                    recordFailure(endpoint.server, outcome.reason)
+                    false
                 }
             }
-            for (server in candidates.take(next).filter { it.server.id in active }) {
-                active.getValue(server.server.id).cancel()
-                recordFailure(server.server, SearchFailureReason.Timeout)
-            }
-            val failed = failures.mapTo(HashSet()) { it.server.id }
-            RaceResult(null, failures + candidates.filter { it.server.id !in failed }
-                .map { ServerFailure(it.server, SearchFailureReason.Timeout) })
-        } finally {
-            active.values.forEach(Job::cancel)
-            completed.cancel()
         }
+        if (winner != null) return RaceResult(Completed(winner.first, winner.second), failures.toList())
+        val failed = failures.mapTo(HashSet()) { it.server.id }
+        return RaceResult(null, failures + candidates.filter { it.server.id !in failed }
+            .map { ServerFailure(it.server, SearchFailureReason.Timeout) })
     }
 
     private suspend fun recheckEmpty(
@@ -379,9 +348,7 @@ class DefaultSearchCoordinator(
 
     private fun failureObservation(reason: SearchFailureReason, pause: Boolean): ServerObservation {
         val now = wallTimeMs()
-        val retryMs = ((reason as? SearchFailureReason.RateLimited)?.retryAfter ?: 0L)
-            .coerceIn(0L, (Long.MAX_VALUE - now.coerceAtLeast(0L)) / 1_000L) * 1_000L
-        val until = now + maxOf(PAUSE_MS, retryMs)
+        val until = FailoverTiming.pauseUntil(now, (reason as? SearchFailureReason.RateLimited)?.retryAfter)
         val status = when (reason) {
             SearchFailureReason.WrongKey -> ServerStatus.WrongKey
             is SearchFailureReason.RateLimited -> ServerStatus.RateLimited(until)
@@ -393,16 +360,14 @@ class DefaultSearchCoordinator(
     private fun SearchRuntimeState.withObservation(id: SearchServerId, observation: ServerObservation) =
         copy(servers = servers + (id to observation))
 
-    private fun SearchRuntimeState.isPaused(id: SearchServerId) = (servers[id]?.pausedUntilMs ?: Long.MIN_VALUE) > wallTimeMs()
+    private fun SearchRuntimeState.isPaused(id: SearchServerId) = FailoverTiming.isPaused(servers[id]?.pausedUntilMs, wallTimeMs())
 
     private companion object {
         const val CACHE_CAPACITY = 32
         const val RESULT_TTL_MS = 60_000L
         const val EMPTY_TTL_MS = 5_000L
-        const val HEDGE_DELAY_MS = 4_000L
-        const val SERVER_LIMIT_MS = 10_000L
-        const val SEARCH_LIMIT_MS = 20_000L
-        const val PAUSE_MS = 5 * 60_000L
+        const val SERVER_LIMIT_MS = FailoverTiming.HOST_LIMIT_MS
+        const val SEARCH_LIMIT_MS = FailoverTiming.SEARCH_LIMIT_MS
     }
 }
 

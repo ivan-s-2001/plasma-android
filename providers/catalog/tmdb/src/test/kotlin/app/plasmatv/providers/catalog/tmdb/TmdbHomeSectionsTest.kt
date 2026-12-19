@@ -46,7 +46,7 @@ class TmdbHomeSectionsTest {
     @After fun tearDown() = server.close()
 
     private fun provider(language: String = "ru-RU") = TmdbCatalogProvider(
-        TmdbConfig("0123456789abcdef0123456789abcdef", apiBaseUrl = server.url("/3/"), imageBaseUrl = server.url("/t/p/"), language = language),
+        TmdbConfig("0123456789abcdef0123456789abcdef", apiHosts = listOf(server.url("/3/")), imageHosts = listOf(server.url("/t/p/")), language = language),
         OkHttpClient(), clock = clock)
 
     private fun lastRequest(path: String) = synchronized(requests) { requests.last { it.url.encodedPath == "/3/$path" } }.url

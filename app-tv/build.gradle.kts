@@ -50,6 +50,23 @@ abstract class BundleLicenseTexts : Sync() {
     @get:OutputDirectory abstract val outputDir: DirectoryProperty
 }
 
+abstract class BundleServices : Sync() {
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+}
+
+val prepareServices = tasks.register<Exec>("prepareServices") {
+    commandLine("python3", rootProject.file("tools/services-manifest.py"), "prepare")
+}
+
+val bundleServices = tasks.register<BundleServices>("bundleServices") {
+    val manifest = rootProject.file("services/services.json")
+    val signature = rootProject.file("services/services.json.sig")
+    dependsOn(prepareServices)
+    from(manifest, signature)
+    outputDir.set(layout.buildDirectory.dir("generated/services/assets"))
+    into(outputDir)
+}
+
 val bundleLicenseTexts = tasks.register<BundleLicenseTexts>("bundleLicenseTexts") {
     into(outputDir)
     from(rootProject.file("third_party")) {
@@ -63,6 +80,7 @@ val bundleLicenseTexts = tasks.register<BundleLicenseTexts>("bundleLicenseTexts"
     }
 }
 androidComponents.onVariants { variant ->
+    variant.sources.assets?.addGeneratedSourceDirectory(bundleServices, BundleServices::outputDir)
     variant.sources.assets?.addGeneratedSourceDirectory(buildRemoteWeb, BuildRemoteWeb::outputDir)
     variant.sources.assets?.addGeneratedSourceDirectory(bundleLicenseTexts, BundleLicenseTexts::outputDir)
     variant.sources.assets?.addGeneratedSourceDirectory(

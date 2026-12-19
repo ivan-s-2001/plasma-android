@@ -1,0 +1,12 @@
+# Конфиг perfetto для захвата FrameTimeline (CONTRACT §5.5).
+# measure.py подставляет duration_ms под фазу и подаёт конфиг через stdin
+# (`perfetto -c - --txt --out ...`): чтение файла-конфига из /data/local/tmp
+# на tv34 отклоняется (SELinux, errno 13).
+buffers { size_kb: 65536 fill_policy: RING_BUFFER }
+data_sources {
+  config {
+    name: "android.surfaceflinger.frametimeline"
+    target_buffer: 0
+  }
+}
+duration_ms: 30000

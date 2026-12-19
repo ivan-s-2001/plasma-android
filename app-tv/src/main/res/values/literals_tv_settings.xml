@@ -5,8 +5,8 @@
     <string name="tv_settings_catalog_source">Источник каталога</string>
     <string name="tv_settings_tmdb_proxy">Свой прокси TMDB</string>
     <string name="tv_settings_direct">Прямое подключение</string>
-    <string name="tv_settings_proxy_hint">http(s)://host[:port][/path]. Пусто — напрямую к TMDB.</string>
-    <string name="tv_settings_proxy_invalid">Укажите адрес http:// или https:// с именем сервера</string>
+    <string name="tv_settings_proxy_hint">https://host[:port][/path]. Пусто — напрямую к TMDB.</string>
+    <string name="tv_settings_proxy_invalid">Укажите адрес https:// с именем сервера</string>
     <string name="tv_settings_app_key">Ключ Plasma TV</string>
     <string name="tv_settings_app_key_hint">Каталог TMDB работает без регистрации.</string>
     <string name="tv_settings_own_key">Собственный ключ</string>

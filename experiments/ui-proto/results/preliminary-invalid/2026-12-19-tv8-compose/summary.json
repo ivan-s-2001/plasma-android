@@ -1,0 +1,266 @@
+{
+ "package": "app.plasmatv.proto.compose",
+ "serial": "[redacted]:5555",
+ "activity": "app.plasmatv.proto.compose/.MainActivity",
+ "baseUrl": "http://<pc-lan-ip>:8765/",
+ "startedAt": "2026-12-18T20:54:27Z",
+ "notAvailable": {},
+ "clockOffsetMs": 1120,
+ "precondition": "проверяется перед каждой серией клавиш",
+ "coldStart": [
+  {
+   "label": "cold-1",
+   "clearCache": true,
+   "totalTimeMs": 979,
+   "readyMs": 1933,
+   "launchRefEpochMs": 1797627271554
+  },
+  {
+   "label": "cold-2",
+   "clearCache": true,
+   "totalTimeMs": 548,
+   "readyMs": 1341,
+   "launchRefEpochMs": 1797627277390
+  },
+  {
+   "label": "cold-3",
+   "clearCache": true,
+   "totalTimeMs": 651,
+   "readyMs": 1621,
+   "launchRefEpochMs": 1797627282748
+  },
+  {
+   "label": "cold-4",
+   "clearCache": true,
+   "totalTimeMs": 537,
+   "readyMs": 1559,
+   "launchRefEpochMs": 1797627288578
+  },
+  {
+   "label": "cold-5",
+   "clearCache": true,
+   "totalTimeMs": 532,
+   "readyMs": 1346,
+   "launchRefEpochMs": 1797627294181
+  },
+  {
+   "label": "cold-6",
+   "clearCache": true,
+   "totalTimeMs": 535,
+   "readyMs": 1381,
+   "launchRefEpochMs": 1797627298977
+  },
+  {
+   "label": "cold-7",
+   "clearCache": true,
+   "totalTimeMs": 534,
+   "readyMs": 1556,
+   "launchRefEpochMs": 1797627304329
+  },
+  {
+   "label": "cold-8",
+   "clearCache": true,
+   "totalTimeMs": 527,
+   "readyMs": 1304,
+   "launchRefEpochMs": 1797627309731
+  },
+  {
+   "label": "cold-9",
+   "clearCache": true,
+   "totalTimeMs": 532,
+   "readyMs": 1360,
+   "launchRefEpochMs": 1797627314710
+  },
+  {
+   "label": "cold-10",
+   "clearCache": true,
+   "totalTimeMs": 525,
+   "readyMs": 1327,
+   "launchRefEpochMs": 1797627319969
+  }
+ ],
+ "warmStart": [
+  {
+   "label": "warm-1",
+   "clearCache": false,
+   "totalTimeMs": 549,
+   "readyMs": 1240,
+   "launchRefEpochMs": 1797627323641
+  },
+  {
+   "label": "warm-2",
+   "clearCache": false,
+   "totalTimeMs": 523,
+   "readyMs": 1201,
+   "launchRefEpochMs": 1797627327334
+  },
+  {
+   "label": "warm-3",
+   "clearCache": false,
+   "totalTimeMs": 535,
+   "readyMs": 1228,
+   "launchRefEpochMs": 1797627331041
+  },
+  {
+   "label": "warm-4",
+   "clearCache": false,
+   "totalTimeMs": 517,
+   "readyMs": 1218,
+   "launchRefEpochMs": 1797627334990
+  },
+  {
+   "label": "warm-5",
+   "clearCache": false,
+   "totalTimeMs": 532,
+   "readyMs": 1207,
+   "launchRefEpochMs": 1797627338660
+  },
+  {
+   "label": "warm-6",
+   "clearCache": false,
+   "totalTimeMs": 533,
+   "readyMs": 1238,
+   "launchRefEpochMs": 1797627342318
+  },
+  {
+   "label": "warm-7",
+   "clearCache": false,
+   "totalTimeMs": 510,
+   "readyMs": 1275,
+   "launchRefEpochMs": 1797627346103
+  },
+  {
+   "label": "warm-8",
+   "clearCache": false,
+   "totalTimeMs": 499,
+   "readyMs": 1184,
+   "launchRefEpochMs": 1797627349739
+  },
+  {
+   "label": "warm-9",
+   "clearCache": false,
+   "totalTimeMs": 532,
+   "readyMs": 1217,
+   "launchRefEpochMs": 1797627353281
+  },
+  {
+   "label": "warm-10",
+   "clearCache": false,
+   "totalTimeMs": 502,
+   "readyMs": 1207,
+   "launchRefEpochMs": 1797627357027
+  }
+ ],
+ "memory": {
+  "afterReady": {
+   "totalPssKb": 67278,
+   "processes": {
+    "pid9797": 67278
+   },
+   "pids": [
+    9797
+   ]
+  },
+  "afterScroll": {
+   "totalPssKb": 92778,
+   "processes": {
+    "pid9797": 92778
+   },
+   "pids": [
+    9797
+   ]
+  },
+  "player": {
+   "totalPssKb": 167887,
+   "processes": {
+    "pid9797": 167887
+   },
+   "pids": [
+    9797
+   ]
+  },
+  "leak-cycle1": {
+   "totalPssKb": 187015,
+   "processes": {
+    "pid9797": 187015
+   },
+   "pids": [
+    9797
+   ]
+  },
+  "leak-cycle10": {
+   "totalPssKb": 124998,
+   "processes": {
+    "pid9797": 124998
+   },
+   "pids": [
+    9797
+   ]
+  },
+  "leak-cycle20": {
+   "totalPssKb": 112730,
+   "processes": {
+    "pid9797": 112730
+   },
+   "pids": [
+    9797
+   ]
+  }
+ },
+ "perfetto": {
+  "scroll": {
+   "file": "experiments/ui-proto/results/2026-12-19-tv8-compose/perfetto-scroll.pbtx",
+   "sizeBytes": 788858
+  },
+  "player": {
+   "file": "experiments/ui-proto/results/2026-12-19-tv8-compose/perfetto-player.pbtx",
+   "sizeBytes": 247844
+  }
+ },
+ "scroll": {
+  "frames": {
+   "layers": [
+    "34fcc1b ActivityRecordInputSink app.plasmatv.proto.compose/.MainActivity#9380",
+    "ActivityRecord{4d2f62a u0 app.plasmatv.proto.compose/.MainActivity t1511}#9376",
+    "ee27c56 app.plasmatv.proto.compose/app.plasmatv.proto.compose.MainActivity#9382",
+    "app.plasmatv.proto.compose/app.plasmatv.proto.compose.MainActivity#9383"
+   ],
+   "source": "surfaceflinger-latency:app.plasmatv.proto.compose/app.plasmatv.proto.compose.MainActivity#9383",
+   "latency": {
+    "frames": 127,
+    "p50Ms": 16.7,
+    "p95Ms": 99.9
+   }
+  },
+  "pairs": 93,
+  "p50Ms": 147,
+  "p95Ms": 226,
+  "keys": 93
+ },
+ "player": {
+  "readyDetailsMs": 152,
+  "readyPlayerMs": 585,
+  "overlayKeys": 14,
+  "frames": {
+   "frames": 171,
+   "jank": 23,
+   "p50Ms": 10,
+   "p95Ms": 34,
+   "p99Ms": 73
+  },
+  "memory": {
+   "totalPssKb": 167887,
+   "processes": {
+    "pid9797": 167887
+   },
+   "pids": [
+    9797
+   ]
+  }
+ },
+ "leak": {
+  "cycle1": 187015,
+  "cycle10": 124998,
+  "cycle20": 112730
+ }
+}

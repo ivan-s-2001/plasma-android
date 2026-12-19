@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.room.withTransaction
+import app.plasmatv.core.model.source.BuiltinSearchServers
 import app.plasmatv.core.model.source.SearchMode
 import app.plasmatv.core.model.source.SearchFailureReason
 import app.plasmatv.core.model.source.SearchRuntimeState
@@ -120,13 +121,15 @@ internal class SearchServerStorage(
     private val shared: SharedData,
     private val database: HistoryDatabase,
     private val secrets: SecretStore,
+    /** The built-in JacRed list: the verified manifest when present, the APK fallback otherwise. */
+    private val builtins: () -> List<SearchServer> = { BuiltinSearchServers.all },
 ) {
     private val mutex = Mutex()
     private val deviceKey = stringPreferencesKey("search.deviceState")
 
-    fun settings(records: List<Event>): SearchServerSettings = sharedSearchServers(records.firstOrNull {
+    fun settings(records: List<Event>, manifestBuiltins: List<SearchServer>? = null): SearchServerSettings = sharedSearchServers(records.firstOrNull {
         it.address == SEARCH_SERVERS_ADDRESS && it.action == "put"
-    }?.value)
+    }?.value, manifestBuiltins ?: builtins())
 
     fun secret(prefs: Preferences, server: SearchServer): String = OriginSecrets.read(prefs, apiKey(server.id), server.baseUrl, secrets::decrypt)
     fun needsReentry(prefs: Preferences, server: SearchServer) = OriginSecrets.needsReentry(prefs, apiKey(server.id), server.baseUrl)

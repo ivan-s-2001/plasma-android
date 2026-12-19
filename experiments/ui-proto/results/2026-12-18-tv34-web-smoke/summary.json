@@ -1,0 +1,120 @@
+{
+ "package": "app.plasmatv.proto.web",
+ "serial": "emulator-5554",
+ "activity": "app.plasmatv.proto.web/.MainActivity",
+ "startedAt": "2026-12-18T17:30:39Z",
+ "notAvailable": {},
+ "clockOffsetMs": -191389542,
+ "precondition": "проверяется перед каждой серией клавиш",
+ "coldStart": [
+  {
+   "totalTimeMs": 276,
+   "readyMs": 319,
+   "launchRefEpochMs": 1797423651978
+  },
+  {
+   "totalTimeMs": 247,
+   "readyMs": 293,
+   "launchRefEpochMs": 1797423654905
+  }
+ ],
+ "memory": {
+  "afterReady": {
+   "totalPssKb": 66678,
+   "processes": {
+    "pid8079": 66678
+   },
+   "pids": [
+    8079
+   ]
+  },
+  "afterScroll": {
+   "totalPssKb": 72609,
+   "processes": {
+    "pid8079": 72609
+   },
+   "pids": [
+    8079
+   ]
+  },
+  "player": {
+   "totalPssKb": 186825,
+   "processes": {
+    "pid8079": 186825
+   },
+   "pids": [
+    8079
+   ]
+  },
+  "leak-cycle1": {
+   "totalPssKb": 115477,
+   "processes": {
+    "pid8079": 115477
+   },
+   "pids": [
+    8079
+   ]
+  },
+  "leak-cycle10": {
+   "totalPssKb": 115824,
+   "processes": {
+    "pid8079": 115824
+   },
+   "pids": [
+    8079
+   ]
+  },
+  "leak-cycle20": {
+   "totalPssKb": 116525,
+   "processes": {
+    "pid8079": 116525
+   },
+   "pids": [
+    8079
+   ]
+  }
+ },
+ "perfetto": {
+  "scroll": "results/2026-12-18-tv34-web-smoke/perfetto-scroll.pbtx",
+  "player": "results/2026-12-18-tv34-web-smoke/perfetto-player.pbtx"
+ },
+ "scroll": {
+  "pairs": 93,
+  "p50Ms": 8,
+  "p95Ms": 141,
+  "frames": {
+   "frames": 0,
+   "jank": 0,
+   "p50Ms": null,
+   "p95Ms": null,
+   "p99Ms": null
+  },
+  "keys": 93
+ },
+ "player": {
+  "readyDetailsMs": 31,
+  "readyPlayerMs": 65,
+  "overlayKeys": 15,
+  "frames": {
+   "frames": 15,
+   "jank": 3,
+   "p50Ms": 20,
+   "p95Ms": 600,
+   "p99Ms": 600
+  },
+  "memory": {
+   "totalPssKb": 186825,
+   "processes": {
+    "pid8079": 186825
+   },
+   "pids": [
+    8079
+   ]
+  }
+ },
+ "leak": {
+  "cycle1": 115477,
+  "cycle10": 115824,
+  "cycle20": 116525
+ }
+}

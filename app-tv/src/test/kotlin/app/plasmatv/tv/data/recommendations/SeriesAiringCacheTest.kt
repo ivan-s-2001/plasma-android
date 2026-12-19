@@ -39,7 +39,7 @@ class SeriesAiringCacheTest {
         assertEquals("/still.jpg", fresh.lastAired?.stillUrl)
         val back = get { error("cached") }
         assertEquals("https://new.example/root/t/p/w342/p.jpg",
-            back.summary.currentArtwork("https://new.example/root").artwork.posterUrl)
+            back.summary.currentArtwork("https://new.example/root/t/p/").artwork.posterUrl)
     }
 
     @Test fun `one request per day, also after a restart`() {

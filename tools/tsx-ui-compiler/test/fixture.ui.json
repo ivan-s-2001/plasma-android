@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "records": {
+    "CardUi": { "id": "String", "title": "String", "poster": "ArtworkRef?" }
+  },
+  "variants": {
+    "FixtureUi": {
+      "loading": {},
+      "ready": { "items": "CardUi[]" },
+      "error": { "message": "String", "canRetry": "Boolean" }
+    }
+  },
+  "port": {
+    "snapshot": "FixtureUi",
+    "actions": { "open": { "id": "String" }, "retry": {} }
+  }
+}

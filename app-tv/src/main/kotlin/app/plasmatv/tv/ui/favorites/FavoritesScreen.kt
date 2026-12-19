@@ -30,6 +30,7 @@ import app.plasmatv.core.model.media.MediaType
 import app.plasmatv.design.*
 import app.plasmatv.tv.data.tmdbImageUrl
 import app.plasmatv.tv.data.currentArtwork
+import app.plasmatv.tv.data.tmdbImageBase
 import app.plasmatv.tv.data.FavoriteEntry
 import app.plasmatv.tv.di.AppContainer
 import app.plasmatv.tv.ui.LoadState
@@ -64,7 +65,7 @@ class FavoritesViewModel(private val container: AppContainer) : ViewModel() {
     val items: StateFlow<List<FavoriteEntry>?> = combine(entries, _details, container.settings.settings) { list, details, settings ->
         list?.map { e ->
             val resolved = details[e.summary.id]?.let { e.copy(summary = it.summary, cached = true) } ?: e
-            resolved.copy(summary = resolved.summary.currentArtwork(settings.tmdbProxyUrl))
+            resolved.copy(summary = resolved.summary.currentArtwork(settings.tmdbImageBase))
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -72,7 +73,7 @@ class FavoritesViewModel(private val container: AppContainer) : ViewModel() {
     val newEpisodes: StateFlow<List<NewEpisode>> = combine(items, _details, container.watchStates, container.settings.settings) { list, details, states, settings ->
         val today = LocalDate.now()
         list.orEmpty().mapNotNull { e -> newEpisodeOf(e.summary, details[e.summary.id]?.lastAiredEpisode?.let { episode ->
-            if (e.summary.id.namespace == MediaId.TMDB) episode.copy(stillUrl = tmdbImageUrl(episode.stillUrl, settings.tmdbProxyUrl, "w300")) else episode
+            if (e.summary.id.namespace == MediaId.TMDB) episode.copy(stillUrl = tmdbImageUrl(episode.stillUrl, settings.tmdbImageBase, "w300")) else episode
         }, states, today) }
             .sortedByDescending { it.episode.airDate }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

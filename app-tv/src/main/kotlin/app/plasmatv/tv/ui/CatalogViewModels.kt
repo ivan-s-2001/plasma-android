@@ -6,6 +6,7 @@ import app.plasmatv.core.catalog.ReleaseWhenUnused
 import app.plasmatv.core.model.media.*
 import app.plasmatv.core.model.source.*
 import app.plasmatv.tv.data.currentArtwork
+import app.plasmatv.tv.data.tmdbImageBase
 import app.plasmatv.tv.data.storedArtwork
 import app.plasmatv.tv.data.AppSettings
 import app.plasmatv.tv.data.SearchEndpointSettings
@@ -106,7 +107,7 @@ class HomeViewModel(container: AppContainer) : ViewModel() {
     val rows = combine(_continueRow, _recommendationRow, feed.rows, _catalogMessage, container.settings.settings) { c, r, feedRows, message, settings ->
         (listOfNotNull(c, r) + (message?.let(::listOf) ?: feedRows)).map { row ->
             val content = row.state as? LoadState.Content
-            if (content == null) row else row.copy(state = LoadState.Content(artwork.of(row.section.id, content.value, settings.tmdbProxyUrl)))
+            if (content == null) row else row.copy(state = LoadState.Content(artwork.of(row.section.id, content.value, settings.tmdbImageBase)))
         }
     }
         // The cards of long rows are mapped here, not on the main thread: one collector, so the mapping needs no lock.

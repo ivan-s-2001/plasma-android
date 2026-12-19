@@ -46,7 +46,7 @@ class TmdbSubgenresTest {
     fun tearDown() = server.close()
 
     private fun provider(language: String = "ru-RU", credential: String = "0123456789abcdef0123456789abcdef") = TmdbCatalogProvider(
-        TmdbConfig(credential, apiBaseUrl = server.url("/3/"), imageBaseUrl = server.url("/t/p/"), language = language),
+        TmdbConfig(credential, apiHosts = listOf(server.url("/3/")), imageHosts = listOf(server.url("/t/p/")), language = language),
         OkHttpClient(),
     )
 

@@ -33,7 +33,7 @@ internal class WatchNextPublisher(
 
     suspend fun publish(
         rows: List<ContinueEntry>,
-        proxy: String = "",
+        imageBase: String = "",
         news: List<app.plasmatv.tv.ui.favorites.NewEpisode> = emptyList(),
         preserve: Set<String> = emptySet(),
         descriptions: Map<MediaId, MediaSummary> = emptyMap(),
@@ -87,7 +87,7 @@ internal class WatchNextPublisher(
                     put(Programs.COLUMN_INTERNAL_PROVIDER_ID, key)
                     val media = summaries[item.media]
                     put(Programs.COLUMN_TITLE, media?.title ?: item.title ?: key)
-                    put(Programs.COLUMN_POSTER_ART_URI, watchNextPoster(media, proxy, posters[key], item.media))
+                    put(Programs.COLUMN_POSTER_ART_URI, watchNextPoster(media, imageBase, posters[key], item.media))
                     item.episode?.let {
                         put(Programs.COLUMN_SEASON_DISPLAY_NUMBER, it.season.toString())
                         put(Programs.COLUMN_EPISODE_DISPLAY_NUMBER, it.episode.toString())
@@ -115,6 +115,6 @@ internal class WatchNextPublisher(
 }
 
 /** Resolved for every publication, including an offline fallback from the previous configuration. */
-internal fun watchNextPoster(summary: MediaSummary?, proxy: String, legacyPoster: String? = null, id: MediaId? = summary?.id): String? =
-    if (summary != null) summary.currentArtwork(proxy).artwork.posterUrl
-    else if (id?.namespace == MediaId.TMDB) tmdbImageUrl(legacyPoster, proxy, "w342") else legacyPoster
+internal fun watchNextPoster(summary: MediaSummary?, imageBase: String, legacyPoster: String? = null, id: MediaId? = summary?.id): String? =
+    if (summary != null) summary.currentArtwork(imageBase).artwork.posterUrl
+    else if (id?.namespace == MediaId.TMDB) tmdbImageUrl(legacyPoster, imageBase, "w342") else legacyPoster

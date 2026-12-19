@@ -7,6 +7,11 @@
     <string name="sync_disconnect_cancel">Отмена</string>
     <string name="sync_disconnect_confirm">Отключить</string>
     <string name="tmdb_proxy_key_notice">Прокси получит ключ TMDB; используйте https</string>
+    <string name="tmdb_proxy_route_custom">Ваш прокси · затем зеркала манифеста</string>
+    <string name="tmdb_proxy_route_direct">Прямой TMDB · затем зеркала манифеста</string>
+    <string name="tmdb_proxy_api_hosts">Зеркала API</string>
+    <string name="tmdb_proxy_image_hosts">Зеркала изображений</string>
+    <string name="tmdb_proxy_manifest">манифест</string>
     <string name="tmdb_attribution">Данные о фильмах и сериалах предоставлены TMDB. Этот продукт использует TMDB API, но не одобрен и не сертифицирован TMDB.</string>
     <string name="skip_intro">Пропустить заставку</string>
     <!-- Setting options on the phone, worded as in the TV settings screen. -->
@@ -57,6 +62,7 @@
     <string name="remote_close">Закрыть</string>
     <string name="torrent_engine">Торрент-движок</string>
     <string name="settings_section_catalog">Каталог</string>
+    <string name="settings_section_tmdb_proxy">Прокси TMDB</string>
     <string name="settings_section_torrent">Торрент</string>
     <string name="settings_section_search">Поиск раздач</string>
     <string name="settings_section_playback">Воспроизведение</string>
@@ -67,6 +73,7 @@
     <string name="settings_status_key_own">Свой ключ</string>
     <string name="settings_status_key_missing">Нет ключа</string>
     <string name="settings_status_search_auto">Авто</string>
+    <string name="settings_status_tmdb_proxy_custom">Свой прокси</string>
     <string name="settings_status_not_configured">Не настроен</string>
     <string name="settings_status_checking">Проверка</string>
     <string name="settings_status_connected">Подключён</string>

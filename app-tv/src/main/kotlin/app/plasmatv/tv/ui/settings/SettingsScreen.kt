@@ -61,7 +61,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 internal enum class Section(@StringRes val title: Int, val icon: PlasmaIcon) {
     PROFILES(R.string.profile_profiles, PlasmaIcon.Person),
-    CATALOG(R.string.settings_section_catalog, PlasmaIcon.Catalog), SEARCH(R.string.settings_section_search, PlasmaIcon.Search),
+    CATALOG(R.string.settings_section_catalog, PlasmaIcon.Catalog),
+    TMDB_PROXY(R.string.settings_section_tmdb_proxy, PlasmaIcon.Route),
+    SEARCH(R.string.settings_section_search, PlasmaIcon.Search),
     TORRSERVER(R.string.settings_section_torrent, PlasmaIcon.Server), PLAYBACK(R.string.settings_section_playback, PlasmaIcon.Play),
     SYNC(R.string.settings_section_sync, PlasmaIcon.Sync), REMOTE(R.string.remote_section_title, PlasmaIcon.Phone),
     INTERFACE(R.string.settings_section_interface, PlasmaIcon.Display), ABOUT(R.string.settings_section_about, PlasmaIcon.Info),
@@ -320,6 +322,7 @@ fun SettingsScreen(container: AppContainer, s: AppSettings?, initialSection: Str
                         returning = returningToProfiles,
                         onReturned = { returningToProfiles = false })
                     Section.CATALOG -> CatalogSection(s, container, detailsFocus, ::save)
+                    Section.TMDB_PROXY -> TmdbProxySection(s, container, detailsFocus, ::save)
                     Section.SEARCH -> SearchServersSection(s.searchServers, container, detailsFocus, searchRuntime)
                     Section.TORRSERVER -> if (paramsOpen) {
                         // REV-PQ1 P2-4: закрытие по «Изменить адрес» (onClose) ведёт фокус к строке
@@ -411,6 +414,8 @@ internal fun menuStatus(section: Section, s: AppSettings, probe: Probe, credenti
     Section.SEARCH -> ((s.searchServers.mode as? app.plasmatv.core.model.source.SearchMode.Pinned)?.let { mode ->
         s.searchServers.servers.firstOrNull { it.id == mode.serverId }?.name
     } ?: text(R.string.settings_status_search_auto)) to null
+    // A custom TMDB proxy outweighs the manifest mirrors: it is the first API candidate.
+    Section.TMDB_PROXY -> (if (s.tmdbProxyUrl.isNotBlank()) text(R.string.settings_status_tmdb_proxy_custom) else null) to null
     // The built-in engine needs no connection: the list names it, unless it cannot start.
     Section.TORRSERVER -> if (s.engineMode != "external" && probe !is Probe.Failed) text(R.string.torrent_engine_embedded) to null else when (probe) {
         Probe.NotConfigured -> text(R.string.settings_status_not_configured) to StatusLevel.Warning
@@ -438,11 +443,7 @@ private fun CatalogSection(s: AppSettings, container: AppContainer, first: Focus
             }
         }
         if (selected.id != MediaId.TMDB) return@SettingsPage
-        SettingField(text(R.string.tv_settings_tmdb_proxy), s.tmdbProxyUrl,
-            { save(mapOf(SettingKeys.TMDB_PROXY_URL to it)) }, icon = PlasmaIcon.Route,
-            empty = text(R.string.tv_settings_direct), hint = text(R.string.tv_settings_proxy_hint),
-            validate = { if (cleanTmdbProxy(it) == null) text(R.string.tv_settings_proxy_invalid) else null })
-        Footnote(text(R.string.tmdb_proxy_key_notice))
+        // The proxy lives in its own section «Прокси TMDB» (owner 2026-12-19), with the manifest hosts.
         val credentials = container.tmdbCredentials
         when (credentials.source(s.tmdbKey)) {
             TmdbKeySource.APP -> StatusCard(StatusLevel.Ok, text(R.string.tv_settings_app_key), text(R.string.tv_settings_app_key_hint))

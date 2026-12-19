@@ -31,8 +31,8 @@ class TmdbProxySettingsTest {
 
     @Test fun validatesAndSanitizes() {
         assertEquals("", cleanTmdbProxy("  "))
-        assertEquals("http://example.com:8080/base", cleanTmdbProxy(" http://user:password@example.com:8080/base?key=secret#fragment "))
-        for (bad in listOf("example.com", "ftp://example.com", "http://", "https:///example.com", "http://example.com:99999", "http://exa mple.com")) {
+        assertEquals("https://example.com:8080/base", cleanTmdbProxy(" https://user:password@example.com:8080/base?key=secret#fragment "))
+        for (bad in listOf("http://example.com", "https://plasma-media.github.io", "example.com", "ftp://example.com", "http://", "https:///example.com", "http://example.com:99999", "http://exa mple.com")) {
             assertNull(bad, cleanTmdbProxy(bad))
         }
         assertEquals(SettingScope.SHARED, SettingKeys.TMDB_PROXY_URL.scope)

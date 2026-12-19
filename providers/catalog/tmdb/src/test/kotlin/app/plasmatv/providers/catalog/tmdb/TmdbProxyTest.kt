@@ -10,8 +10,9 @@ class TmdbProxyTest {
         assertEquals("https://image.tmdb.org/t/p/", direct.imageBaseUrl.toString())
         for (base in listOf("https://proxy.example", "https://proxy.example/", "https://proxy.example/base", "https://proxy.example/base/")) {
             val config = TmdbConfig("test", proxyUrl = base)
+            // The user proxy migrates into the API candidates only; images keep the manifest/default list.
             assertEquals(base.trimEnd('/') + "/3/", config.apiBaseUrl.toString())
-            assertEquals(base.trimEnd('/') + "/t/p/", config.imageBaseUrl.toString())
+            assertEquals("https://image.tmdb.org/t/p/", config.imageBaseUrl.toString())
         }
     }
     @Test fun diagnosticsOnlyExposeHost() {

@@ -21,11 +21,11 @@ class TmdbArtworkTest {
             poster = title().artwork.posterUrl, backdrop = title().artwork.backdropUrl))
         val read = Json.decodeFromString(SavedFavorite.serializer(), legacy).summary()!!
         assertEquals("/poster.jpg", read.artwork.posterUrl)
-        for (proxy in listOf("", "https://new.example/root", "http://another.example/")) {
-            val current = read.currentArtwork(proxy)
-            val base = proxy.ifEmpty { "https://image.tmdb.org" }.trimEnd('/')
-            assertEquals("$base/t/p/w342/poster.jpg", current.artwork.posterUrl)
-            assertEquals("$base/t/p/w1280/backdrop.jpg", current.artwork.backdropUrl)
+        for (imageBase in listOf("", "https://new.example/root/t/p/", "https://another.example/t/p/")) {
+            val current = read.currentArtwork(imageBase)
+            val base = imageBase.ifEmpty { "https://image.tmdb.org/t/p/" }.trimEnd('/')
+            assertEquals("$base/w342/poster.jpg", current.artwork.posterUrl)
+            assertEquals("$base/w1280/backdrop.jpg", current.artwork.backdropUrl)
         }
         assertTrue(legacy.contains("old.example")) // Input remains untouched: read migration only.
     }
@@ -37,16 +37,16 @@ class TmdbArtworkTest {
             poster = "https://old.example/prefix/t/p/original/poster.jpg"))
         val decoded = RecoJson.decodeTitles("[$legacy]")!!.single()
         assertEquals("/poster.jpg", decoded.artwork.posterUrl)
-        assertEquals("https://new.example/root/t/p/w342/poster.jpg", decoded.currentArtwork("https://new.example/root").artwork.posterUrl)
+        assertEquals("https://new.example/root/t/p/w342/poster.jpg", decoded.currentArtwork("https://new.example/root/t/p/").artwork.posterUrl)
         assertEquals("https://image.tmdb.org/t/p/w342/poster.jpg", decoded.currentArtwork("").artwork.posterUrl)
     }
 
-    @Test fun watchNextRebasesPreviouslyFetchedSummaryEvenWhenProxyIsRemoved() {
+    @Test fun watchNextRebasesStoredSummaryForTheCurrentImageMirror() {
         val cached = title().storedArtwork()
-        assertEquals("https://new.example/root/t/p/w342/poster.jpg", watchNextPoster(cached, "https://new.example/root/"))
+        assertEquals("https://new.example/root/t/p/w342/poster.jpg", watchNextPoster(cached, "https://new.example/root/t/p/"))
         assertEquals("https://image.tmdb.org/t/p/w342/poster.jpg", watchNextPoster(cached, ""))
         assertEquals("https://new.example/root/t/p/w342/poster.jpg", watchNextPoster(null,
-            "https://new.example/root", title().artwork.posterUrl, title().id))
+            "https://new.example/root/t/p/", title().artwork.posterUrl, title().id))
         assertEquals("https://image.tmdb.org/t/p/w342/poster.jpg", watchNextPoster(null,
             "", title().artwork.posterUrl, title().id))
         assertNull(watchNextPoster(null, "https://new.example"))
@@ -57,6 +57,6 @@ class TmdbArtworkTest {
         assertEquals(other, other.storedArtwork().currentArtwork("https://new.example"))
         assertNull(tmdbImageUrl(null, "", "w300"))
         assertEquals("/image.jpg", tmdbImagePath("https://old.example/prefix/t/p/w300/image.jpg?token=discarded#fragment"))
-        assertEquals("https://new.example/path/t/p/w300/image.jpg", tmdbImageUrl("/image.jpg", "https://new.example/path/", "w300"))
+        assertEquals("https://new.example/path/t/p/w300/image.jpg", tmdbImageUrl("/image.jpg", "https://new.example/path/t/p/", "w300"))
     }
 }

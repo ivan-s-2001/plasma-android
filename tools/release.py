@@ -111,6 +111,7 @@ def main():
                           capture_output=True).returncode:
             fail(f'commit {commit[:8]} is not on GitHub: push it first')
 
+    run(sys.executable, ROOT / 'tools/services-manifest.py', 'sign')
     run(ROOT / 'gradlew', '--no-daemon', ':app-tv:assembleRelease')
     run(sys.executable, ROOT / 'tools/check-release-smoke.py')
     target = ROOT / 'local/release' / tag

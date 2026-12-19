@@ -2,6 +2,7 @@ package app.plasmatv.tv.di
 
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 
 import android.content.Context
 import android.net.ConnectivityManager
@@ -31,6 +32,8 @@ import app.plasmatv.engine.torrserver.TorrServerEngine
 import app.plasmatv.engine.torrserver.TorrServerSettings
 import app.plasmatv.engine.torrserver.TorrServerSettingsClient
 import app.plasmatv.tv.data.AppSettings
+import app.plasmatv.tv.data.jacredServers
+import app.plasmatv.tv.data.tmdbImageBase
 import app.plasmatv.tv.data.FRESH_READ_WINDOW_MS
 import app.plasmatv.tv.data.FreshReadCache
 import app.plasmatv.tv.data.SecretStore
@@ -130,10 +133,49 @@ class AppContainer(context: Context) {
         .callTimeout(90, TimeUnit.SECONDS)
         .build()
 
+    /**
+     * Signed service manifest (TMDB API/image mirrors + JacRed servers): the bundled APK copy, a
+     * throttled remote refresh (GitHub Pages, then jsDelivr), and the last good device cache. The
+     * embedded public key verifies every copy; a copy older than the held one is rejected.
+     */
+    val serviceManifests = app.plasmatv.tv.data.services.ServiceManifestRepository(
+        bundled = ::bundledServiceManifest,
+        remote = app.plasmatv.tv.data.services.PagesFirstManifestFetcher(httpClient, ioDispatcher),
+        cache = app.plasmatv.tv.data.services.DataStoreManifestCache(applicationContext),
+        io = ioDispatcher,
+    )
+
+    internal val tmdbImages = app.plasmatv.tv.data.services.TmdbImageFailover(httpClient) {
+        serviceManifests.snapshot.value?.manifest?.tmdbImage
+            ?.mapNotNull { it.url.toHttpUrlOrNull() } ?: listOf(TmdbConfig.DEFAULT_IMAGE)
+    }
+
+    /** The signed pair bundled into the APK assets, or null when this build carries none. */
+    private fun bundledServiceManifest(): Pair<ByteArray, ByteArray>? {
+        val assets = applicationContext.assets
+        return try {
+            // The bundled signature is base64 text (possibly with a trailing newline); verify sees exact bytes.
+            val signature = assets.open("services.json.sig").use {
+                java.util.Base64.getDecoder().decode(it.readBytes().decodeToString().trim())
+            }
+            assets.open("services.json").use { it.readBytes() } to signature
+        } catch (_: java.io.IOException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
     val currentProfile = CurrentProfile(initial = null, beforeChange = ::cancelProfileWork)
     val profiles = ProfileRepository(database, currentProfile)
     val favorites = app.plasmatv.tv.data.FavoritesRepository(context, currentProfile, database)
-    val settings = SettingsRepository(context, SecretStore(), ioDispatcher, currentProfile, database)
+    val settings = SettingsRepository(context, SecretStore(), ioDispatcher, currentProfile, database,
+        serviceManifests = serviceManifests.snapshot.map { it?.manifest }.onStart { serviceManifests.awaitLocal() },
+        builtinSearchServers = ::builtinSearchServers)
+
+    /** The built-in JacRed list: the verified manifest's list when present, an empty list while no copy is verified. */
+    internal fun builtinSearchServers(): List<app.plasmatv.core.model.source.SearchServer> =
+        serviceManifests.snapshot.value?.manifest?.jacredServers().orEmpty()
     val remoteServer = app.plasmatv.tv.remote.RemoteServerController(context, settings, appScope)
     val profileSetup = appScope.async { profiles.initialize() }
     val onboardingComplete = kotlinx.coroutines.flow.MutableStateFlow<Boolean?>(null)
@@ -266,6 +308,13 @@ class AppContainer(context: Context) {
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { /* Route remains local; settings can retry restoration/sign-in. */ }
         }
+        // Service manifest: bundled copy serves immediately; the remote refresh is throttled and off the main thread.
+        appScope.launch(ioDispatcher) {
+            while (true) {
+                serviceManifests.resolve()
+                kotlinx.coroutines.delay(app.plasmatv.tv.data.services.ServiceManifestRepository.REFRESH_INTERVAL_MS)
+            }
+        }
         appScope.launch {
             onboardingComplete.value = profileSetup.await()
             var known = emptySet<ProfileId>()
@@ -293,7 +342,7 @@ class AppContainer(context: Context) {
             val publisher = WatchNextPublisher(context.applicationContext)
             val activeWatchNextConfig = java.util.concurrent.atomic.AtomicReference<Pair<ProfileId?, Pair<String, String>>?>(null)
             kotlinx.coroutines.flow.combine(currentProfile.id, onboardingComplete.filterNotNull(),
-                settings.settings.map { Triple(it.tmdbProxyUrl, catalogConfiguration(it), it) }.distinctUntilChanged { a, b ->
+                settings.settings.map { Triple(it.tmdbImageBase, catalogConfiguration(it), it) }.distinctUntilChanged { a, b ->
                     a.first == b.first && a.second == b.second
                 }) { id, ready, (proxy, cfg, cfgSettings) ->
                 Pair(id.takeIf { ready == true }, Triple(proxy, cfg, cfgSettings))
@@ -343,11 +392,16 @@ class AppContainer(context: Context) {
 
     private val catalogs = CatalogAdapters(
         listOf(CatalogRegistration<AppSettings>(AdapterInfo(MediaId.TMDB, "TMDB"),
+            // The manifest issuance joins the key so a newer verified manifest rebuilds the catalog with its hosts.
             configKey = { s -> app.plasmatv.tv.data.tmdbConfigurationKey(s, tmdbCredentials.effective(s.tmdbKey)) },
             create = { s ->
                 val credential = tmdbCredentials.effective(s.tmdbKey)
                 if (credential.isBlank()) throw CatalogException(CatalogError.NotConfigured)
-                TmdbCatalogProvider(TmdbConfig(credential, language = s.language, proxyUrl = s.tmdbProxyUrl), httpClient, ioDispatcher,
+                val manifest = s.serviceManifest
+                TmdbCatalogProvider(TmdbConfig(credential, language = s.language, proxyUrl = s.tmdbProxyUrl,
+                    apiHosts = manifest?.tmdbApi?.mapNotNull { it.url.toHttpUrlOrNull() }.orEmpty(),
+                    imageHosts = manifest?.tmdbImage?.mapNotNull { it.url.toHttpUrlOrNull() }.orEmpty()),
+                    httpClient, ioDispatcher,
                     genreStore = app.plasmatv.tv.data.home.RoomGenreStore(catalogStore, "genres:${s.language}"))
             })),
         cacheScope = { if (currentProfile.id.value != null) profileWork().scope else appScope },
@@ -360,7 +414,7 @@ class AppContainer(context: Context) {
 
     suspend fun catalog() = catalog(settings.current())
     fun catalog(s: AppSettings) = catalogs.catalog(s, s.catalogAdapter)
-    fun catalogConfiguration(s: AppSettings) = "${selectedCatalog(s).id}/${s.language}/${s.tmdbProxyUrl}" to tmdbCredentials.effective(s.tmdbKey)
+    fun catalogConfiguration(s: AppSettings) = "${selectedCatalog(s).id}/${s.language}/${s.tmdbProxyUrl}/${s.serviceManifest?.issued}" to tmdbCredentials.effective(s.tmdbKey)
 
     /** Single reset point for all catalog/language-dependent caches on catalog configuration change. */
     internal val catalogCacheReset by lazy {

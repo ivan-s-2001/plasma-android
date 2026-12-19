@@ -1,0 +1,2 @@
+I/flutter ( 8198): [IMPORTANT:flutter/shell/common/shell.cc(521)] [Action Required]: Impeller opt-out deprecated.
+I/flutter ( 8198):     The application opted out of Impeller by either using the

@@ -1,0 +1,79 @@
+RequestedLayerState{Wallpaper BBQ wrapper#63 parentId=62}
+RequestedLayerState{com.android.systemui.wallpapers.ImageWallpaper#62 parentId=61}
+RequestedLayerState{WindowedMagnification:0:31#3 parentId=47}
+RequestedLayerState{HideDisplayCutout:0:14#4 parentId=3}
+RequestedLayerState{OneHanded:0:14#5 parentId=4}
+RequestedLayerState{AppZoomOut:0:0#6 parentId=5}
+RequestedLayerState{Leaf:0:0#7 parentId=6}
+RequestedLayerState{Leaf:1:1#8 parentId=5 z=1}
+RequestedLayerState{AppZoomOut:2:14#9 parentId=5 z=2}
+RequestedLayerState{DefaultTaskDisplayArea#10 parentId=9}
+RequestedLayerState{Leaf:3:12#11 parentId=9 z=1}
+RequestedLayerState{ImePlaceholder:13:14#12 parentId=9 z=2}
+RequestedLayerState{ImeContainer#13 parentId=167 relativeParentId=168 z=1}
+RequestedLayerState{OneHanded:15:15#14 parentId=3 z=1}
+RequestedLayerState{Leaf:15:15#15 parentId=14}
+RequestedLayerState{HideDisplayCutout:16:16#16 parentId=3 z=2}
+RequestedLayerState{OneHanded:16:16#17 parentId=16}
+RequestedLayerState{AppZoomOut:16:16#18 parentId=17}
+RequestedLayerState{Leaf:16:16#19 parentId=18}
+RequestedLayerState{OneHanded:17:17#20 parentId=3 z=3}
+RequestedLayerState{Leaf:17:17#21 parentId=20}
+RequestedLayerState{HideDisplayCutout:18:23#22 parentId=3 z=4}
+RequestedLayerState{OneHanded:18:23#23 parentId=22}
+RequestedLayerState{AppZoomOut:18:18#24 parentId=23}
+RequestedLayerState{Leaf:18:18#25 parentId=24}
+RequestedLayerState{Leaf:19:19#26 parentId=23 z=1}
+RequestedLayerState{AppZoomOut:20:21#27 parentId=23 z=2}
+RequestedLayerState{Leaf:20:21#28 parentId=27}
+RequestedLayerState{Leaf:22:22#29 parentId=23 z=3}
+RequestedLayerState{AppZoomOut:23:23#30 parentId=23 z=4}
+RequestedLayerState{Leaf:23:23#31 parentId=30}
+RequestedLayerState{Leaf:24:25#32 parentId=3 z=5}
+RequestedLayerState{HideDisplayCutout:26:31#33 parentId=3 z=6}
+RequestedLayerState{OneHanded:26:31#34 parentId=33}
+RequestedLayerState{AppZoomOut:26:31#35 parentId=34}
+RequestedLayerState{Leaf:26:31#36 parentId=35}
+RequestedLayerState{HideDisplayCutout:32:35#37 parentId=47 z=1}
+RequestedLayerState{OneHanded:32:32#38 parentId=37}
+RequestedLayerState{AppZoomOut:32:32#39 parentId=38}
+RequestedLayerState{Leaf:32:32#40 parentId=39}
+RequestedLayerState{AppZoomOut:33:33#41 parentId=37 z=1}
+RequestedLayerState{Leaf:33:33#42 parentId=41}
+RequestedLayerState{OneHanded:34:35#43 parentId=37 z=2}
+RequestedLayerState{AppZoomOut:34:35#44 parentId=43}
+RequestedLayerState{Leaf:34:35#45 parentId=44}
+RequestedLayerState{Leaf:36:36#46 parentId=47 z=2}
+RequestedLayerState{Display 0 name="Built-in Screen"#47}
+RequestedLayerState{Display Overlays#48 parentId=47 z=2147483647}
+RequestedLayerState{Input Overlays#49 parentId=47 z=2147483646}
+RequestedLayerState{Accessibility Overlays#50 parentId=47 z=2147483645}
+RequestedLayerState{Task=1#51 parentId=10}
+RequestedLayerState{Task=2#52 parentId=10 z=1}
+RequestedLayerState{ActivityRecord{50069664 u0 com.android.systemui/.tv.sensorprivacy.TvSensorPrivacyChangedActivity#53 parentId=52}
+RequestedLayerState{Surface(name=f48a59e InputMethod)/@0x2ec7d9b - animation-leash of insets_animation#177 parentId=66}
+RequestedLayerState{2837192 ActivityRecordInputSink com.google.android.tvlauncher/.MainActivity#74 parentId=65 z=-2147483648}
+RequestedLayerState{home_task_overlay_container#56 parentId=51 z=2147483647}
+RequestedLayerState{85aed2f com.google.android.tvlauncher/com.google.android.tvlauncher.dialog.ShowDialogsActivity#75 parentId=73}
+RequestedLayerState{Background for 5ee1320 SurfaceView[app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity]#173 parentId=171 relativeParentId=169 z=-2147483648}
+RequestedLayerState{c397bd0 ActivityRecordInputSink app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity#175 parentId=167 z=-2147483648}
+RequestedLayerState{WallpaperWindowToken{6f6ace9 showWhenLocked=false}#60 parentId=8}
+RequestedLayerState{afb22f6 com.android.systemui.wallpapers.ImageWallpaper#61 parentId=60}
+RequestedLayerState{Task=9#64 parentId=51}
+RequestedLayerState{ActivityRecord{125699939 u0 com.google.android.tvlauncher/.MainActivity#65 parentId=64}
+RequestedLayerState{WindowToken{6bf3333 type=2011 android.os.Binder@3c1aaa2}#66 parentId=13}
+RequestedLayerState{f48a59e InputMethod#67 parentId=177}
+RequestedLayerState{ad657d3 ActivityRecordInputSink com.google.android.tvlauncher/.dialog.ShowDialogsActivity#78 parentId=73 z=-2147483648}
+RequestedLayerState{18fff2c com.google.android.tvlauncher/com.google.android.tvlauncher.MainActivity#70 parentId=65}
+RequestedLayerState{5ee1320 SurfaceView[app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity](BLAST)#172 parentId=171}
+RequestedLayerState{Task=13#147 z=2}
+RequestedLayerState{ActivityRecord{2165257 u0 com.google.android.tvlauncher/.dialog.ShowDialogsActivity#73 parentId=64 z=1}
+RequestedLayerState{Task=10#87 z=2}
+RequestedLayerState{Task=11#109 z=2}
+RequestedLayerState{Task=12#128 z=2}
+RequestedLayerState{Task=14#166 parentId=10 z=2}
+RequestedLayerState{ActivityRecord{185812937 u0 app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity#167 parentId=166}
+RequestedLayerState{da1a17f app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity#168 parentId=167}
+RequestedLayerState{app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity#169 parentId=168}
+RequestedLayerState{Bounds for - app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity#170 parentId=169}
+RequestedLayerState{5ee1320 SurfaceView[app.plasmatv.proto.flutter.skia/app.plasmatv.proto.flutter.MainActivity]#171 parentId=170 relativeParentId=169 z=1}

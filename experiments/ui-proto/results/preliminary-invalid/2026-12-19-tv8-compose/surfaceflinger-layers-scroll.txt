@@ -1,0 +1,95 @@
+Display 0 name="Встроенный экран"#3
+WindowedMagnification:0:31#4
+HideDisplayCutout:0:14#5
+OneHanded:0:14#6
+FullscreenMagnification:0:12#7
+Leaf:0:1#8
+WallpaperWindowToken{71e3c1d token=android.os.Binder@388fcf4}#57
+171bbf0 com.android.systemui.wallpapers.ImageWallpaper#58
+com.android.systemui.wallpapers.ImageWallpaper#60
+Wallpaper BBQ wrapper#61
+DefaultTaskDisplayArea#9
+Task=1#46
+Task=1252#66
+6aae196 ActivityRecordInputSink com.spocky.projengmenu/.ui.home.MainActivity#73
+ActivityRecord{45d58b1 u0 com.spocky.projengmenu/.ui.home.MainActivity t1252}#67
+47e0ef6 com.spocky.projengmenu/com.spocky.projengmenu.ui.home.MainActivity#74
+Task=1276#1056
+594cdf ActivityRecordInputSink top.rootu.bylumpa/.MainActivity#1062
+ActivityRecord{86aaf7e u0 top.rootu.bylumpa/.MainActivity t1276}#1057
+Task=1369#4402
+77b10e2 ActivityRecordInputSink org.jellyfin.androidtv/.ui.browsing.MainActivity#4417
+ActivityRecord{7d6c5ad u0 org.jellyfin.androidtv/.ui.browsing.MainActivity t1369}#4412
+Task=1399#5219
+1121470 ActivityRecordInputSink com.ottplay.ottplay/.MainActivity#5237
+ActivityRecord{64c86b3 u0 com.ottplay.ottplay/.MainActivity t1399}#5233
+Task=1430#5916
+f88abfb ActivityRecordInputSink com.google.android.packageinstaller/com.android.packageinstaller.DeleteStagedFileOnResult#5936
+ActivityRecord{5a5e98a u0 com.google.android.packageinstaller/com.android.packageinstaller.DeleteStagedFileOnResult t1430}#5925
+f284865 com.google.android.packageinstaller/com.android.packageinstaller.DeleteStagedFileOnResult#5931
+Task=1484#8717
+828e027 ActivityRecordInputSink com.google.android.packageinstaller/com.android.packageinstaller.DeleteStagedFileOnResult#8763
+ActivityRecord{88ae2e6 u0 com.google.android.packageinstaller/com.android.packageinstaller.DeleteStagedFileOnResult t1484}#8755
+4fad1f com.google.android.packageinstaller/com.android.packageinstaller.DeleteStagedFileOnResult#8758
+babdff8 ActivityRecordInputSink app.plasmatv.tv/.MainActivity#8784
+ActivityRecord{817ab5b u0 app.plasmatv.tv/.MainActivity t1484}#8780
+7196988 app.plasmatv.tv/app.plasmatv.tv.MainActivity#8785
+Task=1253#83
+4550c90 ActivityRecordInputSink com.[redacted].tv/com.[redacted].player.TVActivity#88
+ActivityRecord{89dcb53 u0 com.[redacted].tv/.TVActivity t1253}#84
+f44358a com.[redacted].tv/com.[redacted].tv.TVActivity#4634
+Task=1491#9019
+77fe795 ActivityRecordInputSink com.spocky.projengmenu/.ui.settings.SettingsActivity#9024
+ActivityRecord{c30cb4c u0 com.spocky.projengmenu/.ui.settings.SettingsActivity t1491}#9020
+51b37e4 com.spocky.projengmenu/com.spocky.projengmenu.ui.settings.SettingsActivity#9021
+4665262 ActivityRecordInputSink com.android.tv.settings/.MainSettings#9037
+ActivityRecord{b481d2d u0 com.android.tv.settings/.MainSettings t1491}#9033
+a3ae986 com.android.tv.settings/com.android.tv.settings.MainSettings#9034
+Task=1511#9375
+34fcc1b ActivityRecordInputSink app.plasmatv.proto.compose/.MainActivity#9380
+ActivityRecord{4d2f62a u0 app.plasmatv.proto.compose/.MainActivity t1511}#9376
+ee27c56 app.plasmatv.proto.compose/app.plasmatv.proto.compose.MainActivity#9382
+app.plasmatv.proto.compose/app.plasmatv.proto.compose.MainActivity#9383
+ImeContainer#12
+WindowToken{88b1b0 type=2011 android.os.Binder@5b250f3}#65
+Surface(name=2ebc710 InputMethod)/@0x4705c0e - animation-leash of insets_animation#9386
+2ebc710 InputMethod#4520
+Leaf:3:12#10
+WindowToken{891f1c5 type=2038 android.os.BinderProxy@8405e8}#49
+79d01e0 ShellDropTarget#50
+ImePlaceholder:13:14#11
+OneHanded:15:15#13
+FullscreenMagnification:15:15#14
+Leaf:15:15#15
+HideDisplayCutout:16:16#16
+OneHanded:16:16#17
+FullscreenMagnification:16:16#18
+Leaf:16:16#19
+OneHanded:17:17#20
+FullscreenMagnification:17:17#21
+Leaf:17:17#22
+HideDisplayCutout:18:23#23
+OneHanded:18:23#24
+FullscreenMagnification:18:23#25
+Leaf:18:23#26
+Leaf:24:25#27
+HideDisplayCutout:26:31#28
+OneHanded:26:31#29
+FullscreenMagnification:26:27#30
+Leaf:26:27#31
+Leaf:28:28#32
+FullscreenMagnification:29:31#33
+Leaf:29:31#34
+WindowToken{2434f2f type=2032 android.os.Binder@5ad090e}#8138
+WindowToken{8d7d6c5 type=2032 android.os.Binder@623393c}#8139
+HideDisplayCutout:32:35#35
+OneHanded:32:32#36
+Leaf:32:32#37
+FullscreenMagnification:33:33#38
+Leaf:33:33#39
+OneHanded:34:35#40
+FullscreenMagnification:34:35#41
+Leaf:34:35#42
+Leaf:36:36#43
+Accessibility Overlays#45
+Display Overlays#44

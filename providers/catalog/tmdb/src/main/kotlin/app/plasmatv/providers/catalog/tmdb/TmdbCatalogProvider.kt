@@ -26,6 +26,9 @@ import app.plasmatv.core.model.recommendations.CollectionSource
 import app.plasmatv.core.model.recommendations.RelatedTitlesSource
 import app.plasmatv.core.network.BodyTooLargeException
 import app.plasmatv.core.network.execute
+import app.plasmatv.core.network.FailoverTiming
+import app.plasmatv.core.network.raceHosts
+import java.util.concurrent.TimeUnit
 import app.plasmatv.core.network.readUtf8Limited
 import java.io.IOException
 import java.io.InterruptedIOException
@@ -40,25 +43,54 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
-/** TMDB endpoint settings. [credential] (v3 key or v4 token) is a secret, excluded from [toString]. */
+/**
+ * TMDB endpoint settings. [credential] (v3 key or v4 token) is a secret, excluded from [toString].
+ * API and image base URLs are separate ordered candidate lists (owner 2026-12-19): the user's custom
+ * API URL comes first, then the manifest order; images use the manifest image list only, never the API
+ * proxy host (research tmdb-proxies §9: `apitmdb.*` does not serve `/t/p/`). A legacy single [proxyUrl]
+ * migrates into the first API candidate. The key is only ever sent to the selected API host.
+ */
 class TmdbConfig(
     val credential: String,
-    apiBaseUrl: HttpUrl = "https://api.themoviedb.org/3/".toHttpUrl(),
-    imageBaseUrl: HttpUrl = "https://image.tmdb.org/t/p/".toHttpUrl(),
     val language: String = "ru-RU",
     val region: String = DEFAULT_REGION,
     proxyUrl: String = "",
+    apiHosts: List<HttpUrl> = emptyList(),
+    imageHosts: List<HttpUrl> = emptyList(),
 ) {
-    private val proxy = proxyUrl.takeIf { it.isNotBlank() }?.toHttpUrl()?.newBuilder()
-        ?.username("")?.password("")?.query(null)?.fragment(null)?.build()
-    val apiBaseUrl: HttpUrl = proxy?.let { proxyBase(it, "3/") } ?: apiBaseUrl
-    val imageBaseUrl: HttpUrl = proxy?.let { proxyBase(it, "t/p/") } ?: imageBaseUrl
+    /** Ordered API base candidates: user proxy first, then manifest hosts; the default host last. */
+    val apiCandidates: List<HttpUrl>
+    /** Ordered image base candidates: manifest hosts, or the default host when the manifest has none. */
+    val imageCandidates: List<HttpUrl>
+
+    val customApiBase: HttpUrl?
+
+    init {
+        val proxy = proxyUrl.trim().takeIf { it.isNotEmpty() }?.toHttpUrlOrNull()
+            ?.takeIf { it.isHttps }
+            ?.newBuilder()?.username("")?.password("")?.query(null)?.fragment(null)?.build()
+        val imageHostNames = imageHosts.map { it.host }.toSet() + DEFAULT_IMAGE.host
+        customApiBase = proxy?.takeUnless { it.host in imageHostNames }?.let { proxyBase(it, "3/") }
+        apiCandidates = buildList {
+            if (customApiBase != null) add(customApiBase)
+            addAll(apiHosts)
+            if (isEmpty()) add(DEFAULT_API)
+        }.distinct()
+        imageCandidates = imageHosts.ifEmpty { listOf(DEFAULT_IMAGE) }.distinct()
+    }
+
+    /** The first API candidate: the host a request starts with before any failover. */
+    val apiBaseUrl: HttpUrl get() = apiCandidates.first()
+    val imageBaseUrl: HttpUrl get() = imageCandidates.first()
 
     private fun proxyBase(url: HttpUrl, suffix: String): HttpUrl =
-        (url.toString().trimEnd('/') + "/" + suffix).toHttpUrl()
+        if (url.pathSegments.lastOrNull { it.isNotEmpty() } == "3") {
+            if (url.encodedPath.endsWith('/')) url else url.newBuilder().addPathSegment("").build()
+        } else (url.toString().trimEnd('/') + "/" + suffix).toHttpUrl()
 
     /** v4 read access tokens are JWTs; v3 keys are 32 hex characters. */
     internal val isBearer: Boolean get() = credential.startsWith("eyJ")
@@ -66,9 +98,12 @@ class TmdbConfig(
     companion object {
         /** Region of the regional lists (now playing, popular, top); not a setting yet. */
         const val DEFAULT_REGION = "RU"
+        val DEFAULT_API: HttpUrl = "https://api.themoviedb.org/3/".toHttpUrl()
+        val DEFAULT_IMAGE: HttpUrl = "https://image.tmdb.org/t/p/".toHttpUrl()
     }
 
-    override fun toString(): String = "TmdbConfig(apiHost=${apiBaseUrl.host}, imageHost=${imageBaseUrl.host}, language=$language, credential=<redacted>)"
+    override fun toString(): String =
+        "TmdbConfig(apiHosts=${apiCandidates.joinToString { it.host }}, imageHosts=${imageCandidates.joinToString { it.host }}, language=$language, credential=<redacted>)"
 }
 
 /**
@@ -83,7 +118,7 @@ interface TmdbGenreStore {
 /** [CatalogProvider] over TMDB API v3. Genre names are cached per process after the first list request. */
 class TmdbCatalogProvider(
     private val config: TmdbConfig,
-    private val client: OkHttpClient,
+    client: OkHttpClient,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val clock: java.time.Clock = java.time.Clock.systemDefaultZone(),
     private val genreStore: TmdbGenreStore? = null,
@@ -91,7 +126,9 @@ class TmdbCatalogProvider(
 
     override val capabilities = setOf(CatalogCapability.DISCOVER, CatalogCapability.GENRES, CatalogCapability.EPISODES, CatalogCapability.SUBGENRES)
 
+    private val client = tmdbApiClient(client)
     private val genreLock = Mutex()
+    private val failover = TmdbHostFailover(clock)
     @Volatile private var genres: Map<MediaType, Map<Int, String>>? = null
 
     override fun homeSections(): List<CatalogSection> = SECTIONS.map { definition ->
@@ -108,12 +145,11 @@ class TmdbCatalogProvider(
         val def = SECTIONS.firstOrNull { it.section.id == sectionId }
             ?: throw CatalogException(CatalogError.NotFound)
         val names = genreNames()
-        val url = api(def.path) {
+        val dto = getWithFailover(def.path, TmdbPage.serializer()) {
             addQueryParameter("page", page.coerceIn(1, MAX_TMDB_PAGES).toString())
             if (def.regional) addQueryParameter("region", config.region)
             def.params(this, LocalDate.now(clock), clock.zone.id)
         }
-        val dto = get(url, TmdbPage.serializer())
         val items = dto.results.mapNotNull { item ->
             val type = def.section.type ?: when (item.mediaType) {
                 "movie" -> MediaType.MOVIE
@@ -132,7 +168,7 @@ class TmdbCatalogProvider(
     override suspend fun related(id: MediaId): List<MediaSummary> {
         val tmdbId = requireTmdb(id)
         val names = genreNames()[id.type].orEmpty()
-        suspend fun page(kind: String) = get(api("${id.type.key}/$tmdbId/$kind") { addQueryParameter("page", "1") }, TmdbPage.serializer())
+        suspend fun page(kind: String) = getWithFailover("${id.type.key}/$tmdbId/$kind", TmdbPage.serializer()) { addQueryParameter("page", "1") }
             .results.map { it.toSummary(id.type, names) }
         return page("recommendations").ifEmpty { page("similar") }
     }
@@ -140,12 +176,12 @@ class TmdbCatalogProvider(
     /** Collection of a movie: `belongs_to_collection` of the plain movie request, one request; series have none. */
     override suspend fun collectionIdOf(id: MediaId): Long? {
         if (id.type != MediaType.MOVIE) return null
-        return get(api("movie/${requireTmdb(id)}") {}, TmdbDetails.serializer()).collection?.id
+        return getWithFailover("movie/${requireTmdb(id)}", TmdbDetails.serializer()).collection?.id
     }
 
     /** All films of a collection, one request. */
     override suspend fun collection(collectionId: Long): MediaCollection {
-        val data = get(api("collection/$collectionId") {}, TmdbCollection.serializer())
+        val data = getWithFailover("collection/$collectionId", TmdbCollection.serializer())
         return MediaCollection(
             data.id,
             data.name,
@@ -159,7 +195,7 @@ class TmdbCatalogProvider(
 
     override suspend fun imdbId(id: MediaId): String? {
         val tmdbId = requireTmdb(id)
-        return get(api("${id.type.key}/$tmdbId/external_ids") {}, TmdbExternalIds.serializer()).imdbId?.takeIf { IMDB_ID.matches(it) }
+        return getWithFailover("${id.type.key}/$tmdbId/external_ids", TmdbExternalIds.serializer()).imdbId?.takeIf { IMDB_ID.matches(it) }
     }
 
     override suspend fun details(id: MediaId): MediaDetails = detailsInternal(id, resolveCollection = true)
@@ -170,8 +206,7 @@ class TmdbCatalogProvider(
         val tmdbId = requireTmdb(id)
         val isSeries = id.type == MediaType.SERIES
         val ratings = if (isSeries) "content_ratings" else "release_dates"
-        val url = api("${id.type.key}/$tmdbId") { addQueryParameter("append_to_response", "external_ids,credits,recommendations,$ratings,images") }
-        val d = get(url, TmdbDetails.serializer())
+        val d = getWithFailover("${id.type.key}/$tmdbId", TmdbDetails.serializer()) { addQueryParameter("append_to_response", "external_ids,credits,recommendations,$ratings,images") }
         val title = (if (isSeries) d.name else d.title).orEmpty()
         val original = if (isSeries) d.originalName else d.originalTitle
         val date = parseDate(if (isSeries) d.firstAirDate else d.releaseDate)
@@ -248,7 +283,7 @@ class TmdbCatalogProvider(
     override suspend fun episodes(series: MediaId, season: Int): List<EpisodeSummary> {
         val tmdbId = requireTmdb(series)
         require(series.type == MediaType.SERIES) { "not a series" }
-        val dto = get(api("tv/$tmdbId/season/$season") {}, TmdbSeasonDetails.serializer())
+        val dto = getWithFailover("tv/$tmdbId/season/$season", TmdbSeasonDetails.serializer())
         return dto.episodes.mapNotNull { it.toSummary(series) }
     }
 
@@ -285,7 +320,7 @@ class TmdbCatalogProvider(
                 ?: throw CatalogException(CatalogError.NotFound)
         }
         val names = genreNames()
-        val url = api("discover/${filter.type.key}") {
+        val dto = getWithFailover("discover/${filter.type.key}", TmdbPage.serializer()) {
             addQueryParameter("page", page.coerceIn(1, MAX_TMDB_PAGES).toString())
             addQueryParameter("include_adult", "false")
             filter.genreId?.toIntOrNull()?.let { addQueryParameter("with_genres", it.toString()) }
@@ -311,7 +346,6 @@ class TmdbCatalogProvider(
             // (docs/11-decisions.md «Каталог и поиск»: 300 for movies, 150 for series).
             if (filter.sort == CatalogSort.RATING || filter.minRating != null) addQueryParameter("vote_count.gte", if (movie) "300" else "150")
         }
-        val dto = get(url, TmdbPage.serializer())
         return Page(dto.results.map { it.toSummary(filter.type, names[filter.type].orEmpty()) }, dto.page,
             dto.totalPages.coerceAtMost(MAX_TMDB_PAGES), dto.totalResults?.takeIf { it >= 0 })
     }
@@ -320,11 +354,11 @@ class TmdbCatalogProvider(
         val q = query.trim().take(100)
         if (q.isEmpty()) return Page(emptyList(), 1, 1)
         val names = genreNames()
-        val dto = get(api("search/multi") {
+        val dto = getWithFailover("search/multi", TmdbPage.serializer()) {
             addQueryParameter("query", q)
             addQueryParameter("page", page.coerceIn(1, MAX_TMDB_PAGES).toString())
             addQueryParameter("include_adult", "false")
-        }, TmdbPage.serializer())
+        }
         val items = dto.results.mapNotNull { item ->
             val type = when (item.mediaType) { "movie" -> MediaType.MOVIE; "tv" -> MediaType.SERIES; else -> return@mapNotNull null }
             item.toSummary(type, names[type].orEmpty())
@@ -353,8 +387,8 @@ class TmdbCatalogProvider(
         val now = clock.millis()
         if (saved != null && now - saved.second in 0 until GENRES_FRESH_MS) return saved.first
         try {
-            val movie = get(api("genre/movie/list") {}, TmdbGenreList.serializer())
-            val tv = get(api("genre/tv/list") {}, TmdbGenreList.serializer())
+            val movie = getWithFailover("genre/movie/list", TmdbGenreList.serializer())
+            val tv = getWithFailover("genre/tv/list", TmdbGenreList.serializer())
             val names = mapOf(
                 MediaType.MOVIE to movie.genres.associate { it.id to it.name.capitalized() },
                 MediaType.SERIES to tv.genres.associate { it.id to it.name.capitalized() },
@@ -388,7 +422,7 @@ class TmdbCatalogProvider(
     private fun rating(average: Double?, votes: Int?): Rating? =
         if (average != null && average > 0 && (votes ?: 0) > 0) Rating("TMDB", average, votes) else null
 
-    private fun image(path: String?, size: String): String? =
+    internal fun image(path: String?, size: String): String? =
         path?.takeIf { it.startsWith("/") }?.let { config.imageBaseUrl.newBuilder().addPathSegment(size).addPathSegment(it.drop(1)).build().toString() }
 
     private fun requireTmdb(id: MediaId): String {
@@ -396,19 +430,55 @@ class TmdbCatalogProvider(
         return id.value
     }
 
-    private fun api(path: String, params: HttpUrl.Builder.() -> Unit): HttpUrl {
-        val builder = config.apiBaseUrl.newBuilder()
-        if (config.apiBaseUrl.pathSegments.lastOrNull() == "") builder.removePathSegment(config.apiBaseUrl.pathSegments.size - 1)
+    /** Builds a request URL for one API [base]; the credential is attached here and only here. */
+    internal fun apiUrl(base: HttpUrl, path: String, params: HttpUrl.Builder.() -> Unit): HttpUrl {
+        val builder = base.newBuilder()
+        if (base.pathSegments.lastOrNull() == "") builder.removePathSegment(base.pathSegments.size - 1)
         builder.addPathSegments(path).addQueryParameter("language", config.language)
         if (!config.isBearer) builder.addQueryParameter("api_key", config.credential)
         builder.params()
         return builder.build()
     }
 
+    /**
+     * Tries the API candidates in order with JacRed-style failover ([TmdbHostFailover]): a paused host is
+     * skipped, a legitimate 404/401 is passed through, other failures pause the host and move on. The
+     * credential goes only to the tried API host; image hosts are never used here.
+     */
+    private suspend fun <T> getWithFailover(path: String, strategy: DeserializationStrategy<T>, params: HttpUrl.Builder.() -> Unit = {}): T {
+        if (config.credential.isBlank()) throw CatalogException(CatalogError.NotConfigured)
+        val elapsed = { TimeUnit.NANOSECONDS.toMillis(System.nanoTime()) }
+        var last: CatalogException? = null
+        val winner = raceHosts(config.apiCandidates.filterNot(failover::isPaused),
+            elapsed() + FailoverTiming.SEARCH_LIMIT_MS, elapsed,
+            attempt = { host ->
+                try {
+                    Result.success(get(apiUrl(host, path, params), strategy))
+                } catch (e: CatalogException) {
+                    Result.failure(e)
+                }
+            },
+            onTimeout = { failover.recordFailure(it, CatalogError.Timeout) },
+        ) { host, result ->
+            val error = result.exceptionOrNull() as? CatalogException
+            when {
+                error == null -> { failover.recordSuccess(host); true }
+                !failover.shouldFailover(error.error) -> true
+                else -> {
+                    failover.recordFailure(host, error.error)
+                    last = error
+                    false
+                }
+            }
+        }
+        if (winner != null) return winner.second.getOrThrow()
+        throw last ?: CatalogException(CatalogError.Unreachable)
+    }
+
     private suspend fun <T> get(url: HttpUrl, strategy: DeserializationStrategy<T>): T {
         if (config.credential.isBlank()) throw CatalogException(CatalogError.NotConfigured)
         val request = Request.Builder().url(url).header("Accept", "application/json").apply {
-            if (config.isBearer) header("Authorization", "Bearer ${config.credential}")
+            tmdbAuthorization(config.credential)
         }.build()
         return try {
             client.execute(request, ioDispatcher) { response ->
@@ -422,10 +492,10 @@ class TmdbCatalogProvider(
                 val text = response.readUtf8Limited(MAX_BODY_BYTES)
                 try {
                     json.decodeFromString(strategy, text)
-                } catch (e: SerializationException) {
-                    throw CatalogException(CatalogError.InvalidResponse("malformed JSON"), e)
-                } catch (e: IllegalArgumentException) {
-                    throw CatalogException(CatalogError.InvalidResponse("malformed JSON"), e)
+                } catch (_: SerializationException) {
+                    throw CatalogException(CatalogError.InvalidResponse("malformed JSON"))
+                } catch (_: IllegalArgumentException) {
+                    throw CatalogException(CatalogError.InvalidResponse("malformed JSON"))
                 }
             }
         } catch (e: BodyTooLargeException) {

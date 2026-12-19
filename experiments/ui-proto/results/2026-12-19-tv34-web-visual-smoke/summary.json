@@ -1,0 +1,140 @@
+{
+ "package": "app.plasmatv.proto.web",
+ "serial": "emulator-5554",
+ "activity": "app.plasmatv.proto.web/.MainActivity",
+ "baseUrl": "http://10.0.2.2:8765/",
+ "startedAt": "2026-12-18T21:25:20Z",
+ "notAvailable": {},
+ "clockOffsetMs": -39,
+ "precondition": "проверяется перед каждой серией клавиш",
+ "coldStart": [
+  {
+   "label": "cold-1",
+   "clearCache": true,
+   "totalTimeMs": 662,
+   "readyMs": 1286,
+   "launchRefEpochMs": 1797629123630
+  }
+ ],
+ "warmStart": [
+  {
+   "label": "warm-1",
+   "clearCache": false,
+   "totalTimeMs": 400,
+   "readyMs": 824,
+   "launchRefEpochMs": 1797629127444
+  }
+ ],
+ "memory": {
+  "afterReady": {
+   "totalPssKb": 81988,
+   "processes": {
+    "pid2965": 81988
+   },
+   "pids": [
+    2965
+   ]
+  },
+  "afterScroll": {
+   "totalPssKb": 83609,
+   "processes": {
+    "pid2965": 83609
+   },
+   "pids": [
+    2965
+   ]
+  },
+  "player": {
+   "totalPssKb": 150103,
+   "processes": {
+    "pid2965": 150103
+   },
+   "pids": [
+    2965
+   ]
+  },
+  "leak-cycle1": {
+   "totalPssKb": 148644,
+   "processes": {
+    "pid2965": 148644
+   },
+   "pids": [
+    2965
+   ]
+  },
+  "leak-cycle10": {
+   "totalPssKb": 146397,
+   "processes": {
+    "pid2965": 146397
+   },
+   "pids": [
+    2965
+   ]
+  },
+  "leak-cycle20": {
+   "totalPssKb": 148115,
+   "processes": {
+    "pid2965": 148115
+   },
+   "pids": [
+    2965
+   ]
+  }
+ },
+ "perfetto": {
+  "scroll": {
+   "file": "results/2026-12-19-tv34-web-visual-smoke/perfetto-scroll.pbtx",
+   "sizeBytes": 232000
+  },
+  "player": {
+   "file": "results/2026-12-19-tv34-web-visual-smoke/perfetto-player.pbtx",
+   "sizeBytes": 177168
+  }
+ },
+ "scroll": {
+  "frames": {
+   "layers": [
+    "7a051aa ActivityRecordInputSink app.plasmatv.proto.web/.MainActivity#98",
+    "ActivityRecord{ba0c19b u0 app.plasmatv.proto.web/.MainActivity#93",
+    "321c86 app.plasmatv.proto.web/app.plasmatv.proto.web.MainActivity#94",
+    "app.plasmatv.proto.web/app.plasmatv.proto.web.MainActivity#95"
+   ],
+   "source": "surfaceflinger-latency:app.plasmatv.proto.web/app.plasmatv.proto.web.MainActivity#95",
+   "latency": {
+    "frames": 127,
+    "p50Ms": 33.0,
+    "p95Ms": 150.2
+   }
+  },
+  "pairs": 93,
+  "p50Ms": 15,
+  "p95Ms": 67,
+  "keys": 93
+ },
+ "player": {
+  "readyDetailsMs": 26,
+  "readyPlayerMs": 99,
+  "overlayKeys": 15,
+  "frames": {
+   "frames": 15,
+   "jank": 3,
+   "p50Ms": 17,
+   "p95Ms": 150,
+   "p99Ms": 150
+  },
+  "memory": {
+   "totalPssKb": 150103,
+   "processes": {
+    "pid2965": 150103
+   },
+   "pids": [
+    2965
+   ]
+  }
+ },
+ "leak": {
+  "cycle1": 148644,
+  "cycle10": 146397,
+  "cycle20": 148115
+ }
+}

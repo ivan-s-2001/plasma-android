@@ -1,0 +1,7 @@
+Starting: Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=app.plasmatv.proto.compose/.MainActivity (has extras) }
+Status: ok
+LaunchState: COLD
+Activity: app.plasmatv.proto.compose/.MainActivity
+TotalTime: 528
+WaitTime: 543
+Complete

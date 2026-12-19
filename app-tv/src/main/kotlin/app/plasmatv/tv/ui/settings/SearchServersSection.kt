@@ -194,7 +194,8 @@ internal fun ColumnScope.SearchServersSection(
         change({ it.copy(mode = SearchMode.Pinned(SearchServerId(id))) }, done = { pin = false })
     }
     if (reset) ConfirmSearchAction(text(R.string.search_servers_reset_confirm), { reset = false }) {
-        change(SearchServerSettings::restoreBuiltins, done = { reset = false })
+        // The built-in list comes from the verified manifest when present (owner 2026-12-19).
+        change({ it.restoreBuiltins(container.builtinSearchServers()) }, done = { reset = false })
     }
     if (server != null && !removing) {
         var probe by remember(server.id) { mutableStateOf<SearchProbeResult?>(null) }

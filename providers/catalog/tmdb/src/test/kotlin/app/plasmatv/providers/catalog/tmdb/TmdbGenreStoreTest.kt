@@ -55,7 +55,7 @@ class TmdbGenreStoreTest {
     @After fun tearDown() = server.close()
 
     private fun provider(store: TmdbGenreStore?) = TmdbCatalogProvider(
-        TmdbConfig("0123456789abcdef0123456789abcdef", apiBaseUrl = server.url("/3/"), imageBaseUrl = server.url("/t/p/")),
+        TmdbConfig("0123456789abcdef0123456789abcdef", apiHosts = listOf(server.url("/3/")), imageHosts = listOf(server.url("/t/p/"))),
         OkHttpClient(), clock = clock, genreStore = store)
 
     private fun genreRequests() = synchronized(requests) { requests.count { it.url.encodedPath.contains("genre/") } }

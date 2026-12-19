@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "records": {
+    "CardUi": { "id": "String", "title": "String", "poster": "ArtworkRef?" },
+    "RowUi": { "id": "String", "title": "String", "cards": "CardUi[]" },
+    "HeroUi": {
+      "id": "String",
+      "title": "String",
+      "meta": "String",
+      "overview": "String",
+      "backdrop": "ArtworkRef?"
+    }
+  },
+  "variants": {
+    "HomeUi": {
+      "loading": {},
+      "ready": { "hero": "HeroUi", "rows": "RowUi[]", "menuOpen": "Boolean", "focusRow": "Int32" },
+      "empty": { "message": "String" },
+      "error": { "message": "String", "canRetry": "Boolean" }
+    }
+  },
+  "enums": {
+    "SectionUi": ["home", "catalog", "search", "favorites", "history", "settings"]
+  },
+  "port": {
+    "snapshot": "HomeUi",
+    "actions": {
+      "open": { "id": "String" },
+      "retry": {},
+      "navigate": { "section": "SectionUi" }
+    }
+  }
+}

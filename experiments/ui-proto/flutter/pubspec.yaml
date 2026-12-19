@@ -1,0 +1,22 @@
+name: flutter_proto
+publish_to: none
+version: 1.0.0+1
+environment:
+  sdk: ^3.14.0
+dependencies:
+  flutter:
+    sdk: flutter
+  cached_network_image: 4.1.2
+  flutter_svg: 2.6.0
+flutter:
+  assets:
+    - icons/
+    - fonts/LICENSE.txt
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: fonts/inter_regular.ttf
+        - asset: fonts/inter_semibold.ttf
+          weight: 600
+        - asset: fonts/inter_bold.ttf
+          weight: 700

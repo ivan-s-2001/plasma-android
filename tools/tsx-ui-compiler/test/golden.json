@@ -1,0 +1,145 @@
+{
+  "entry": "test/Fixture.tsx",
+  "kotlinText": "// Сгенерировано tools/tsx-ui-compiler. Не редактировать.\n// Tree: Home.tsx (раздел 8.1 исследования); эффекты — CONTRACT §3, макет home.html.\npackage app.plasmatv.proto.compose\n\nimport androidx.compose.animation.core.animateFloatAsState\nimport androidx.compose.animation.core.tween\nimport androidx.compose.foundation.background\nimport androidx.compose.foundation.border\nimport androidx.compose.foundation.focusable\nimport androidx.compose.foundation.layout.Arrangement\nimport androidx.compose.foundation.layout.Box\nimport androidx.compose.foundation.layout.BoxScope\nimport androidx.compose.foundation.layout.Column\nimport androidx.compose.foundation.layout.PaddingValues\nimport androidx.compose.foundation.layout.Row\nimport androidx.compose.foundation.layout.Spacer\nimport androidx.compose.foundation.layout.fillMaxHeight\nimport androidx.compose.foundation.layout.fillMaxSize\nimport androidx.compose.foundation.layout.fillMaxWidth\nimport androidx.compose.foundation.layout.height\nimport androidx.compose.foundation.layout.padding\nimport androidx.compose.foundation.layout.size\nimport androidx.compose.foundation.layout.width\nimport androidx.compose.foundation.lazy.LazyColumn\nimport androidx.compose.foundation.lazy.LazyRow\nimport androidx.compose.foundation.lazy.items\nimport androidx.compose.foundation.lazy.rememberLazyListState\nimport androidx.compose.foundation.shape.CircleShape\nimport androidx.compose.foundation.shape.RoundedCornerShape\nimport androidx.compose.material3.Button\nimport androidx.compose.material3.Icon\nimport androidx.compose.runtime.Composable\nimport androidx.compose.runtime.LaunchedEffect\nimport androidx.compose.runtime.getValue\nimport androidx.compose.runtime.mutableStateOf\nimport androidx.compose.runtime.remember\nimport androidx.compose.runtime.rememberCoroutineScope\nimport androidx.compose.runtime.setValue\nimport androidx.compose.runtime.withFrameNanos\nimport androidx.compose.ui.Alignment\nimport androidx.compose.ui.Modifier\nimport androidx.compose.ui.draw.alpha\nimport androidx.compose.ui.draw.clip\nimport androidx.compose.ui.draw.shadow\nimport androidx.compose.ui.focus.FocusRequester\nimport androidx.compose.ui.focus.focusRequester\nimport androidx.compose.ui.focus.onFocusChanged\nimport androidx.compose.ui.graphics.Brush\nimport androidx.compose.ui.graphics.Color\nimport androidx.compose.ui.graphics.graphicsLayer\nimport androidx.compose.ui.layout.ContentScale\nimport androidx.compose.ui.res.painterResource\nimport androidx.compose.ui.text.font.FontWeight\nimport androidx.compose.ui.text.style.TextAlign\nimport androidx.compose.ui.unit.dp\nimport androidx.compose.ui.unit.sp\nimport androidx.tv.material3.Text\nimport app.plasmatv.proto.compose.components.ShimmerBox\nimport coil3.compose.AsyncImage\nimport kotlinx.coroutines.delay\nimport kotlinx.coroutines.launch\n\n/*px:0*/\n@Composable\nfun FixtureScreen(state: FixtureUi, items: List<CardUi>, actions: FixturePort) {\n/*px:1*/\n    val empty = items.isEmpty()\n/*px:2*/\n    if (empty) return\n/*px:3*/\n    if (state is FixtureUi.Error) {\n/*px:4*/\n        ContentStateBox(text = \"Ошибка загрузки\", message = state.message, onRetry = { actions.retry() })\n        return\n    }\n/*px:5*/\n    Column(modifier = Modifier.align(Alignment.TopStart).width(ProtoSize.HeroTextWidth).padding(start = ProtoSpace.ContentStart, top = ProtoSize.HeroTextTop), verticalArrangement = Arrangement.spacedBy(ProtoSpace.x3)) {\n/*px:6*/\n        Text(title, color = ProtoColors.TextSecondary, fontSize = 16.sp, maxLines = 1)\n/*px:7*/\n        LazyRow(\n            horizontalArrangement = Arrangement.spacedBy(ProtoSize.PosterGap),\n            contentPadding = PaddingValues(end = ProtoSpace.x8),\n        ) {\n/*px:8*/\n            items(items, key = { it.id }, contentType = { \"poster\" }) { item ->\n/*px:9*/\n                FocusableBox(focusId = item.id, onPress = { actions.open(item.id) }) {\n/*px:10*/\n                    PosterImage(asset = item.poster, actions = actions, fadeMs = 150)\n/*px:11*/\n                    if (state.kind == \"ready\") {\n                        ScrimCardCaption()\n                    }\n/*px:12*/\n                    Text(item.title, modifier = Modifier.align(Alignment.BottomCenter).padding(ProtoSpace.x2), color = ProtoColors.CaptionText, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2)\n/*px:13*/\n                    HeroBackdrop(asset = item.poster, actions = actions, fadeMs = 150, dwellMs = 250, crossfadeMs = 250)\n                }\n            }\n        }\n        val listState = rememberLazyListState()\n        LaunchedEffect(0) { listState.scrollToItem(0) }\n/*px:14*/\n        LazyColumn(\n            state = listState,\n            modifier = Modifier.padding(top = ProtoSize.RowsTop),\n            contentPadding = PaddingValues(start = ProtoSpace.ContentStart, bottom = ProtoSpace.x8),\n            verticalArrangement = Arrangement.spacedBy(ProtoSize.RowGap),\n        ) {\n/*px:15*/\n            items(items, key = { it.id }) { item ->\n/*px:16*/\n                FocusableBox(focusId = item.id, onPress = { actions.open(item.id) }) {\n/*px:17*/\n                    Text(item.title, color = ProtoColors.TextSecondary, fontSize = 16.sp, maxLines = 1)\n                }\n            }\n        }\n    }\n}\n\n/** Состояния загрузки/ошибки/пустоты (примитив ContentState, раздел 2 таблицы). */\n@Composable\nprivate fun ContentStateBox(text: String, message: String? = null, onRetry: (() -> Unit)? = null) {\n    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {\n        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ProtoSpace.x3)) {\n            Text(message ?: text, color = ProtoColors.TextSecondary, fontSize = 16.sp);\n            if (onRetry != null) {\n                Button(onClick = onRetry) { Text(\"Повторить\", color = ProtoColors.TextPrimary) }\n            }\n        }\n    }\n}\n\n/**\n * Backdrop FULL-BLEED (CONTRACT §3): прижат к правому краю, 800×380 dp, за всем экраном.\n * Кроссфейд 250 мс после dwell 250 мс при смене фона — альфа-смешение двух\n * слоёв (макет, CONTRACT §3.1); скелетон-шимер, пока фон не декодирован.\n */\n@Composable\nprivate fun BoxScope.HeroBackdrop(asset: ArtworkRef?, actions: HomePort, fadeMs: Int, dwellMs: Long, crossfadeMs: Int) {\n    val url = actions.artworkUrl(asset);\n    var currentKey by remember { mutableStateOf<String?>(null) }\n    var incomingKey by remember { mutableStateOf<String?>(null) }\n    var currentLoaded by remember { mutableStateOf(false) }\n    var incomingLoaded by remember { mutableStateOf(false) }\n    val currentAlpha by animateFloatAsState(\n        targetValue = if (currentLoaded) 1f else 0f,\n        animationSpec = tween(fadeMs),\n        label = \"hero-image-fade\",\n    );\n    val incomingAlpha by animateFloatAsState(\n        targetValue = if (incomingKey != null) 1f else 0f,\n        animationSpec = tween(crossfadeMs),\n        label = \"hero-crossfade\",\n    );\n    // CONTRACT §3.1: кроссфейд после устойчивого фона (dwell); incoming\n    // ждёт декодирования (до 3 с), чтобы кроссфейд не рисовал пустоту.\n    LaunchedEffect(url) {\n        if (url.isEmpty()) {\n            currentKey = null;\n            currentLoaded = false;\n            return@LaunchedEffect;\n        }\n        delay(dwellMs);\n        val cur = currentKey;\n        if (cur == null || cur == url) {\n            currentKey = url;\n            currentLoaded = false;\n        } else {\n            incomingKey = url;\n            incomingLoaded = false;\n            var waitedMs = 0L;\n            while (!incomingLoaded && waitedMs < 3_000L) {\n                delay(50);\n                waitedMs += 50;\n            }\n            delay(crossfadeMs.toLong() + 60L);\n            currentKey = url;\n            incomingKey = null;\n            currentLoaded = true;\n        }\n    };\n    Box(\n        Modifier\n            .align(Alignment.TopEnd)\n            .width(ProtoSize.HeroBackdropWidth)\n            .height(ProtoSize.HeroBackdropHeight)\n            .clip(RoundedCornerShape(0.dp)),\n    ) {\n        val cur = currentKey;\n        if (cur != null) {\n            AsyncImage(\n                model = cur,\n                contentDescription = null,\n                modifier = Modifier.matchParentSize().alpha(currentAlpha),\n                contentScale = ContentScale.Crop,\n                onSuccess = { if (currentKey == cur) currentLoaded = true },\n            );\n        }\n        // CONTRACT §2: скелетон-шимер героя, пока его фон не декодирован.\n        if (!currentLoaded) {\n            ShimmerBox(Modifier.matchParentSize());\n        }\n        val inc = incomingKey;\n        if (inc != null) {\n            AsyncImage(\n                model = inc,\n                contentDescription = null,\n                modifier = Modifier.matchParentSize().alpha(incomingAlpha),\n                contentScale = ContentScale.Crop,\n                onSuccess = { incomingLoaded = true },\n            );\n        }\n    }\n}\n\n// Левый горизонтальный скрим поверх backdrop (макет home.html, CONTRACT §3).\n@Composable\nprivate fun BoxScope.ScrimHeroLeft() {\n    Box(\n        Modifier\n            .align(Alignment.TopStart)\n            .width(ProtoSize.ScrimHWidth)\n            .fillMaxHeight()\n            .background(\n                Brush.horizontalGradient(\n                    0f to ProtoScrim.H0,\n                    0.475f to ProtoScrim.H760,\n                    0.7375f to ProtoScrim.H1180,\n                    1f to ProtoScrim.H1600,\n                ),\n            ),\n    );\n}\n\n// Нижний вертикальный скрим, уходящий в ряды (макет home.html, CONTRACT §3).\n@Composable\nprivate fun ScrimHeroBottom() {\n    Box(\n        Modifier.fillMaxSize().background(\n            Brush.verticalGradient(\n                0.3519f to Color.Transparent,\n                0.7037f to ProtoColors.Bg,\n            ),\n        ),\n    );\n}\n\n// Виньетка рельса (макет home.html, z4 над контентом).\n@Composable\nprivate fun BoxScope.ScrimRail() {\n    Box(\n        Modifier\n            .align(Alignment.TopStart)\n            .width(ProtoSize.RailScrimWidth)\n            .fillMaxHeight()\n            .background(\n                Brush.horizontalGradient(\n                    0f to ProtoScrim.Rail0,\n                    0.4231f to ProtoScrim.Rail110,\n                    1f to ProtoScrim.Rail260,\n                ),\n            ),\n    );\n}\n\n// Затемнение при раскрытом меню (макет home-menu-open.html).\n@Composable\nprivate fun ScrimMenu() {\n    Box(\n        Modifier.fillMaxSize().background(\n            Brush.horizontalGradient(\n                0f to ProtoScrim.Menu0,\n                0.2083f to ProtoScrim.Menu200,\n                0.3333f to ProtoScrim.Menu320,\n                0.5208f to ProtoScrim.Menu500,\n                1f to ProtoScrim.MenuEnd,\n            ),\n        ),\n    );\n}\n\n// Нижний градиент под подписью карточки (макет home.html, CONTRACT §3).\n@Composable\nprivate fun BoxScope.ScrimCardCaption() {\n    Box(\n        Modifier\n            .align(Alignment.BottomStart)\n            .fillMaxWidth()\n            .fillMaxHeight(0.55f)\n            .background(\n                Brush.verticalGradient(\n                    0f to Color.Transparent,\n                    1f to ProtoScrim.CaptionEnd,\n                ),\n            ),\n    );\n}\n\n/**\n * Карточка-цель фокуса (раздел 2 таблицы): кольцо 3 dp, масштаб 1.1 за 150 мс,\n * тень фокуса (CONTRACT §3). onFocusChanged — до фокус-цели в цепочке\n * (исполнитель §7): наблюдатель смотрит на узел с целью.\n */\n@Composable\nprivate fun FocusableBox(focusId: String, onPress: () -> Unit, content: @Composable BoxScope.() -> Unit) {\n    var isFocused by remember { mutableStateOf(false) }\n    val scale by animateFloatAsState(\n        targetValue = if (isFocused) ProtoMotion.CardScale else 1f,\n        animationSpec = tween(ProtoMotion.CardScaleMs),\n        label = \"poster-scale\",\n    );\n    val target = remember(focusId) { FocusRequester() }\n    val scope = rememberCoroutineScope()\n    LaunchedEffect(focusId) { TsxFocusRegistry.register(focusId, target) }\n    Box(\n        Modifier\n            .onFocusChanged { focusState ->\n                if (focusState.isFocused) {\n                    isFocused = true;\n                    TsxFocusRegistry.setFocused(focusId);\n                    scope.launch { withFrameNanos { ProtoLog.focus(focusId) } }\n                } else {\n                    isFocused = false;\n                    TsxFocusRegistry.clear(focusId);\n                }\n            }\n            .focusRequester(target)\n            .focusable()\n            .width(ProtoSize.PosterWidth)\n            .height(ProtoSize.PosterHeight)\n            .graphicsLayer {\n                scaleX = scale\n                scaleY = scale\n            }\n            .clip(RoundedCornerShape(ProtoSize.CardRadius))\n            .then(\n                if (isFocused) {\n                    Modifier\n                        .border(ProtoSize.FocusRingWidth, ProtoColors.Focus, RoundedCornerShape(ProtoSize.CardRadius))\n                        .shadow(\n                            elevation = ProtoMotion.CardShadowElevation.dp,\n                            shape = RoundedCornerShape(ProtoSize.CardRadius),\n                            clip = false,\n                            ambientColor = Color.Black.copy(alpha = 0.6f),\n                            spotColor = Color.Black.copy(alpha = 0.6f),\n                        )\n                } else {\n                    Modifier\n                },\n            ),\n    ) {\n        content()\n    }\n}\n\n/** Постер: скелетон-шимер до декодирования, появление за fadeMs (CONTRACT §2). */\n@Composable\nprivate fun PosterImage(asset: ArtworkRef?, actions: HomePort, fadeMs: Int) {\n    var loaded by remember { mutableStateOf(false) }\n    val alpha by animateFloatAsState(\n        targetValue = if (loaded) 1f else 0f,\n        animationSpec = tween(fadeMs),\n        label = \"poster-fade\",\n    );\n    val url = actions.artworkUrl(asset);\n    Box(Modifier.fillMaxWidth().fillMaxHeight()) {\n        if (url.isEmpty()) {\n            ShimmerBox(Modifier.matchParentSize());\n        }\n        AsyncImage(\n            model = url,\n            contentDescription = null,\n            modifier = Modifier.matchParentSize().alpha(alpha),\n            contentScale = ContentScale.Crop,\n            onSuccess = { loaded = true; if (asset != null) TsxFocusRegistry.posterLoaded(asset.key) },\n            onError = { loaded = false },\n        );\n    }\n}\n\n/**\n * Рельс 6 разделов (раздел 2 таблицы). Кольцо и заливка — только на реальном\n * фокусе (макет: кольцо при раскрытом меню, фокус-механика меню); цель\n * регистрируется в реестре, хост запрашивает фокус по ID секции.\n */\n@Composable\nprivate fun NavRail(selected: SectionUi, actions: HomePort) {\n    val icons = listOf(\n        R.drawable.ic_rail_home,\n        R.drawable.ic_rail_catalog,\n        R.drawable.ic_rail_search,\n        R.drawable.ic_rail_favorites,\n        R.drawable.ic_rail_history,\n        R.drawable.ic_rail_settings,\n    );\n    Column(\n        Modifier\n            .width(ProtoSize.RailCollapsed)\n            .fillMaxHeight()\n            .padding(top = ProtoSpace.SafeTop),\n        horizontalAlignment = Alignment.CenterHorizontally,\n        verticalArrangement = Arrangement.spacedBy(ProtoSpace.x2),\n    ) {\n        SectionUi.entries.forEachIndexed { index, section ->\n            val focusId = \"rail.${section.wire}\"\n            var focused by remember { mutableStateOf(false) }\n            val target = remember(section) { FocusRequester() }\n            LaunchedEffect(section) { TsxFocusRegistry.register(focusId, target) }\n            Box(\n                Modifier\n                    .size(ProtoSize.RailItem)\n                    // onFocusChanged до фокус-цели в цепочке (исполнитель §7).\n                    .onFocusChanged { fs -> focused = fs.isFocused }\n                    .focusRequester(target)\n                    .focusable()\n                    .then(\n                        if (focused) {\n                            Modifier\n                                .border(ProtoSize.FocusRingWidth, ProtoColors.Focus, CircleShape)\n                                .background(ProtoColors.PlasmaContainer, CircleShape)\n                        } else {\n                            Modifier\n                        },\n                    ),\n                contentAlignment = Alignment.Center,\n            ) {\n                Icon(\n                    painter = painterResource(icons[index]),\n                    contentDescription = null,\n                    modifier = Modifier.size(ProtoSize.RailIcon),\n                    tint = ProtoColors.TextPrimary,\n                );\n            }\n        }\n    }\n}\n",
+  "kotlinMap": {
+    "version": 1,
+    "entry": "test/Fixture.tsx",
+    "ranges": [
+      {
+        "targetLine": 63,
+        "targetColumn": 1,
+        "sourceFile": "test/Fixture.tsx",
+        "sourceStart": 765,
+        "sourceEnd": 2377
+      },
+      {
+        "targetLine": 66,
+        "targetColumn": 1,
+        "sourceFile": "test/Fixture.tsx",
+        "sourceStart": 824,
+        "sourceEnd": 859
+      },
+      {
+        "targetLine": 68,
+        "targetColumn": 1,
+        "sourceFile": "test/Fixture.tsx",
+        "sourceStart": 863,
+        "sourceEnd": 902
+      },
+      {
+        "targetLine": 70,
+        "targetColumn": 1,
+        "sourceFile": "test/Fixture.tsx",
+        "sourceStart": 905,
+        "sourceEnd": 1042
+      },
+      {
+        "targetLine": 72,
+        "targetColumn": 1,
+        "sourceFile": "test/Fixture.tsx",
+        "sourceStart": 948,
+        "sourceEnd": 1037
+      },
+      {
+        "targetLine": 76,
+        "targetColumn": 1,
+        "sourceFile": "test/Fixture.tsx",
+        "sourceStart": 1058,
+        "sourceEnd": 2370
+      },
+      {
+        "targetLine": 78,
+        "targetColumn": 1,
+        "sourceFile": "test/Fixture.tsx",
+        "sourceStart": 1224,
+        "sourceEnd": 1289
+      },
+      {
+        "targetLine": 80,
+        "targetColumn": 1,
+        "sourceFile": "test/Fixture.tsx",
+        "sourceStart": 1296,
+        "sourceEnd": 2042
+      },
+      {
+        "targetLine": 85,
+        "targetColumn": 1,
+        "sourceFile": "test/Fixture.tsx",
+        "sourceStart": 1296,
+        "sourceEnd": 2042
+      },
+      {
+        "targetLine": 87,
+        "targetColumn": 1,
+        "sourceFile": "test/Fixture.tsx",
+        "sourceStart": 1439,
+        "sourceEnd": 2014
+      },
+      {
+        "targetLine": 89,
+        "targetColumn": 1,
+        "sourceFile": "test/Fixture.tsx",
+        "sourceStart": 1521,
+        "sourceEnd": 1632
+      },
+      {
+        "targetLine": 91,
+        "targetColumn": 1,
+        "sourceFile": "test/Fixture.tsx",
+        "sourceStart": 1645,
+        "sourceEnd": 1709
+      },
+      {
+        "targetLine": 95,
+        "targetColumn": 1,
+        "sourceFile": "test/Fixture.tsx",
+        "sourceStart": 1722,
+        "sourceEnd": 1840
+      },
+      {
+        "targetLine": 97,
+        "targetColumn": 1,
+        "sourceFile": "test/Fixture.tsx",
+        "sourceStart": 1853,
+        "sourceEnd": 1991
+      },
+      {
+        "targetLine": 104,
+        "targetColumn": 1,
+        "sourceFile": "test/Fixture.tsx",
+        "sourceStart": 2049,
+        "sourceEnd": 2356
+      },
+      {
+        "targetLine": 111,
+        "targetColumn": 1,
+        "sourceFile": "test/Fixture.tsx",
+        "sourceStart": 2049,
+        "sourceEnd": 2356
+      },
+      {
+        "targetLine": 113,
+        "targetColumn": 1,
+        "sourceFile": "test/Fixture.tsx",
+        "sourceStart": 2152,
+        "sourceEnd": 2325
+      },
+      {
+        "targetLine": 115,
+        "targetColumn": 1,
+        "sourceFile": "test/Fixture.tsx",
+        "sourceStart": 2234,
+        "sourceEnd": 2302
+      }
+    ]
+  },
+  "domText": "// Сгенерировано tools/tsx-ui-compiler. Не редактировать.\n// Solid TSX: прямой DOM без JS-движка для TV UI; скримы — CONTRACT §3.\nimport { For, Show, createEffect, createSignal, createMemo, onCleanup } from 'solid-js';\nimport type { FixtureUi, FixturePort } from './FixturePort.generated.ts';\n\nexport interface FixtureProps {\n  readonly state: () => FixtureUi;\n  readonly items: () => List<CardUi>;\n  readonly actions: FixturePort;\n}\n\nexport function Fixture(p: FixtureProps) {\n  const snapshot = p.snapshot();\n  const readySnap = createMemo(() => {\n    const s = p.snapshot();\n    return s.kind === 'ready' ? s : null;\n  });\n  const empty = () => p.items().length === 0;\n  {\n    /*px:0*/\n  }\n  if (empty()) return null;\n  {\n    /*px:1*/\n  }\n  if (p.state().kind === 'error')\n    return (\n      /*px:2*/\n      <ContentState phase=\"error\" message={p.state().message} onRetry={() => p.actions.retry()} />\n    );\n  return (\n    /*px:3*/\n    <div\n      class=\"column gap-x3 align-top-start\"\n      style={{\n        width: 'var(--size-hero-text-width)',\n        'padding-left': 'var(--space-content-start)',\n        'padding-top': 'var(--size-hero-text-top)',\n      }}\n    >\n      {/*px:4*/}\n      <span class=\"row-title clamp-1\">{p.title}</span>\n      {/*px:5*/}\n      <div\n        class=\"row-cards\"\n        style={{ gap: 'var(--size-poster-gap)', 'padding-right': 'var(--space-x8)' }}\n      >\n        <For each={p.items()}>\n          {(item) => (\n            /*px:6*/\n            <button\n              type=\"button\"\n              class=\"card\"\n              data-focus-id={item.id}\n              onClick={() => p.actions.open(item.id)}\n            >\n              <div class=\"skeleton card-skeleton\" aria-hidden=\"true\" />\n              {/*px:7*/}\n              <img\n                class=\"card-img\"\n                src={p.actions.artworkUrl(item.poster)}\n                alt=\"\"\n                decoding=\"async\"\n                onLoad={(e) => {\n                  const img = e.currentTarget as HTMLElement;\n                  img.classList.add('loaded');\n                  img.parentElement?.classList.add('img-loaded');\n                }}\n              />\n              <Show when={p.state().kind === 'ready'}>\n                {/*px:8*/}\n                <div class=\"card-caption-scrim\" aria-hidden=\"true\" />\n              </Show>\n              {/*px:9*/}\n              <span\n                class=\"card-caption clamp-2 align-bottom-center\"\n                style={{ padding: 'var(--space-x2)' }}\n              >\n                {item.title}\n              </span>\n              {/*px:10*/}\n              <HeroBackdrop\n                url={() => p.actions.artworkUrl(item.poster)}\n                dwellMs={250}\n                crossfadeMs={250}\n                fadeMs={150}\n              />\n            </button>\n          )}\n        </For>\n      </div>\n      {/*px:11*/}\n      <div class=\"rows-viewport\" data-scroll-to={0}>\n        <For each={p.items()}>\n          {(item, rowIndex) => (\n            <div class=\"row-wrap\" data-row-index={rowIndex()}>\n              {/*px:12*/}\n              <button\n                type=\"button\"\n                class=\"card\"\n                data-focus-id={item.id}\n                onClick={() => p.actions.open(item.id)}\n              >\n                <div class=\"skeleton card-skeleton\" aria-hidden=\"true\" />\n                {/*px:13*/}\n                <span class=\"row-title clamp-1\">{item.title}</span>\n              </button>\n            </div>\n          )}\n        </For>\n      </div>\n    </div>\n  );\n}\n\n/** Состояния загрузки/ошибки/пустоты (примитив ContentState; раздел 2 таблицы). */\nfunction ContentState(props: { phase: string; message?: string; onRetry?: () => void }) {\n  return (\n    <div class=\"content-state\" role=\"status\">\n      <span class=\"content-state-text\">\n        {props.message ??\n          (props.phase === 'error'\n            ? 'Ошибка загрузки'\n            : props.phase === 'empty'\n              ? 'Ничего не найдено'\n              : 'Загрузка…')}\n      </span>\n      <Show when={props.onRetry}>\n        <button type=\"button\" class=\"retry\" onClick={props.onRetry}>\n          Повторить\n        </button>\n      </Show>\n    </div>\n  );\n}\n\n/**\n * Backdrop FULL-BLEED (CONTRACT §3): прижат к правому краю, 800×380 dp.\n * Кроссфейд: dwell после устойчивого фона, альфа-смешение двух слоёв.\n */\nfunction HeroBackdrop(props: {\n  url: () => string;\n  dwellMs: number;\n  crossfadeMs: number;\n  fadeMs: number;\n}) {\n  const [current, setCurrent] = createSignal<string>('');\n  const [incoming, setIncoming] = createSignal<string>('');\n  const [fading, setFading] = createSignal(false);\n  let dwellTimer: number | undefined;\n  let swapTimer: number | undefined;\n  createEffect(\n    () => props.url(),\n    () => {\n      const url = props.url();\n      window.clearTimeout(dwellTimer);\n      window.clearTimeout(swapTimer);\n      if (!url) {\n        setCurrent('');\n        setIncoming('');\n        setFading(false);\n        return;\n      }\n      if (current() === '') {\n        setCurrent(url);\n        return;\n      }\n      if (current() === url) return;\n      dwellTimer = window.setTimeout(() => {\n        setIncoming(url);\n        setFading(true);\n        swapTimer = window.setTimeout(() => {\n          setCurrent(url);\n          setIncoming('');\n          setFading(false);\n        }, props.crossfadeMs + 60);\n      }, props.dwellMs);\n    },\n  );\n  onCleanup(() => {\n    window.clearTimeout(dwellTimer);\n    window.clearTimeout(swapTimer);\n  });\n  return (\n    <div class={fading() ? 'backdrop hero-fade-b' : 'backdrop'}>\n      <Show when={current() === ''}>\n        <div class=\"skeleton hero-skeleton\" aria-hidden=\"true\" />\n      </Show>\n      <Show when={current()}>\n        <img class=\"hero-layer a\" src={current()} alt=\"\" decoding=\"async\" />\n      </Show>\n      <Show when={incoming()}>\n        <img class=\"hero-layer b\" src={incoming()} alt=\"\" decoding=\"async\" />\n      </Show>\n    </div>\n  );\n}\n",
+  "domMap": {
+    "version": 3,
+    "file": "test/Fixture.tsx",
+    "sources": [
+      "test/Fixture.tsx"
+    ],
+    "mappings": "AAkBE;AAGA;AACS;AAGP;AACE;AACA;AAEI;AACE;AACA;AACA;AACA;AAIN;AAEI;AACE"
+  }
+}

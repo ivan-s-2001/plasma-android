@@ -2,7 +2,7 @@
 
 > **Цель:** единый перечень компонентов и механизмов, которые переиспользуются прежде, чем писать новое.
 > **Статус:** действует
-> **Обновлено:** 2026-12-16 · **Решения:** владелец 2026-12-15 (всё приложение: сначала переиспользовать готовое)
+> **Обновлено:** 2026-12-19 · **Решения:** владелец 2026-12-15 (всё приложение: сначала переиспользовать готовое)
 > **Связанные:** [правила кода](../../AGENTS.md), [правила документов](doc-rules.md), [дизайн-система](../design/18-design-system.md), [синхронизация](../14-sync.md)
 
 ## Правило
@@ -104,6 +104,8 @@
 - [SwitchWatcher](../../app-tv/src/main/kotlin/app/plasmatv/tv/data/sync/SwitchWatcher.kt) — наблюдает ожидающие провайдеры, пробует тихое принятие, кормит модалку. Используется `SyncSwitchPromptHost`. Брать для сбора ожидания; не опрашивать провайдеров из экрана.
 - [CloudSyncController](../../app-tv/src/main/kotlin/app/plasmatv/tv/data/sync/CloudSyncController.kt), [PlasmaSyncController](../../app-tv/src/main/kotlin/app/plasmatv/tv/data/sync/PlasmaSyncController.kt) — не-UI контроллеры облака и Plasma Sync: авторизация, согласие набора данных, обмен, quarantine. Используются онбордингом, настройками, вопросом 8b. Брать как единственную точку работы с провайдером; экраны не ходят в провайдера напрямую.
 - [InspectionFlights](../../app-tv/src/main/kotlin/app/plasmatv/tv/remote/InspectionFlights.kt) — single-flight инспекций раздач телефона: одинаковые инспекции присоединяются к одному обещанию, загрузка переживает отдельный запрос, последний подписчик отменяет. Используется `RemoteBackendImpl`. Брать для повторяющихся запросов к TV; образец — `core/torrentsearch/DefaultSearchCoordinator`.
+- [raceHosts](../../core/network/src/main/kotlin/app/plasmatv/core/network/HostRace.kt) запускает попытки JacRed и TMDB API, перекрывает медленный запрос следующей попыткой и отменяет оставшиеся после принятого ответа. [FailoverTiming](../../core/network/src/main/kotlin/app/plasmatv/core/network/FailoverTiming.kt) хранит тайминги и рассчитывает паузы хостов с учётом `Retry-After`.
+- [ServiceManifestRepository](../../app-tv/src/main/kotlin/app/plasmatv/tv/data/services/ServiceManifestRepository.kt) — подписанный манифест служб (зеркала TMDB API/изображений, встроенные серверы JacRed): порядок «свежий удалённый (GitHub Pages → jsDelivr) → последняя удачная копия на устройстве → зашитая копия APK», проверка Ed25519 ([`Ed25519`](../../core/network/src/main/kotlin/app/plasmatv/core/network/services/Ed25519.kt), чистый Kotlin, ключ встроен), анти-откат по дате `issued`, шлюз раз в 24 ч, только вне главного потока; список — `snapshot: StateFlow`. Экземпляр — `AppContainer.serviceManifests`; встроенный список JacRed и хосты TMDB берутся из него, не хардкодить.
 
 ## Найденные дубли
 

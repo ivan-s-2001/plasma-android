@@ -1,6 +1,7 @@
 package app.plasmatv.tv.data.recommendations
 
 import app.plasmatv.tv.data.currentArtwork
+import app.plasmatv.tv.data.tmdbImageBase
 
 import app.plasmatv.core.catalog.BackgroundCatalogLoad
 import app.plasmatv.core.model.media.Catalog
@@ -178,8 +179,10 @@ class RecommendationsRepository internal constructor(
         val proxyUrl: String,
         val catalogAdapter: String,
         val keyHash: Int,
+        val manifestIssued: java.time.Instant?,
     ) {
-        val configKey: String get() = "$catalogAdapter|$language|$proxyUrl|$keyHash"
+        val settingsKey: String get() = recoSettingsKey(useHistory, resetAt, language, manifestIssued)
+        val configKey: String get() = "$catalogAdapter|$language|$proxyUrl|$keyHash|$manifestIssued"
     }
 
     private class Snapshot(
@@ -189,6 +192,7 @@ class RecommendationsRepository internal constructor(
         val settingsKey: String,
         val language: String,
         val configKey: String,
+        val manifestIssued: java.time.Instant?,
         val favoriteGenres: Map<MediaId, List<String>>,
     )
 
@@ -197,11 +201,13 @@ class RecommendationsRepository internal constructor(
             stored = store.get(RESULT_KEY)?.let { RecoJson.decode(it.first) }?.takeIf { it.version == RecoCalculator.ALGORITHM_VERSION }
             val initialSettings = settings.first()
             latestLanguage = initialSettings.language
-            latestConfigKey = ConfigSlice(
+            val initialConfig = ConfigSlice(
                 initialSettings.recoUseHistory, initialSettings.recoResetAtMs, initialSettings.language,
                 initialSettings.tmdbProxyUrl, initialSettings.catalogAdapter, initialSettings.tmdbKey.hashCode(),
-            ).configKey
-            if (initialSettings.recoUseHistory && stored?.signature?.endsWith("|${initialSettings.language}") == true) {
+                initialSettings.serviceManifest?.issued,
+            )
+            latestConfigKey = initialConfig.configKey
+            if (initialSettings.recoUseHistory && stored?.signature?.substringAfter('#') == initialConfig.settingsKey) {
                 _latest.value = stored?.toRecommendations()?.takeIf { it.shown.isNotEmpty() }
             }
             collectionIndex.load()
@@ -209,7 +215,7 @@ class RecommendationsRepository internal constructor(
             // [kick] re-reads the same state: the follow-up round of the collection stage runs through the same gates as any other.
             val snapshots = combine(historyFlow, favorites,
                 settings.map {
-                    ConfigSlice(it.recoUseHistory, it.recoResetAtMs, it.language, it.tmdbProxyUrl, it.catalogAdapter, it.tmdbKey.hashCode())
+                    ConfigSlice(it.recoUseHistory, it.recoResetAtMs, it.language, it.tmdbProxyUrl, it.catalogAdapter, it.tmdbKey.hashCode(), it.serviceManifest?.issued)
                 }.distinctUntilChanged(), kick) { (progress, watched), favs, cfg, _ ->
                 if (latestConfigKey.isNotEmpty() && latestConfigKey != cfg.configKey) clearCatalogCaches()
                 latestLanguage = cfg.language
@@ -218,10 +224,11 @@ class RecommendationsRepository internal constructor(
                 Snapshot(
                     inputs = inputs,
                     useHistory = cfg.useHistory,
-                    signature = signature(inputs, cfg.useHistory, cfg.resetAt, cfg.language),
-                    settingsKey = "${cfg.useHistory}|${cfg.resetAt}|${cfg.language}",
+                    signature = signature(inputs, cfg.useHistory, cfg.resetAt, cfg.language, cfg.manifestIssued),
+                    settingsKey = cfg.settingsKey,
                     language = cfg.language,
                     configKey = cfg.configKey,
+                    manifestIssued = cfg.manifestIssued,
                     favoriteGenres = favs.associate { it.summary.id to it.summary.genres },
                 )
             }
@@ -275,6 +282,7 @@ class RecommendationsRepository internal constructor(
             clock = clock,
             language = snapshot.language,
             isCurrentGeneration = ::isCurrentGeneration,
+            manifestIssued = snapshot.manifestIssued,
         )
         val outcome = try {
             calculator.compute(snapshot.inputs, snapshot.favoriteGenres + known.mapValues { it.value.genres }, previous, LocalDate.now(),
@@ -385,9 +393,10 @@ class RecommendationsRepository internal constructor(
      * `seen` — хеш множества, а не размер (исследование §5.2 п.3): замена одного тайтла другим при том же
      * размере не меняет подпись, и устаревший пул продолжал бы скрывать новый тайтл и показывать снятый.
      */
-    internal fun signature(inputs: RecoInputs, use: Boolean, resetAt: Long, language: String): String {
+    internal fun signature(inputs: RecoInputs, use: Boolean, resetAt: Long, language: String,
+        manifestIssued: java.time.Instant? = null): String {
         val weights = inputs.activities.map { it.media.key + "=" + (RecommendationEngine.baseWeight(it, clock()) * 10).roundToInt() }.sorted()
-        return "${weights.hashCode()}:${inputs.seen.hashCode()}#$use|$resetAt|$language"
+        return "${weights.hashCode()}:${inputs.seen.hashCode()}#${recoSettingsKey(use, resetAt, language, manifestIssued)}"
     }
 
     /**
@@ -412,9 +421,9 @@ class RecommendationsRepository internal constructor(
         }
         val items = (first.items + more.flatMap { it.items })
         val ordered = RecommendationEngine.forCatalog(reco.pool, items, reco.genreProfile, filter, genreName, seen, LocalDate.now(), collectionIndex::collectionOf)
-        val proxy = settings.first().tmdbProxyUrl
+        val imageBase = settings.first().tmdbImageBase
         val refreshError = first.refreshError ?: more.firstNotNullOfOrNull { it.refreshError }
-        return ForYouPart(ordered.map { it.currentArtwork(proxy) }, first.totalResults, refreshError)
+        return ForYouPart(ordered.map { it.currentArtwork(imageBase) }, first.totalResults, refreshError)
     }
 
     /** Share of each genre in the taste profile, or empty without a result: the catalog orders its genre chips by it. */
@@ -441,3 +450,7 @@ class RecommendationsRepository internal constructor(
         const val MIN_INTERVAL_MS = 10L * 60 * 1000
     }
 }
+
+
+private fun recoSettingsKey(use: Boolean, resetAt: Long, language: String, issued: java.time.Instant?): String =
+    if (issued == null) "$use|$resetAt|$language" else "$use|$resetAt|$issued|$language"

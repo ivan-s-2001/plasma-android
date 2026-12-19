@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Токены скопированы из ui/design/.../Tokens.kt (PlasmaColors). -->
+<resources>
+    <color name="proto_bg">#FF0A0A0F</color>
+    <color name="proto_surface1">#FF121219</color>
+    <color name="proto_surface2">#FF1A1A23</color>
+    <color name="proto_surface3">#FF24242F</color>
+    <color name="proto_surface4">#FF2F2F3B</color>
+    <color name="proto_stroke">#FF34343F</color>
+    <color name="proto_text_primary">#FFF4F3F8</color>
+    <color name="proto_text_secondary">#FFB9B7C6</color>
+    <color name="proto_text_tertiary">#FF8A889C</color>
+    <color name="proto_plasma">#FFC7B6F7</color>
+</resources>

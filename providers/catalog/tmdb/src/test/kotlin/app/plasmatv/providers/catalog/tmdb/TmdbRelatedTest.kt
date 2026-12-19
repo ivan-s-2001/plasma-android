@@ -49,7 +49,7 @@ class TmdbRelatedTest {
     @After fun tearDown() = server.close()
 
     private fun provider() = TmdbCatalogProvider(
-        TmdbConfig("0123456789abcdef0123456789abcdef", apiBaseUrl = server.url("/3/"), imageBaseUrl = server.url("/t/p/")), OkHttpClient())
+        TmdbConfig("0123456789abcdef0123456789abcdef", apiHosts = listOf(server.url("/3/")), imageHosts = listOf(server.url("/t/p/"))), OkHttpClient())
 
     private val movie = MediaId.tmdb(MediaType.MOVIE, 1)
 

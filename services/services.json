@@ -1,0 +1,106 @@
+{
+  "schema": 1,
+  "issued": "2026-12-19T00:00:00Z",
+  "tmdbApi": [
+    {
+      "id": "api.themoviedb.org",
+      "url": "https://api.themoviedb.org/3/"
+    },
+    {
+      "id": "api.tmdb.org",
+      "url": "https://api.tmdb.org/3/"
+    },
+    {
+      "id": "apitmdb.cub.black",
+      "url": "https://apitmdb.cub.black/3/"
+    },
+    {
+      "id": "apitmdb.cub.best",
+      "url": "https://apitmdb.cub.best/3/"
+    },
+    {
+      "id": "apitmdb.cubnotrip.top",
+      "url": "https://apitmdb.cubnotrip.top/3/"
+    }
+  ],
+  "tmdbImage": [
+    {
+      "id": "image.tmdb.org",
+      "url": "https://image.tmdb.org/t/p/"
+    },
+    {
+      "id": "imagetmdb.com",
+      "url": "https://imagetmdb.com/t/p/"
+    },
+    {
+      "id": "nl.imagetmdb.com",
+      "url": "https://nl.imagetmdb.com/t/p/"
+    },
+    {
+      "id": "pl.imagetmdb.com",
+      "url": "https://pl.imagetmdb.com/t/p/"
+    },
+    {
+      "id": "images.tmdb.org",
+      "url": "https://images.tmdb.org/t/p/"
+    }
+  ],
+  "jacred": [
+    {
+      "id": "builtin.jac-red.ru",
+      "name": "jac-red.ru",
+      "url": "https://jac-red.ru/",
+      "group": "A",
+      "enabled": true,
+      "position": 0
+    },
+    {
+      "id": "builtin.jac.red",
+      "name": "jac.red",
+      "url": "https://jac.red/",
+      "group": "A",
+      "enabled": true,
+      "position": 1
+    },
+    {
+      "id": "builtin.jr.maxvol.pro",
+      "name": "jr.maxvol.pro",
+      "url": "https://jr.maxvol.pro/",
+      "group": "A",
+      "enabled": true,
+      "position": 2
+    },
+    {
+      "id": "builtin.crab.rip",
+      "name": "crab.rip",
+      "url": "https://crab.rip/",
+      "group": "A",
+      "enabled": true,
+      "position": 3
+    },
+    {
+      "id": "builtin.jacred.su",
+      "name": "jacred.su",
+      "url": "https://jacred.su/",
+      "group": "A",
+      "enabled": true,
+      "position": 4
+    },
+    {
+      "id": "builtin.jac.black",
+      "name": "jac.black",
+      "url": "https://jac.black/",
+      "group": "B",
+      "enabled": true,
+      "position": 5
+    },
+    {
+      "id": "builtin.ru.jac.black",
+      "name": "ru.jac.black",
+      "url": "https://ru.jac.black/",
+      "group": "B",
+      "enabled": true,
+      "position": 6
+    }
+  ]
+}

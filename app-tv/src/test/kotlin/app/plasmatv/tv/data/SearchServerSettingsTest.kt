@@ -31,7 +31,7 @@ class SearchServerSettingsTest {
         val edited = defaults.prepend(listOf(own)).move(own.id, 1)
             .move(defaults.servers.last().id, -1).setEnabled(defaults.servers.first().id, false)
         val restored = edited.restoreBuiltins()
-        assertEquals(own.id, restored.servers[1].id)
+        assertEquals(own.id, restored.servers.last().id)
         assertEquals(defaults.servers.map { it.id }, restored.servers.filter { it.isBuiltin }.map { it.id })
         assertTrue(restored.servers.filter { it.isBuiltin }.all { it.enabled })
         assertEquals(edited, edited.removeOwn(defaults.servers.first().id))

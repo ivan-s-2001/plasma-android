@@ -1,0 +1,66 @@
+Display 0 name="Built-in Screen"#1
+WindowedMagnification:0:31#2
+HideDisplayCutout:0:14#3
+OneHanded:0:14#4
+FullscreenMagnification:0:12#5
+Leaf:0:1#6
+WallpaperWindowToken{f95e3c1 token=android.os.Binder@f25aca8}#56
+bc98d3e com.android.systemui.wallpapers.ImageWallpaper#57
+com.android.systemui.wallpapers.ImageWallpaper#58
+Wallpaper BBQ wrapper#59
+DefaultTaskDisplayArea#7
+Task=1#44
+Task=288#61
+5a752a8 ActivityRecordInputSink com.google.android.tvlauncher/.MainActivity#70
+ActivityRecord{b860d66 u0 com.google.android.tvlauncher/.MainActivity#62
+c985692 com.google.android.tvlauncher/com.google.android.tvlauncher.MainActivity#67
+Task=300#216
+16cbbd2 ActivityRecordInputSink app.plasmatv.tv.debug/app.plasmatv.tv.MainActivity#222
+ActivityRecord{2f224a3 u0 app.plasmatv.tv.debug/app.plasmatv.tv.MainActivity#217
+e761dd7 app.plasmatv.tv.debug/app.plasmatv.tv.MainActivity#218
+Task=320#623
+5c3f222 ActivityRecordInputSink app.plasmatv.proto.compose/.MainActivity#628
+ActivityRecord{80a4b3 u0 app.plasmatv.proto.compose/.MainActivity#624
+2ddbfa0 app.plasmatv.proto.compose/app.plasmatv.proto.compose.MainActivity#625
+app.plasmatv.proto.compose/app.plasmatv.proto.compose.MainActivity#626
+ImeContainer#10
+WindowToken{d0b916a type=2011 android.os.Binder@21e5355}#60
+Surface(name=c6b791e InputMethod)/@0x3c8cfcc - animation-leash of insets_animation#630
+c6b791e InputMethod#64
+Leaf:3:12#8
+WindowToken{4f32a9a type=2038 android.os.BinderProxy@6317471}#48
+5262824 ShellDropTarget#49
+ImePlaceholder:13:14#9
+OneHanded:15:15#11
+FullscreenMagnification:15:15#12
+Leaf:15:15#13
+HideDisplayCutout:16:16#14
+OneHanded:16:16#15
+FullscreenMagnification:16:16#16
+Leaf:16:16#17
+OneHanded:17:17#18
+FullscreenMagnification:17:17#19
+Leaf:17:17#20
+HideDisplayCutout:18:23#21
+OneHanded:18:23#22
+FullscreenMagnification:18:23#23
+Leaf:18:23#24
+Leaf:24:25#25
+HideDisplayCutout:26:31#26
+OneHanded:26:31#27
+FullscreenMagnification:26:27#28
+Leaf:26:27#29
+Leaf:28:28#30
+FullscreenMagnification:29:31#31
+Leaf:29:31#32
+HideDisplayCutout:32:35#33
+OneHanded:32:32#34
+Leaf:32:32#35
+FullscreenMagnification:33:33#36
+Leaf:33:33#37
+OneHanded:34:35#38
+FullscreenMagnification:34:35#39
+Leaf:34:35#40
+Leaf:36:36#41
+Accessibility Overlays#43
+Display Overlays#42

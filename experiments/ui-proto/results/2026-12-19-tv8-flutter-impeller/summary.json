@@ -1,0 +1,264 @@
+{
+ "package": "app.plasmatv.proto.flutter.impeller",
+ "serial": "[redacted]:5555",
+ "activity": "app.plasmatv.proto.flutter.impeller/app.plasmatv.proto.flutter.MainActivity",
+ "baseUrl": "http://<pc-lan-ip>:8765/",
+ "startedAt": "2026-12-18T22:44:52Z",
+ "notAvailable": {},
+ "clockOffsetMs": 1101,
+ "precondition": "ABORTED: key BACK: приложение app.plasmatv.proto.flutter.impeller не в переднем плане",
+ "coldStart": [
+  {
+   "label": "cold-1",
+   "clearCache": true,
+   "totalTimeMs": 936,
+   "readyMs": 2078,
+   "launchRefEpochMs": 1797633896869
+  },
+  {
+   "label": "cold-2",
+   "clearCache": true,
+   "totalTimeMs": 749,
+   "readyMs": 1792,
+   "launchRefEpochMs": 1797633903077
+  },
+  {
+   "label": "cold-3",
+   "clearCache": true,
+   "totalTimeMs": 812,
+   "readyMs": 2019,
+   "launchRefEpochMs": 1797633908910
+  },
+  {
+   "label": "cold-4",
+   "clearCache": true,
+   "totalTimeMs": 690,
+   "readyMs": 1850,
+   "launchRefEpochMs": 1797633915094
+  },
+  {
+   "label": "cold-5",
+   "clearCache": true,
+   "totalTimeMs": 724,
+   "readyMs": 1993,
+   "launchRefEpochMs": 1797633920976
+  },
+  {
+   "label": "cold-6",
+   "clearCache": true,
+   "totalTimeMs": 712,
+   "readyMs": 1860,
+   "launchRefEpochMs": 1797633926741
+  },
+  {
+   "label": "cold-7",
+   "clearCache": true,
+   "totalTimeMs": 702,
+   "readyMs": 1874,
+   "launchRefEpochMs": 1797633932567
+  },
+  {
+   "label": "cold-8",
+   "clearCache": true,
+   "totalTimeMs": 741,
+   "readyMs": 2004,
+   "launchRefEpochMs": 1797633938444
+  },
+  {
+   "label": "cold-9",
+   "clearCache": true,
+   "totalTimeMs": 711,
+   "readyMs": 1849,
+   "launchRefEpochMs": 1797633944347
+  },
+  {
+   "label": "cold-10",
+   "clearCache": true,
+   "totalTimeMs": 696,
+   "readyMs": 2029,
+   "launchRefEpochMs": 1797633950270
+  }
+ ],
+ "warmStart": [
+  {
+   "label": "warm-1",
+   "clearCache": false,
+   "totalTimeMs": 584,
+   "readyMs": 1310,
+   "launchRefEpochMs": 1797633954885
+  },
+  {
+   "label": "warm-2",
+   "clearCache": false,
+   "totalTimeMs": 545,
+   "readyMs": 1157,
+   "launchRefEpochMs": 1797633958507
+  },
+  {
+   "label": "warm-3",
+   "clearCache": false,
+   "totalTimeMs": 576,
+   "readyMs": 1184,
+   "launchRefEpochMs": 1797633962067
+  },
+  {
+   "label": "warm-4",
+   "clearCache": false,
+   "totalTimeMs": 556,
+   "readyMs": 1189,
+   "launchRefEpochMs": 1797633965793
+  },
+  {
+   "label": "warm-5",
+   "clearCache": false,
+   "totalTimeMs": 576,
+   "readyMs": 1541,
+   "launchRefEpochMs": 1797633969443
+  },
+  {
+   "label": "warm-6",
+   "clearCache": false,
+   "totalTimeMs": 554,
+   "readyMs": 1196,
+   "launchRefEpochMs": 1797633973703
+  },
+  {
+   "label": "warm-7",
+   "clearCache": false,
+   "totalTimeMs": 567,
+   "readyMs": 1183,
+   "launchRefEpochMs": 1797633977298
+  },
+  {
+   "label": "warm-8",
+   "clearCache": false,
+   "totalTimeMs": 588,
+   "readyMs": 1245,
+   "launchRefEpochMs": 1797633980955
+  },
+  {
+   "label": "warm-9",
+   "clearCache": false,
+   "totalTimeMs": 542,
+   "readyMs": 1140,
+   "launchRefEpochMs": 1797633984658
+  },
+  {
+   "label": "warm-10",
+   "clearCache": false,
+   "totalTimeMs": 562,
+   "readyMs": 1138,
+   "launchRefEpochMs": 1797633988345
+  }
+ ],
+ "memory": {
+  "afterReady": {
+   "totalPssKb": 138138,
+   "processes": {
+    "pid11996": 138138
+   },
+   "pids": [
+    11996
+   ]
+  },
+  "afterScroll": {
+   "totalPssKb": 243919,
+   "processes": {
+    "pid11996": 243919
+   },
+   "pids": [
+    11996
+   ]
+  },
+  "player": {
+   "totalPssKb": 291479,
+   "processes": {
+    "pid11996": 291479
+   },
+   "pids": [
+    11996
+   ]
+  },
+  "leak-cycle1": {
+   "totalPssKb": 281038,
+   "processes": {
+    "pid11996": 281038
+   },
+   "pids": [
+    11996
+   ]
+  },
+  "leak-cycle10": {
+   "totalPssKb": 279613,
+   "processes": {
+    "pid11996": 279613
+   },
+   "pids": [
+    11996
+   ]
+  }
+ },
+ "perfetto": {
+  "scroll": {
+   "file": "experiments/ui-proto/results/2026-12-19-tv8-flutter-impeller/perfetto-scroll.pbtx",
+   "sizeBytes": 256885
+  },
+  "player": {
+   "file": "experiments/ui-proto/results/2026-12-19-tv8-flutter-impeller/perfetto-player.pbtx",
+   "sizeBytes": 222487
+  }
+ },
+ "scroll": {
+  "frames": {
+   "layers": [
+    "a985fe1 ActivityRecordInputSink app.plasmatv.proto.flutter.impeller/app.plasmatv.proto.flutter.MainActivity#11620",
+    "ActivityRecord{2320548 u0 app.plasmatv.proto.flutter.impeller/app.plasmatv.proto.flutter.MainActivity t1614}#11616",
+    "dc26ad8 app.plasmatv.proto.flutter.impeller/app.plasmatv.proto.flutter.MainActivity#11622",
+    "Background for SurfaceView[app.plasmatv.proto.flutter.impeller/app.plasmatv.proto.flutter.MainActivity]#11627",
+    "app.plasmatv.proto.flutter.impeller/app.plasmatv.proto.flutter.MainActivity#11623",
+    "Bounds for - app.plasmatv.proto.flutter.impeller/app.plasmatv.proto.flutter.MainActivity#11624",
+    "SurfaceView[app.plasmatv.proto.flutter.impeller/app.plasmatv.proto.flutter.MainActivity]#11625",
+    "SurfaceView[app.plasmatv.proto.flutter.impeller/app.plasmatv.proto.flutter.MainActivity](BLAST)#11626"
+   ],
+   "source": "surfaceflinger-latency:SurfaceView[app.plasmatv.proto.flutter.impeller/app.plasmatv.proto.flutter.MainActivity](BLAST)#11626",
+   "latency": {
+    "frames": 127,
+    "p50Ms": 33.3,
+    "p95Ms": 50.0
+   }
+  },
+  "pairs": 93,
+  "p50Ms": 108,
+  "p95Ms": 391,
+  "keys": 93
+ },
+ "player": {
+  "readyDetailsMs": 397,
+  "readyPlayerMs": 10466,
+  "overlayFrames": {
+   "source": "surfaceflinger-latency:SurfaceView[app.plasmatv.proto.flutter.impeller/app.plasmatv.proto.flutter.MainActivity](BLAST)#11626",
+   "latency": {
+    "frames": 127,
+    "p50Ms": 250.2,
+    "p95Ms": 250.3
+   }
+  },
+  "overlayKeys": 14,
+  "frames": {
+   "frames": 0,
+   "jank": 0,
+   "p50Ms": null,
+   "p95Ms": null,
+   "p99Ms": null
+  },
+  "memory": {
+   "totalPssKb": 291479,
+   "processes": {
+    "pid11996": 291479
+   },
+   "pids": [
+    11996
+   ]
+  }
+ }
+}

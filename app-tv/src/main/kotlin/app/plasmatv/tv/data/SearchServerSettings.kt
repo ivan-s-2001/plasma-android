@@ -2,6 +2,7 @@ package app.plasmatv.tv.data
 
 import app.plasmatv.core.model.source.BuiltinSearchServers
 import app.plasmatv.core.model.source.SearchMode
+import app.plasmatv.tv.data.services.ServiceManifest
 import app.plasmatv.core.model.source.SearchServer
 import app.plasmatv.core.model.source.SearchServerGroup
 import app.plasmatv.core.model.source.SearchServerId
@@ -49,12 +50,12 @@ internal fun SearchServerSettings.toSharedValue(): JsonElement {
     ))
 }
 
-internal fun sharedSearchServers(value: JsonElement?): SearchServerSettings {
-    if (value == null) return SearchServerSettings()
+internal fun sharedSearchServers(value: JsonElement?, builtins: List<SearchServer> = BuiltinSearchServers.all): SearchServerSettings {
+    if (value == null) return SearchServerSettings(builtins)
     val shared = try {
         searchSettingsJson.decodeFromJsonElement(SharedSearchServers.serializer(), value)
     } catch (_: SerializationException) {
-        return SearchServerSettings()
+        return SearchServerSettings(builtins)
     }
     val own = shared.own.mapNotNull { server ->
         val id = runCatching { UUID.fromString(server.id) }.getOrNull()
@@ -62,10 +63,10 @@ internal fun sharedSearchServers(value: JsonElement?): SearchServerSettings {
         val url = cleanSearchAddress(server.url) ?: return@mapNotNull null
         ownServer(SearchServerId(server.id), url, server.type, server.name)
     }
-    val byId = (BuiltinSearchServers.all + own).associateBy { it.id.value }
+    val byId = (builtins + own).associateBy { it.id.value }
     val disabled = shared.disabled.toSet()
     val servers = (shared.order + byId.keys).distinct().mapNotNull(byId::get).mapIndexed { index, server ->
-        server.copy(position = index, enabled = server.id.value !in disabled)
+        server.copy(position = index, enabled = server.id.value !in disabled && (server.enabled || server.id.value in shared.order))
     }
     val mode = byId[shared.pinned]?.let { SearchMode.Pinned(it.id) } ?: SearchMode.Auto
     return SearchServerSettings(servers, mode)
@@ -110,8 +111,14 @@ internal fun SearchServerSettings.removeOwn(id: SearchServerId): SearchServerSet
         mode = if (mode == SearchMode.Pinned(id)) SearchMode.Auto else mode)
 }
 
-internal fun SearchServerSettings.restoreBuiltins(): SearchServerSettings {
-    val builtins = BuiltinSearchServers.all.iterator()
-    val restored = servers.map { if (it.isBuiltin) builtins.next() else it }
-    return copy(servers = restored.reposition())
+internal fun SearchServerSettings.restoreBuiltins(builtins: List<SearchServer> = BuiltinSearchServers.all): SearchServerSettings {
+    // The built-in list is exactly the given source (the verified manifest when present); own servers follow.
+    val own = servers.filterNot { it.isBuiltin }
+    return copy(servers = (builtins + own).reposition())
+}
+
+/** The verified manifest's JacRed list as built-in servers; the parser already filters groups to A/B. */
+internal fun ServiceManifest.jacredServers(): List<SearchServer> = jacred.map { s ->
+    SearchServer(SearchServerId(s.id), s.name, s.url, SearchServerType.JACRED, isBuiltin = true,
+        group = SearchServerGroup.valueOf(s.group), enabled = s.enabled, position = s.position)
 }

@@ -95,7 +95,7 @@ class DesignTokensCheckTest {
         return dir
     }
 
-    private val skipDirs = setOf("build", "node_modules", ".git", ".gradle", "third_party", "tools")
+    private val skipDirs = setOf("build", "node_modules", ".git", ".gradle", "third_party", "tools", "experiments")
     private val testSets = setOf("test", "androidTest", "testFixtures")
 
     private fun productionSources(root: File): List<File> {

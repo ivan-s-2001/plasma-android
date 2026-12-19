@@ -18,6 +18,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.plasmatv.core.model.source.BuiltinSearchServers
+import app.plasmatv.core.model.source.SearchServer
 import app.plasmatv.core.model.source.SearchServerId
 import app.plasmatv.core.model.source.SearchRuntimeState
 import kotlinx.coroutines.CoroutineDispatcher
@@ -243,6 +245,7 @@ data class AppSettings(
     val posterWatchStatus: Boolean = true,
     val searchServers: SearchServerSettings = SearchServerSettings(),
     val tmdbProxyUrl: String = "",
+    val serviceManifest: app.plasmatv.tv.data.services.ServiceManifest? = null,
     val plasmaSyncUrl: String = "",
     val plasmaSyncName: String? = null,
     val plasmaSyncDeviceName: String? = null,
@@ -325,9 +328,10 @@ internal fun toggleQuality(qualities: Set<VideoResolution>, quality: VideoResolu
 internal fun cleanTmdbProxy(raw: String): String? {
     val value = raw.trim()
     if (value.isEmpty()) return ""
-    if (!Regex("https?://[^/\\s?#]+.*", RegexOption.IGNORE_CASE).matches(value) ||
+    if (!Regex("https://[^/\\s?#]+.*", RegexOption.IGNORE_CASE).matches(value) ||
         value.any { it.isWhitespace() } || '\\' in value) return null
-    return value.toHttpUrlOrNull()?.let { sharedAddress(value) }
+    return value.toHttpUrlOrNull()?.takeUnless { it.host in app.plasmatv.tv.data.services.manifestDeliveryHosts }
+        ?.let { sharedAddress(value) }
 }
 
 /** What leaves the device for a server address: no user info, query or fragment. */
@@ -347,11 +351,14 @@ class SettingsRepository(
     private val ioDispatcher: CoroutineDispatcher,
     private val profile: CurrentProfile = CurrentProfile(),
     private val database: app.plasmatv.tv.data.history.HistoryDatabase = app.plasmatv.tv.data.history.HistoryDatabase.open(context),
+    /** The built-in JacRed list: the verified manifest when present, the APK fallback otherwise. */
+    private val serviceManifests: Flow<app.plasmatv.tv.data.services.ServiceManifest?> = flowOf(null),
+    private val builtinSearchServers: () -> List<app.plasmatv.core.model.source.SearchServer> = { BuiltinSearchServers.all },
 ) {
     private val store = context.applicationContext.settingsStore
     val remoteEnabled: Flow<Boolean> = store.data.map { it[stringPreferencesKey(SettingKeys.REMOTE_ENABLED.name)] == "true" }.distinctUntilChanged()
     private val shared = SharedData(database)
-    private val searchStorage = SearchServerStorage(store, shared, database, secrets)
+    private val searchStorage = SearchServerStorage(store, shared, database, secrets, builtinSearchServers)
     internal val searchDeviceState = searchStorage.deviceState.distinctUntilChanged().flowOn(ioDispatcher)
 
     internal suspend fun searchServerApiKeys(ids: Collection<SearchServerId>): Map<SearchServerId, String> = withContext(ioDispatcher) {
@@ -417,11 +424,11 @@ class SettingsRepository(
     internal fun settingsFor(id: ProfileId): Flow<AppSettings> = settingsFor(flowOf(id))
 
     private fun settingsFor(profileIds: Flow<ProfileId?>): Flow<AppSettings> =
-        combine(store.data, sharedSettings, profileIds) { prefs, records, id ->
+        combine(store.data, sharedSettings, profileIds, serviceManifests) { prefs, records, id, manifest ->
         val common = records.filter { it.address.section == "settings" && it.profileSection() == null && it.action == "put" }
         fun plain(def: SettingDefinition) = prefs[stringPreferencesKey(def.name)].orEmpty()
         val sharedValues = sharedSettingsValues(records, id)
-        val searchServers = searchStorage.settings(common)
+        val searchServers = searchStorage.settings(common, manifest?.jacredServers())
         /** The full local address (with its credentials) is used while it matches the shared, stripped one. */
         fun address(def: SettingDefinition): String {
             val local = plain(def)
@@ -455,7 +462,7 @@ class SettingsRepository(
             legacySearchEndpoints = searchStorage.legacyEndpoints(searchServers, prefs),
             passwordNeedsReentry = passwordNeedsReentry,
             invalidSearchIds = invalidSearch.mapTo(mutableSetOf()) { it.id },
-        )
+        ).copy(serviceManifest = manifest)
     }.distinctUntilChanged().flowOn(ioDispatcher)
 
     /** Read and write in one transaction: quick presses of the remote never act on a stale value. */
@@ -578,7 +585,7 @@ class SettingsRepository(
 
 /** Relevant TMDB inputs; do not log this key (it includes the credential). */
 internal fun tmdbConfigurationKey(settings: AppSettings, credential: String) =
-    Triple(credential, settings.language, settings.tmdbProxyUrl)
+    listOf(credential, settings.language, settings.tmdbProxyUrl, settings.serviceManifest)
 
 internal fun sharedSettingsValues(records: List<Event>, id: ProfileId?): Map<String, JsonElement?> {
     val common = records.filter { it.address.section == "settings" && it.profileSection() == null && it.action == "put" }

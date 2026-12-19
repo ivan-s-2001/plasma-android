@@ -27,7 +27,7 @@ class PlasmaApp : Application(), SingletonImageLoader.Factory {
     /** Bounded image caches: posters are decoded at display size by Coil. */
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
-            .components { add(OkHttpNetworkFetcherFactory(callFactory = { container.httpClient })) }
+            .components { add(OkHttpNetworkFetcherFactory(callFactory = { container.tmdbImages })) }
             .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.15).build() }
             .diskCache {
                 DiskCache.Builder()

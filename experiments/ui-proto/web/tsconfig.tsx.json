@@ -1,0 +1,13 @@
+{
+  // Режим tsx (задача 199f): типы сгенерированных файлов из build/tsx
+  // (генерация — часть сборки, см. package.json build:tsx).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "@proto-home-tree": ["./build/tsx/Home.generated.tsx"],
+      "@proto-home-port": ["./build/tsx/HomePort.generated.ts"]
+    }
+  },
+  "include": ["src", "vite.config.ts", "build/tsx"]
+}

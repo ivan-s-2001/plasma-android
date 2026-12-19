@@ -1,0 +1,7 @@
+Starting: Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=app.plasmatv.proto.flutter.impeller/app.plasmatv.proto.flutter.MainActivity (has extras) }
+Status: ok
+LaunchState: COLD
+Activity: app.plasmatv.proto.flutter.impeller/app.plasmatv.proto.flutter.MainActivity
+TotalTime: 456
+WaitTime: 458
+Complete

@@ -65,17 +65,19 @@ class TmdbCatalogProviderTest {
     fun tearDown() = server.close()
 
     private fun provider(credential: String = "0123456789abcdef0123456789abcdef") = TmdbCatalogProvider(
-        TmdbConfig(credential, apiBaseUrl = server.url("/3/"), imageBaseUrl = server.url("/t/p/")),
+        TmdbConfig(credential, apiHosts = listOf(server.url("/3/")), imageHosts = listOf(server.url("/t/p/"))),
         OkHttpClient(),
     )
 
-    @Test fun proxyRoutesRequestsAndArtwork() = runBlocking {
+    @Test fun apiAndArtworkUseSeparateBasePaths() = runBlocking {
         forced = 200 to fixture("movie-157336.json")
-        val proxy = server.url("/custom/").toString()
-        val provider = TmdbCatalogProvider(TmdbConfig("test", proxyUrl = proxy), OkHttpClient())
+        val apiBase = server.url("/custom/3/")
+        val imageBase = server.url("/t/p/").toString()
+        // The user proxy routes API requests only; artwork routes through the separate image list.
+        val provider = TmdbCatalogProvider(TmdbConfig("test", apiHosts = listOf(apiBase), imageHosts = listOf(server.url("/t/p/"))), OkHttpClient())
         val result = provider.details(MediaId.tmdb(MediaType.MOVIE, 157336))
         assertTrue(requests.last().url.encodedPath.startsWith("/custom/3/movie/157336"))
-        assertTrue(result.summary.artwork.backdropUrl!!.startsWith(proxy + "t/p/"))
+        assertTrue(result.summary.artwork.backdropUrl!!.startsWith(imageBase))
     }
 
     @Test fun `title logo is the localized one with the most votes`() = runBlocking {
@@ -243,7 +245,7 @@ class TmdbCatalogProviderTest {
         val cyrillic = Regex("[А-Яа-яЁё]")
         for ((language, season, episode) in listOf(Triple("en-US", "Season 2", "Episode 3"), Triple("ru-RU", "Сезон 2", "Серия 3"))) {
             val en = TmdbCatalogProvider(
-                TmdbConfig("0123456789abcdef0123456789abcdef", apiBaseUrl = server.url("/3/"), imageBaseUrl = server.url("/t/p/"), language = language),
+                TmdbConfig("0123456789abcdef0123456789abcdef", apiHosts = listOf(server.url("/3/")), imageHosts = listOf(server.url("/t/p/")), language = language),
                 OkHttpClient(),
             )
             forced = 200 to """{"id":42,"name":"Show","seasons":[{"season_number":2,"episode_count":5}]}"""
@@ -285,7 +287,7 @@ class TmdbCatalogProviderTest {
     fun `unreachable server error does not carry the key`() = runBlocking {
         val url = server.url("/3/")
         server.close()
-        val p = TmdbCatalogProvider(TmdbConfig("SECRETKEY0123456789abcdef0123456", apiBaseUrl = url), OkHttpClient())
+        val p = TmdbCatalogProvider(TmdbConfig("SECRETKEY0123456789abcdef0123456", apiHosts = listOf(url)), OkHttpClient())
         try {
             p.section("trending")
             fail()
