@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Plasma — лаборатория фокуса (DESIGN-SYSTEM-V2, этап 1)</title>
+<meta name="viewport" content="width=1920">
+<!-- Лаборатория фокуса. Исследование, не нормативный документ: действующая система — docs/design/18-design-system.md.
+     1920×1080 px = 960×540 dp (px ÷ 2 = dp). Один вариант фокуса = одна «сцена» 1920×1080.
+     Открыть все: focus.html. Одна сцена: focus.html?v=3 (v = 0…9). Кадр для PNG — именно так.
+     Постеры: fx1–fx4 — синтетическая фикстура experiments/ui-proto/fixture (без ключа TMDB);
+     st-* — крайние случаи, нарисованные для проверки (светлый, чёрный, пёстрый, цвета акцента). Реальных постеров TMDB в лаборатории нет.
+     Запрещённые §9 п.11 эффекты применены только в варианте F9 и помечены «нарушает бюджет ТВ». -->
+<style>
+@font-face{font-family:'Inter';font-weight:400;src:url('../design/screens/fonts/Inter-Regular.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-weight:500;src:url('../design/screens/fonts/Inter-Medium.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-weight:600;src:url('../design/screens/fonts/Inter-SemiBold.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-weight:700;src:url('../design/screens/fonts/Inter-Bold.woff2') format('woff2')}
+*{box-sizing:border-box}
+html{background:#000}
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+.stage{
+  --bg:#0A0A0F;--s2:#1A1A23;--s3:#24242F;--s4:#2F2F3B;--t1:#F4F3F8;--t2:#B9B7C6;--t3:#8A889C;
+  --acc:#C7B6F7;--onacc:#0A0A0F;--onf2:#3A3946;
+  position:relative;width:1920px;height:1080px;overflow:hidden;background:var(--bg);color:var(--t1);margin:0 0 24px}
+.only .stage{margin:0}
+.hd{position:absolute;left:112px;top:28px;width:1696px}
+.hd h1{margin:0;font-size:36px;line-height:44px;font-weight:600}
+.hd h1 em{font-style:normal;color:var(--acc)}
+.hd p{margin:4px 0 0;font-size:22px;line-height:30px;color:var(--t2)}
+.tags{display:flex;gap:12px;margin-top:10px}
+.rd{margin:8px 0 0;font-size:20px;line-height:26px;color:var(--t3)}
+.tag{font-size:20px;line-height:28px;padding:2px 14px;border-radius:14px;background:var(--s3);color:var(--t2)}
+.tag.bad{background:#4A1F24;color:#FFB4B4}
+.tag.ok{background:#17382C;color:#8FE3BE}
+.lab{position:absolute;font-size:20px;line-height:26px;color:var(--t3)}
+.rowA{position:absolute;left:92px;top:246px;width:1200px;height:430px;overflow:hidden;padding:26px 20px;display:flex;gap:28px;align-items:flex-start}
+.strip{position:absolute;left:92px;top:736px;width:1200px;height:300px;overflow:hidden;padding:26px 20px;display:flex;gap:22px;align-items:flex-start}
+.comp{position:absolute;left:1364px;top:236px;width:444px}
+.comp .lab{position:static;margin:20px 0 12px}
+.comp .lab:first-child{margin-top:0}
+/* ---------- карточка ---------- */
+.c{position:relative;flex:none;width:var(--w,200px);transition:none}
+.p{display:block;width:100%;aspect-ratio:2/3;border-radius:20px;background-size:cover;background-position:center;position:relative;overflow:hidden}
+.cap{margin-top:12px;font-size:24px;line-height:30px;font-weight:600;height:60px;overflow:hidden;color:var(--t2);padding:0 2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;hyphens:auto}
+.strip .c{--w:120px}
+.strip .cap{font-size:18px;line-height:22px;height:22px;margin-top:10px;display:block;white-space:nowrap;text-overflow:ellipsis}
+.c.f .cap{color:var(--t1)}
+/* ---------- компоненты в покое ---------- */
+.mi{display:flex;align-items:center;gap:18px;height:64px;padding:0 24px;border-radius:32px;font-size:26px;font-weight:500;color:var(--t2);margin-bottom:6px;position:relative}
+.btn{display:inline-flex;align-items:center;gap:12px;height:64px;padding:0 28px;border-radius:32px;background:var(--s3);font-size:26px;font-weight:600;position:relative;margin:0 14px 8px 0;white-space:nowrap}
+.chip{display:inline-flex;align-items:center;height:48px;padding:0 24px;border-radius:24px;background:var(--s3);font-size:24px;font-weight:600;color:var(--t1);margin:0 12px 8px 0;position:relative}
+.row{display:flex;align-items:center;gap:20px;height:96px;padding:0 24px;border-radius:16px;background:var(--s2);margin-bottom:10px;position:relative}
+.row b{display:block;font-size:26px;line-height:32px;font-weight:600}
+.row i{display:block;font-style:normal;font-size:22px;line-height:28px;color:var(--t2)}
+.row svg:last-child{margin-left:auto}
+svg{width:30px;height:30px;flex:none;fill:currentColor}
+/* ---------- F0 эталон: белая рамка, белая заливка ---------- */
+.v0 .c.f .p{box-shadow:0 0 0 6px var(--bg),0 0 0 10px #fff,0 16px 48px rgba(0,0,0,.6)}
+.v0 .f.mi,.v0 .f.btn,.v0 .f.chip,.v0 .f.row,.v7 .f.mi,.v7 .f.btn,.v7 .f.chip,.v7 .f.row,.v4 .f.mi,.v4 .f.btn,.v4 .f.chip,.v4 .f.row{background:#fff;color:var(--bg)}
+.v0 .f.row i,.v7 .f.row i,.v4 .f.row i{color:var(--onf2)}
+/* ---------- F1 акцентная рамка ---------- */
+.v1 .c.f .p{box-shadow:0 0 0 4px var(--bg),0 0 0 9px var(--acc)}
+.v1 .f.mi,.v1 .f.btn,.v1 .f.chip,.v1 .f.row{background:var(--s4);color:var(--t1);box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--acc)}
+.v1 .f.row i{color:var(--t2)}
+/* ---------- F2 двойная рамка: белая + акцентная ---------- */
+.v2 .c.f .p{box-shadow:0 0 0 4px var(--bg),0 0 0 8px #fff,0 0 0 12px var(--acc)}
+.v2 .f.mi,.v2 .f.btn,.v2 .f.chip,.v2 .f.row{background:var(--s4);color:var(--t1);box-shadow:0 0 0 3px var(--bg),0 0 0 5px #fff,0 0 0 8px var(--acc)}
+.v2 .f.row i{color:var(--t2)}
+/* ---------- F3 подъём + нейтральная подложка ---------- */
+.v3 .c.f{transform:scale(1.06);z-index:2}
+.v3 .c.f::before{content:"";position:absolute;inset:-12px -12px -10px;border-radius:30px;background:#3B3B4B;z-index:-1}
+.v3 .c.f .cap{color:#fff}
+.v3 .f.mi,.v3 .f.btn,.v3 .f.chip,.v3 .f.row{background:#3B3B4B;color:#fff;transform:scale(1.04)}
+.v3 .f.row i{color:var(--t2)}
+/* ---------- F4 заливка подписи (постер не трогаем) ---------- */
+.v4 .c.f .p{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.v4 .c.f .cap{background:#fff;color:var(--bg);margin-top:0;border-radius:0 0 20px 20px;padding:10px 14px 0;height:70px}
+.v4 .strip .c.f .cap{height:34px;padding:6px 10px 0}
+/* ---------- F5 полоса-индикатор ---------- */
+.v5 .c.f::after{content:"";position:absolute;left:0;right:0;bottom:-14px;height:8px;border-radius:4px;background:var(--acc)}
+.v5 .strip .c.f::after{bottom:-10px;height:6px}
+.v5 .f.mi,.v5 .f.btn,.v5 .f.chip,.v5 .f.row{background:var(--s4);color:var(--t1)}
+.v5 .f.mi::after,.v5 .f.row::after{content:"";position:absolute;left:0;top:14px;bottom:14px;width:6px;border-radius:3px;background:var(--acc)}
+.v5 .f.btn::after,.v5 .f.chip::after{content:"";position:absolute;left:22px;right:22px;bottom:-9px;height:6px;border-radius:3px;background:var(--acc)}
+.v5 .f.row i{color:var(--t2)}
+/* ---------- F6 затемнение соседей ---------- */
+.v6 .g .c:not(.f) .p::after{content:"";position:absolute;inset:0;background:#0A0A0F;opacity:.62}
+.v6 .g .c:not(.f) .cap{color:var(--t3);opacity:.7}
+.v6 .c.f .p{box-shadow:0 0 0 2px #fff}
+.v6 .f.mi,.v6 .f.btn,.v6 .f.chip,.v6 .f.row{background:var(--s4);color:#fff;box-shadow:0 0 0 2px #fff}
+.v6 .g .mi:not(.f),.v6 .g .chip:not(.f),.v6 .g .btn:not(.f),.v6 .g .row:not(.f){color:var(--t3)}
+.v6 .f.row i{color:var(--t2)}
+/* ---------- F7 раскрытие в 16:9 после dwell ---------- */
+.v7 .c.f{width:var(--ww,356px)}
+.v7 .c.f .p{aspect-ratio:auto;height:var(--hh,300px);box-shadow:0 0 0 6px var(--bg),0 0 0 10px #fff;background-position:center 30%}
+.v7 .c.f .p::after{content:"";position:absolute;left:0;right:0;bottom:0;height:60%;background:linear-gradient(0deg,rgba(10,10,15,.92),rgba(10,10,15,0))}
+.v7 .c.f .p span{position:absolute;left:18px;bottom:14px;z-index:1;font-size:26px;font-weight:700;line-height:32px}
+.v7 .c.f .cap{margin-top:16px}
+.v7 .c.f .cap{display:none}
+.v7 .strip{gap:20px}
+.v7 .strip .c.f{width:172px}
+.v7 .strip .c.f .p{height:97px;border-radius:14px}
+.v7 .strip .c.f .p span{font-size:17px;line-height:20px;left:10px;bottom:8px}
+.v3 .strip,.v8 .strip{gap:36px}
+.v3 .strip .c,.v8 .strip .c{--w:110px}
+/* ---------- F8 акцентная подложка ---------- */
+.v8 .c.f{transform:scale(1.06);z-index:2}
+.v8 .c.f::before{content:"";position:absolute;inset:-12px -12px -10px;border-radius:30px;background:var(--acc);z-index:-1}
+.v8 .c.f .cap{color:var(--onacc)}
+.v8 .f.mi,.v8 .f.btn,.v8 .f.chip,.v8 .f.row{background:var(--acc);color:var(--onacc)}
+.v8 .f.row i{color:#3A3260}
+/* ---------- F9 свечение (нарушает бюджет ТВ) ---------- */
+.v9 .c.f .p{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--acc),0 0 56px 12px rgba(199,182,247,.65)}
+.v9 .f.mi,.v9 .f.btn,.v9 .f.chip,.v9 .f.row{background:var(--s4);color:#fff;box-shadow:0 0 0 2px var(--acc),0 0 36px 6px rgba(199,182,247,.55)}
+.v9 .f.row i{color:var(--t2)}
+/* ---------- навигация по страницам (только при просмотре всех) ---------- */
+.nav{position:sticky;top:0;z-index:9;background:#000;color:#B9B7C6;font:20px/32px Inter,sans-serif;padding:8px 24px}
+.nav a{color:#CDBFF8;margin-right:16px}
+.only .nav{display:none}
+</style>
+</head>
+<body>
+<div class="nav" id="nav"></div>
+<div id="app"></div>
+<script>
+// постеры: фикстура и крайние случаи
+const P = {
+  fx1:'img/fx1.jpg', fx2:'img/fx2.jpg', fx3:'img/fx3.jpg', fx4:'img/fx4.jpg',
+  light:'img/st-light.jpg', dark:'img/st-dark.jpg', color:'img/st-color.jpg', lav:'img/st-lavender.jpg'
+};
+const ROW = [
+  ['fx1','Дюна: Часть вторая'], ['light','Первому игроку приготовиться'], ['color','Бегущий по лезвию 2049'],
+  ['dark','Интерстеллар'], ['fx3','Начало'], ['lav','Одиссея'], ['fx4','Марсианин']
+];
+const STRIP = [['fx1','Дюна'],['fx2','Начало'],['fx3','Арка'],['fx4','Сёгун'],['light','Светлый'],['dark','Тёмный'],['color','Пёстрый'],['lav','Лавандовый']];
+const V = [
+  {n:'F0 · Эталон: белая рамка + белая заливка', foc:2, wh:'Рамка 4 px белая, зазор 6 px, тень 0 16 48; кнопки/строки — белая заливка.',
+   cost:'К', costT:'рамка и тень — почти бесплатны (замер §5)', cls:'ok', read:'Белая 19.8:1 к фону, виден на любом постере (зазор тёмный); безлико — «как у всех».'},
+  {n:'F1 · Акцентная рамка', foc:1, wh:'Рамка 5 px цвета акцента с тёмным зазором; на компонентах — рамка + шаг поверхности.',
+   cost:'К', costT:'как эталон: меняется box-shadow без blur', cls:'ok', read:'Лаванда 10.8:1 к фону; к светлому и лавандовому постеру 1.7:1 — рамку спасает тёмный зазор 4 px, без него слилась бы.'},
+  {n:'F2 · Двойная рамка (белая + акцент)', foc:3, wh:'Внутри белая 4 px, снаружи акцент 4 px, зазор 4 px. Три слоя box-shadow без blur.',
+   cost:'К', costT:'три spread-тени без размытия', cls:'ok', read:'Лучшая читаемость на любой палитре постеров; визуально тяжелее на плотных сетках.'},
+  {n:'F3 · Подъём + нейтральная подложка', foc:2, wh:'Масштаб 1.06; под карточкой и подписью светло-серая пластина; рамки нет.',
+   cost:'К+Р', costT:'масштаб + заливка пластины; в ряду нужен запас 12 dp', cls:'ok', read:'Пластина 1.8:1 к фону и 1.4:1 к кнопке в покое — с 3 м слабая; кнопки и чипы почти не отличаются от покоя.'},
+  {n:'F4 · Заливка подписи', foc:1, wh:'Постер не меняется; подпись превращается в белую «бирку» под постером.',
+   cost:'К', costT:'меняется только заливка подписи', cls:'ok', read:'Бирка 19.8:1, но постер не обрамлён; на светлом постере бирка сливается с его низом; без подписей не работает.'},
+  {n:'F5 · Полоса-индикатор', foc:3, wh:'Под постером акцентная полоса 8 px; на строках — вертикальная метка, на кнопках — подчёркивание.',
+   cost:'К', costT:'одна маленькая заливка', cls:'ok', read:'Тихо и фирменно, но мелко: с 3 м находится дольше, чем рамка.'},
+  {n:'F6 · Затемнение соседей', foc:2, wh:'Соседи затемняются на 62 %, у фокуса тонкая белая линия 2 px.',
+   cost:'К×N', costT:'при входе/выходе из ряда меняется весь ряд (альфа-слой на каждом постере)', cls:'bad', read:'Сильная иерархия в ряду; в тесте «на каждом постере» не показать (там по одному).'},
+  {n:'F7 · Раскрытие в 16:9 после dwell', foc:1, wh:'Через 1.5 с покоя карточка раскрывается в 16:9 с названием на подложке; рамка белая.',
+   cost:'Р', costT:'анимация раскладки, только после dwell (§6 п.7)', cls:'ok', read:'Читаемо (самый большой объект); до dwell нужна основная индикация — это F0/F1/F2.'},
+  {n:'F8 · Акцентная подложка', foc:2, wh:'Масштаб 1.06 и сплошная акцентная пластина под карточкой и подписью; текст на пластине тёмный.',
+   cost:'К+Р', costT:'масштаб + заливка; цвет сплошной, без градиента', cls:'ok', read:'Сильнее всех «ярлык-на-ходу»: пластина 10.8:1 к фону; на компонентах — заливка акцентом.'},
+  {n:'F9 · Свечение (для сравнения)', foc:3, wh:'Рамка акцента + box-shadow 0 0 56 12 цвета акцента.',
+   cost:'К!', costT:'нарушает бюджет ТВ: большое свечение — §9 п.11', cls:'bad', read:'Читается, но это эффект «glow» из списка signs.md; пересчитывается каждый кадр на 1920×1080.'}
+];
+const ICON = {
+  home:'<svg viewBox="0 0 24 24"><path d="M12 3 3 11h2v9h5v-6h4v6h5v-9h2z"/></svg>',
+  grid:'<svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/></svg>',
+  search:'<svg viewBox="0 0 24 24"><path d="M10 3a7 7 0 1 0 4.2 12.6l5.1 5.1 1.4-1.4-5.1-5.1A7 7 0 0 0 10 3zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/></svg>',
+  play:'<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>',
+  chev:'<svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7-1.5-1.5L13 12 7.5 6.5z"/></svg>',
+  dns:'<svg viewBox="0 0 24 24"><path d="M4 4h16v6H4zm0 10h16v6H4zM7 6.5v1.5h2V6.5zM7 16.5V18h2v-1.5z"/></svg>'
+};
+function card(key, title, focus, big){
+  const f = focus ? ' f' : '';
+  const inner = (big && focus) ? '<span>'+title+'</span>' : '';
+  return '<div class="c'+f+'"><div class="p" style="background-image:url('+P[key]+')">'+inner+'</div><div class="cap">'+title+'</div></div>';
+}
+function stage(i){
+  const v = V[i];
+  const rowA = ROW.map((r,k)=>card(r[0], r[1], k===v.foc, i===7)).join('');
+  const strip = (i===7?[0,3,4,5,6,7].map(k=>STRIP[k]):STRIP).map(r=>card(r[0], r[1], true, i===7)).join('');
+  const comp =
+    '<div class="lab">Пункт меню</div><div class="g">'+
+      '<div class="mi">'+ICON.home+'Главная</div><div class="mi f">'+ICON.grid+'Каталог</div><div class="mi">'+ICON.search+'Поиск</div></div>'+
+    '<div class="lab">Кнопка</div><div class="g"><div class="btn f">'+ICON.play+'Смотреть</div><div class="btn">Найти раздачи</div></div>'+
+    '<div class="lab">Чип</div><div class="g"><div class="chip">Все</div><div class="chip f">Боевик</div><div class="chip">Комедия</div></div>'+
+    '<div class="lab">Строка настроек</div><div class="g">'+
+      '<div class="row f">'+ICON.dns+'<div><b>Адрес сервера</b><i>203.0.113.20:8090</i></div>'+ICON.chev+'</div>'+
+      '<div class="row">'+ICON.dns+'<div><b>Авторизация</b><i>Не используется</i></div>'+ICON.chev+'</div></div>';
+  return '<section class="stage v'+i+'" id="s'+i+'">'+
+    '<div class="hd"><h1><em>'+v.n.split(' · ')[0]+'</em> · '+v.n.split(' · ').slice(1).join(' · ')+'</h1>'+
+    '<p>'+v.wh+'</p>'+
+    '<div class="tags"><span class="tag '+v.cls+'">ТВ: класс '+v.cost+' — '+v.costT+'</span></div>'+
+    '<div class="rd">Читаемость (оценка автора по кадру, не замер): '+v.read+'</div></div>'+
+    '<div class="lab" style="left:112px;top:226px">Ряд в контексте (самое длинное название: «Первому игроку приготовиться»)</div>'+
+    '<div class="rowA g">'+rowA+'</div>'+
+    '<div class="lab" style="left:112px;top:716px">Тест: тот же фокус на светлом, тёмном, пёстром, лавандовом постере</div>'+
+    '<div class="strip">'+strip+'</div>'+
+    '<div class="comp">'+comp+'</div>'+
+    '</section>';
+}
+const q = new URLSearchParams(location.search);
+const only = q.get('v');
+const app = document.getElementById('app');
+if (only !== null) { document.body.classList.add('only'); app.innerHTML = stage(+only); }
+else {
+  app.innerHTML = V.map((_,i)=>stage(i)).join('');
+  document.getElementById('nav').innerHTML = 'Лаборатория фокуса: ' + V.map((v,i)=>'<a href="#s'+i+'">F'+i+'</a>').join('');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Plasma — лаборатория палитры (DESIGN-SYSTEM-V2, этап 1)</title>
+<meta name="viewport" content="width=1920">
+<!-- Лаборатория палитры. Исследование, не нормативный документ: действующая система — docs/design/18-design-system.md.
+     Главная в четырёх палитрах: P0 — текущая, P1–P3 — направления. Контент (backdrop и постеры) во всех одинаков:
+     меняются только нейтрали, акцент и фокус. 1920×1080 px = 960×540 dp.
+     Открыть все: palette.html. Одна сцена: palette.html?p=2 (p = 0…3). Кадр для PNG — именно так.
+     Контрасты считаются в скрипте по формуле WCAG 2.x. Постеры — синтетика, см. комментарий в focus.html. -->
+<style>
+@font-face{font-family:'Inter';font-weight:400;src:url('../design/screens/fonts/Inter-Regular.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-weight:500;src:url('../design/screens/fonts/Inter-Medium.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-weight:600;src:url('../design/screens/fonts/Inter-SemiBold.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-weight:700;src:url('../design/screens/fonts/Inter-Bold.woff2') format('woff2')}
+*{box-sizing:border-box}
+html{background:#000}
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+.stage{position:relative;width:1920px;height:1080px;overflow:hidden;background:var(--bg);color:var(--t1);margin:0 0 24px}
+.only .stage{margin:0}
+.art{position:absolute;left:600px;top:0;width:1320px;height:760px;
+  background:radial-gradient(ellipse 38% 30% at 62% 30%,#FFC27A 0%,#FFC27A00 70%),radial-gradient(ellipse 60% 45% at 75% 45%,#C2552A88 0%,#C2552A00 70%),radial-gradient(ellipse 120% 40% at 40% 100%,#0B090C 55%,#0B090C00 56%),linear-gradient(185deg,#3A2620 0%,#5A2E1E 38%,#1A1013 70%)}
+.scrimL{position:absolute;left:0;top:0;width:1240px;height:760px;background:linear-gradient(90deg,var(--bg) 0,var(--bg) 600px,color-mix(in srgb,var(--bg) 88%,transparent) 650px,transparent 1240px)}
+.scrimB{position:absolute;left:0;right:0;top:360px;height:720px;background:linear-gradient(180deg,transparent 0,var(--bg) 720px)}
+.rail{position:absolute;left:0;top:0;bottom:0;width:144px;background:linear-gradient(90deg,var(--bg) 60%,transparent)}
+.rail svg{position:absolute;left:48px;width:32px;height:32px;fill:var(--t3)}
+.rail svg.on{fill:var(--acc)}
+.logo{position:absolute;left:48px;top:44px;font-size:34px;font-weight:700;color:var(--acc)}
+h1{position:absolute;left:224px;top:64px;margin:0;font-size:68px;line-height:80px;font-weight:700;letter-spacing:-.01em}
+.meta{position:absolute;left:224px;top:156px;font-size:26px;line-height:36px;color:var(--t2)}
+.desc{position:absolute;left:224px;top:210px;width:860px;margin:0;font-size:30px;line-height:44px;color:var(--t2);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.btns{position:absolute;left:224px;top:368px;display:flex;gap:24px}
+.btn{display:inline-flex;align-items:center;gap:12px;height:72px;padding:0 36px;border-radius:36px;font-size:28px;font-weight:600;background:var(--s3);color:var(--t1);position:relative}
+.btn.pri{background:var(--acc);color:var(--onacc)}
+.btn svg{width:32px;height:32px;fill:currentColor}
+h2{position:absolute;left:224px;top:476px;margin:0;font-size:36px;line-height:48px;font-weight:600}
+.row{position:absolute;left:224px;top:536px;right:0;display:flex;gap:28px;align-items:flex-start;padding:24px 0}
+.c{position:relative;flex:none;width:224px}
+.p{display:block;height:336px;border-radius:24px;background-size:cover;background-position:center;position:relative;overflow:hidden}
+.cap{margin-top:12px;font-size:24px;line-height:30px;font-weight:600;color:var(--t2);padding:0 2px;height:60px;overflow:hidden}
+.c.big{width:598px}
+.c.big .p{background:radial-gradient(ellipse 38% 30% at 62% 30%,#FFC27A 0%,#FFC27A00 70%),radial-gradient(ellipse 60% 45% at 75% 45%,#C2552A88 0%,#C2552A00 70%),radial-gradient(ellipse 120% 40% at 40% 100%,#0B090C 55%,#0B090C00 56%),linear-gradient(185deg,#3A2620 0%,#5A2E1E 38%,#1A1013 70%)}
+.c.big .p::after{content:"";position:absolute;left:0;right:0;bottom:0;height:60%;background:linear-gradient(0deg,rgba(10,10,15,.92),rgba(10,10,15,0))}
+.c.big .p span{position:absolute;left:28px;bottom:22px;z-index:1;font-size:32px;line-height:38px;font-weight:700}
+.c.big .p em{position:absolute;left:28px;bottom:66px;z-index:1;font-style:normal;font-size:24px;color:var(--t2)}
+.c.big .p i{position:absolute;left:0;bottom:0;height:8px;width:62%;background:var(--acc);z-index:2}
+.c.big .cap{display:none}
+/* фокус по направлениям */
+.fo-ring .c.f .p{box-shadow:0 0 0 4px var(--bg),0 0 0 9px var(--fr)}
+.fo-white .c.f .p{box-shadow:0 0 0 6px var(--bg),0 0 0 10px #fff,0 16px 48px rgba(0,0,0,.6)}
+.fo-double .c.f .p{box-shadow:0 0 0 4px var(--bg),0 0 0 8px #fff,0 0 0 12px var(--fr)}
+.fo-plate .c.f{transform:scale(1.04);z-index:2}
+.fo-plate .c.f::before{content:"";position:absolute;inset:-12px -12px -10px;border-radius:32px;background:var(--fr);z-index:-1}
+.fo-plate .c.f .cap{color:var(--onacc)}
+.fo-plate .c.big.f::before{inset:-12px}
+.fo-white .btn.f{background:#fff;color:var(--bg)}
+.fo-ring .btn.f,.fo-double .btn.f{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--fr)}
+.fo-plate .btn.f{background:var(--fr);color:var(--onacc)}
+/* лабораторная панель */
+.sw{position:absolute;left:112px;right:112px;bottom:16px;height:80px;display:flex;gap:10px;align-items:stretch;font-size:16px;line-height:20px}
+.sw>div{flex:1;border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;justify-content:flex-end;border:1px solid rgba(255,255,255,.12)}
+.sw b{font-weight:600;font-size:17px}
+.name{position:absolute;right:48px;top:24px;text-align:right;font-size:20px;line-height:26px;color:var(--t2);background:color-mix(in srgb,var(--bg) 80%,transparent);padding:8px 14px;border-radius:12px;max-width:760px}
+.name b{display:block;font-size:26px;line-height:32px;color:var(--t1)}
+.nav{position:sticky;top:0;z-index:9;background:#000;color:#B9B7C6;font:20px/32px Inter,sans-serif;padding:8px 24px}
+.nav a{color:#CDBFF8;margin-right:16px}
+.only .nav{display:none}
+</style>
+</head>
+<body>
+<div class="nav" id="nav"></div>
+<div id="app"></div>
+<script>
+const ICON = {
+ home:'M12 3 3 11h2v9h5v-6h4v6h5v-9h2z', grid:'M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z',
+ search:'M10 3a7 7 0 1 0 4.2 12.6l5.1 5.1 1.4-1.4-5.1-5.1A7 7 0 0 0 10 3zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10z',
+ mark:'M6 3h12v18l-6-4-6 4z', hist:'M13 3a9 9 0 1 0 9 9h-2a7 7 0 1 1-2.1-5L15 9h7V2l-2.6 2.6A9 9 0 0 0 13 3zm-1 5v5l4 2.4 1-1.6-3-1.8V8z',
+ play:'M7 4v16l13-8z'
+};
+// P0 — текущие токены §3; P1–P3 — направления. fr = цвет фокуса, fo = класс фокуса (см. focus.html).
+const PAL = [
+ {id:'P0',n:'Текущая',sub:'Сине-чёрный + лаванда; фокус — белая рамка (F0)',fo:'fo-white',fr:'#FFFFFF',
+  bg:'#0A0A0F',s1:'#121219',s2:'#1A1A23',s3:'#24242F',s4:'#2F2F3B',t1:'#F4F3F8',t2:'#B9B7C6',t3:'#8A889C',acc:'#C7B6F7',onacc:'#0A0A0F'},
+ {id:'P1',n:'Графит + лаванда (бренд сохранён)',
+  sub:'Мир: тёмная комната, экран. Нейтрали без синего оттенка, чтобы акцент-лаванда была единственным цветом хрома. Фокус — рамка акцента (F1).',
+  fo:'fo-ring',fr:'#C7B6F7',
+  bg:'#0E0E10',s1:'#151517',s2:'#1B1B1E',s3:'#26262A',s4:'#323237',t1:'#F1F1F4',t2:'#B8B8C0',t3:'#8E8E97',acc:'#C7B6F7',onacc:'#0E0E10'},
+ {id:'P2',n:'Ember — тёплый вечер',
+  sub:'Мир: вечерняя гостиная, торшер у дивана. Тёплый графит, акцент янтарь. Фокус — акцентная подложка (F8). Бренд-лаванда уходит из хрома, остаётся в знаке.',
+  fo:'fo-plate',fr:'#F2A65A',
+  bg:'#100E0C',s1:'#171411',s2:'#1E1A16',s3:'#2A2520',s4:'#37312A',t1:'#F3ECE0',t2:'#BDB2A3',t3:'#948A7D',acc:'#F2A65A',onacc:'#1A1008'},
+ {id:'P3',n:'Ink — тёмный кинозал',
+  sub:'Мир: ночное небо, свет проектора. Холодный чернильный фон, акцент небесно-голубой. Фокус — двойная рамка белая + голубая (F2).',
+  fo:'fo-double',fr:'#7FC8FF',
+  bg:'#080A11',s1:'#0E1119',s2:'#141823',s3:'#1D2333',s4:'#283046',t1:'#EEF1F8',t2:'#A9B3C7',t3:'#7F8BA3',acc:'#7FC8FF',onacc:'#06121E'}
+];
+function lum(h){h=h.replace('#','');const c=[0,2,4].map(i=>parseInt(h.substr(i,2),16)/255).map(x=>x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4));return .2126*c[0]+.7152*c[1]+.0722*c[2]}
+function cr(a,b){const x=lum(a),y=lum(b);return ((Math.max(x,y)+.05)/(Math.min(x,y)+.05)).toFixed(1)}
+function svg(d,cls,top){return '<svg class="'+(cls||'')+'" style="top:'+top+'px" viewBox="0 0 24 24"><path d="'+d+'"/></svg>'}
+function stage(i){
+  const p = PAL[i];
+  const vars = '--bg:'+p.bg+';--s1:'+p.s1+';--s2:'+p.s2+';--s3:'+p.s3+';--s4:'+p.s4+';--t1:'+p.t1+';--t2:'+p.t2+';--t3:'+p.t3+';--acc:'+p.acc+';--onacc:'+p.onacc+';--fr:'+p.fr;
+  const big = '<div class="c big f"><div class="p"><em>1 ч 12 мин · ещё 1 ч 41 мин</em><span>Одиссея</span><i></i></div></div>';
+  const cards = [['light','Первому игроку приготовиться'],['color','Бегущий по лезвию 2049'],['dark','Интерстеллар'],['lav','Одиссея'],['fx4','Марсианин']]
+    .map(r=>'<div class="c"><div class="p" style="background-image:url(img/'+({light:'st-light',color:'st-color',dark:'st-dark',lav:'st-lavender',fx4:'fx4'})[r[0]]+'.jpg)"></div><div class="cap">'+r[1]+'</div></div>').join('');
+  const sw = [['bg',p.bg],['s2',p.s2],['s3',p.s3],['s4',p.s4],['acc',p.acc],['фокус',p.fr]].map(a=>'<div style="background:'+a[1]+';color:'+(lum(a[1])>.4?'#0A0A0F':'#fff')+'"><b>'+a[0]+'</b>'+a[1]+'</div>').join('')+
+   '<div style="background:'+p.bg+';flex:3;color:'+p.t2+';justify-content:center;line-height:22px">Контраст на bg / на s3: текст-1 '+cr(p.t1,p.bg)+' / '+cr(p.t1,p.s3)+' · текст-2 '+cr(p.t2,p.bg)+' / '+cr(p.t2,p.s3)+' · текст-3 '+cr(p.t3,p.bg)+' / '+cr(p.t3,p.s3)+'<br>акцент на bg '+cr(p.acc,p.bg)+' · текст на акценте '+cr(p.onacc,p.acc)+' · фокус на bg '+cr(p.fr,p.bg)+' · s3 к bg '+cr(p.s3,p.bg)+'</div>';
+  return '<section class="stage '+p.fo+'" id="p'+i+'" style="'+vars+'">'+
+    '<div class="art"></div><div class="scrimL"></div><div class="scrimB"></div>'+
+    '<div class="rail"><div class="logo">p</div>'+svg(ICON.home,'on',152)+svg(ICON.grid,'',208)+svg(ICON.search,'',264)+svg(ICON.mark,'',320)+svg(ICON.hist,'',376)+'</div>'+
+    '<h1>Одиссея</h1><div class="meta">Фильм · Приключения, Боевик · 2 ч 53 мин · 2026</div>'+
+    '<p class="desc">После окончания Троянской войны царь Итаки Одиссей вместе со своими воинами отправляется домой, надеясь наконец воссоединиться с женой Пенелопой.</p>'+
+    '<div class="btns"><div class="btn pri"><svg viewBox="0 0 24 24"><path d="'+ICON.play+'"/></svg>Продолжить · 1:12:40</div><div class="btn">Найти раздачи</div></div>'+
+    '<h2>Популярные фильмы</h2><div class="row">'+big+cards+'</div>'+
+    '<div class="name"><b>'+p.id+' · '+p.n+'</b>'+p.sub+'</div>'+
+    '<div class="sw">'+sw+'</div></section>';
+}
+const q = new URLSearchParams(location.search), only = q.get('p'), app = document.getElementById('app');
+if (only !== null) { document.body.classList.add('only'); app.innerHTML = stage(+only); }
+else { app.innerHTML = PAL.map((_,i)=>stage(i)).join(''); document.getElementById('nav').innerHTML='Лаборатория палитры: '+PAL.map((p,i)=>'<a href="#p'+i+'">'+p.id+'</a>').join(''); }
+</script>
+</body>
+</html>
