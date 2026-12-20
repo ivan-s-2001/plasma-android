@@ -37,7 +37,8 @@ def main():
             (apks / name).write_bytes(name.encode())
         release['prepare_feed'](root, '9.8.7',
                                 {'publishedAt': '2026-12-20T10:00:00Z', 'body': '- Локальный фид проверен'},
-                                '2026-12-20T10:00:00Z', apks, feed_key, manifest_tool, pub)
+                                apks=apks, issued='2026-12-20T10:00:00Z', key=feed_key,
+                                manifest_tool=manifest_tool, public_key=pub)
         pages = root / 'pages'
         manifest_tool['publish_dir'](root / 'update.json', pages, pub)
         with ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=pages)) as server:

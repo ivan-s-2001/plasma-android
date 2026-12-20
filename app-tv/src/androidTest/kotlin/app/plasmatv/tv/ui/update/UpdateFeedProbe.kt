@@ -1,11 +1,14 @@
 package app.plasmatv.tv.ui.update
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
 import android.graphics.Bitmap
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
@@ -54,10 +57,14 @@ class UpdateFeedProbe : Instrumentation() {
                 }
                 repository.checkNow()
             }
+            uiAutomation.serviceInfo = uiAutomation.serviceInfo.apply {
+                flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            }
             val title = "Доступна версия 9.8.7"
             val deadline = SystemClock.uptimeMillis() + 15_000
             while (SystemClock.uptimeMillis() < deadline) {
-                if (uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(title)?.isNotEmpty() == true) {
+                if (Build.VERSION.SDK_INT >= 34) uiAutomation.clearCache()
+                if (uiAutomation.windows.any { containsText(it.root, title) }) {
                     check(repository.offer.value?.update?.asset?.sha256 != null)
                     val screenshot = checkNotNull(uiAutomation.takeScreenshot())
                     File(targetContext.cacheDir, "update-feed-probe.png").outputStream().use {
@@ -76,6 +83,12 @@ class UpdateFeedProbe : Instrumentation() {
             runOnMainSync { activity?.finish() }
             finish(if (result.containsKey("failure")) Activity.RESULT_CANCELED else Activity.RESULT_OK, result)
         }
+    }
+
+    private fun containsText(node: AccessibilityNodeInfo?, text: String): Boolean {
+        if (node == null) return false
+        if (node.text?.toString()?.replace("\u2060", "") == text) return true
+        return (0 until node.childCount).any { containsText(node.getChild(it), text) }
     }
 
     private fun localClient(port: Int): OkHttpClient {
