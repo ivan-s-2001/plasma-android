@@ -170,8 +170,8 @@
     <string name="torrent_engine_port">BitTorrent port</string>
     <string name="torrent_engine_mapping">UPnP / NAT-PMP port mapping</string>
     <string name="engine_params">Engine settings</string>
-    <string name="engine_params_summary_upload">Cache %1$d MiB · %2$s · unlimited upload</string>
-    <string name="engine_params_summary_no_upload">Cache %1$d MiB · %2$s · upload off</string>
+    <string name="engine_params_summary_upload">Cache %1$d MiB · unlimited upload</string>
+    <string name="engine_params_summary_no_upload">Cache %1$d MiB · upload off</string>
     <string name="engine_notice_idle">Changes apply the next time a torrent starts</string>
     <string name="engine_notice_idle_detail">Saved at once, on this TV only</string>
     <string name="engine_notice_busy">A torrent is running — changes apply after viewing</string>
@@ -182,8 +182,6 @@
     <string name="engine_cache_size">Memory cache size</string>
     <string name="engine_cache_size_detail">RAM only — the TV flash memory is not worn out</string>
     <string name="engine_cache_mib">%1$d MiB</string>
-    <string name="engine_profile">Torrent profile</string>
-    <string name="engine_profile_detail">Soft — fewer connections and less load · Fast — quicker start</string>
     <string name="engine_upload">Upload</string>
     <string name="engine_upload_on">On, no speed limit</string>
     <string name="engine_upload_off">Off</string>

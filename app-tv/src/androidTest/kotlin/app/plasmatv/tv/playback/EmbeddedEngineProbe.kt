@@ -14,7 +14,6 @@ import app.plasmatv.core.model.source.*
 import app.plasmatv.core.model.torrent.*
 import app.plasmatv.engine.embedded.EmbeddedEngineOptions
 import app.plasmatv.engine.embedded.EmbeddedTorrentEngine
-import app.plasmatv.engine.embedded.EmbeddedTorrentProfile
 import app.plasmatv.tv.data.EngineSettings
 import app.plasmatv.tv.data.SettingKeys
 import app.plasmatv.tv.data.history.HistoryDatabase
@@ -39,7 +38,7 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * Local synthetic torrent only; runs the real service, Range server, Media3 and A45 holder.
- * `-e cacheMiB 128|256|512`, `-e profile SOFT|BALANCED|FAST`, `-e upload true|false` pick the engine options;
+ * `-e cacheMiB 128|256|512`, `-e upload true|false` pick the engine options (the profile is fixed Balanced);
  * the created config is logged by the service under `PlasmaEngine`.
  * `-e fromSettings true` stores them as the app's device settings and starts the torrent through the app's own
  * engine instead (settings → container → service); the settings are reset to the defaults afterwards.
@@ -60,7 +59,6 @@ class EmbeddedEngineProbe : Instrumentation() {
         checkExpiry = arguments?.getString("expiry") == "true"
         options = options.copy(
             memoryCacheMiB = arguments?.getString("cacheMiB")?.toInt() ?: options.memoryCacheMiB,
-            profile = arguments?.getString("profile")?.let(EmbeddedTorrentProfile::valueOf) ?: options.profile,
             upload = arguments?.getString("upload")?.toBooleanStrict() ?: options.upload)
         super.onCreate(arguments); start()
     }
@@ -291,9 +289,9 @@ class EmbeddedEngineProbe : Instrumentation() {
     private suspend fun startFromSettings(result: Bundle) {
         val container = (targetContext.applicationContext as app.plasmatv.tv.PlasmaApp).container
         fun values(engine: EngineSettings) = mapOf(SettingKeys.ENGINE_MODE to "embedded",
-            SettingKeys.ENGINE_CACHE to engine.cacheMiB.toString(), SettingKeys.ENGINE_PROFILE to engine.profile.name,
+            SettingKeys.ENGINE_CACHE to engine.cacheMiB.toString(),
             SettingKeys.ENGINE_UPLOAD to engine.upload.toString())
-        container.settings.setAll(values(EngineSettings(options.memoryCacheMiB, options.profile, options.upload)))
+        container.settings.setAll(values(EngineSettings(options.memoryCacheMiB, options.upload)))
         try {
             val session = container.torrentEngine().open(
                 TorrentLocator.Magnet(magnet, requireNotNull(InfoHash.fromMagnet(magnet))))

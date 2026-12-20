@@ -537,7 +537,7 @@ private fun TorrServerSection(s: AppSettings, probe: Probe, container: AppContai
             engineRow()
             SettingRow(text(R.string.engine_params), text(
                 if (s.engine.upload) R.string.engine_params_summary_upload else R.string.engine_params_summary_no_upload,
-                s.engine.cacheMiB, profileName(s.engine.profile)), onParams, Modifier.focusRequester(row), icon = PlasmaIcon.Tune)
+                s.engine.cacheMiB), onParams, Modifier.focusRequester(row), icon = PlasmaIcon.Tune)
             return@SettingsPage
         }
         engineRow()

@@ -9,20 +9,12 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.tv.material3.*
 import app.plasmatv.design.*
 import app.plasmatv.engine.embedded.EmbeddedEngineOptions
-import app.plasmatv.engine.embedded.EmbeddedTorrentProfile
 import app.plasmatv.tv.R
 import app.plasmatv.tv.data.AppSettings
 import app.plasmatv.tv.data.SettingDefinition
 import app.plasmatv.tv.data.SettingKeys
 import app.plasmatv.tv.ui.profile.rememberProfileText
 import kotlinx.coroutines.launch
-
-/** Names of the libtorrent presets, the same in every language (settings-engine.html). */
-internal fun profileName(profile: EmbeddedTorrentProfile) = when (profile) {
-    EmbeddedTorrentProfile.SOFT -> "Soft"
-    EmbeddedTorrentProfile.BALANCED -> "Balanced"
-    EmbeddedTorrentProfile.FAST -> "Fast"
-}
 
 /**
  * «Торрент-движок › Параметры движка» (18-design-system.md 8.5, settings-engine.html): the built-in engine only.
@@ -52,11 +44,8 @@ internal fun EngineParamsPage(s: AppSettings, busy: Boolean, busyTitle: String?,
             modifier = Modifier.onFocusChanged {
                 if (it.hasFocus) scope.launch { withFrameNanos { }; scroll.animateScrollTo(0) }
             })
+        // No profile row: the engine always runs the fixed Balanced configuration (owner decision 2026-12-20).
         SettingGroupLabel(text(R.string.engine_group_network))
-        val profiles = EmbeddedTorrentProfile.entries
-        SegmentedSetting(PlasmaIcon.Tune, text(R.string.engine_profile), text(R.string.engine_profile_detail),
-            profiles.map(::profileName), profiles.indexOf(s.engine.profile),
-            { save(mapOf(SettingKeys.ENGINE_PROFILE to profiles[it].name)) })
         SwitchRow(text(R.string.engine_upload),
             text(if (s.engine.upload) R.string.engine_upload_on else R.string.engine_upload_off), s.engine.upload,
             { save(mapOf(SettingKeys.ENGINE_UPLOAD to it.toString())) }, icon = PlasmaIcon.Upload)

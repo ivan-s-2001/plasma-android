@@ -24,7 +24,6 @@ import app.plasmatv.core.model.torrent.*
 import app.plasmatv.design.PlasmaColors
 import app.plasmatv.design.PlasmaSize
 import app.plasmatv.design.PlasmaSpace
-import app.plasmatv.engine.embedded.EmbeddedTorrentProfile
 import app.plasmatv.tv.PlasmaApp
 import app.plasmatv.tv.data.EngineSettings
 import app.plasmatv.tv.data.PlayerBuffer
@@ -81,7 +80,7 @@ class EngineSettingsUiProbe : Instrumentation() {
         container.settings.setAll(EngineSettings().let {
             mapOf(SettingKeys.ENGINE_MODE to "embedded", SettingKeys.ENGINE_PORT to "51413",
                 SettingKeys.ENGINE_MAPPING to "true", SettingKeys.ENGINE_CACHE to it.cacheMiB.toString(),
-                SettingKeys.ENGINE_PROFILE to it.profile.name, SettingKeys.ENGINE_UPLOAD to it.upload.toString())
+                SettingKeys.ENGINE_UPLOAD to it.upload.toString())
         } + PlayerBuffer().stored() + mapOf(SettingKeys.PLAYER_PACKAGE to ""))
     }
 
@@ -106,12 +105,12 @@ class EngineSettingsUiProbe : Instrumentation() {
     private fun engine() {
         show(null)
         down(3)
-        focus("Торрент-движок", "section list")
+        focus("Торрент", "section list")
         sees("Встроенный", "list names the engine")
         right()
         down()
         focus("Параметры движка", "section row")
-        sees("Кеш 256 МиБ · Balanced · отдача без лимита", "summary")
+        sees("Кеш 256 МиБ · отдача без лимита", "summary")
         shot("engine-entry")
         ok()
         focus("256 МиБ", "page opens on the chosen cache size")
@@ -121,10 +120,8 @@ class EngineSettingsUiProbe : Instrumentation() {
         right(); focus("512 МиБ", "right stops at the last size")
         ok()
         check(stored().engine.cacheMiB == 512) { "512 MiB not stored" }
-        down(); focus("Balanced", "down lands on the chosen profile")
-        right(); ok()
-        check(stored().engine.profile == EmbeddedTorrentProfile.FAST) { "Fast not stored" }
-        down(); focus("Отдача", "upload")
+        // No profile row between the cache card and «Отдача» (owner decision 2026-12-20).
+        down(); focus("Отдача", "down lands on upload, the removed profile row is gone")
         ok()
         check(!stored().engine.upload) { "upload off not stored" }
         sees("Выключена", "upload state")
@@ -133,19 +130,18 @@ class EngineSettingsUiProbe : Instrumentation() {
         shot("engine-page-bottom")
         ok()
         check(!stored().enginePortMapping) { "mapping off not stored" }
-        up(3); focus("Fast", "up lands on the chosen profile")
-        up(); focus("512 МиБ", "up lands on the chosen size")
+        up(3); focus("512 МиБ", "up lands on the chosen size without the removed row")
         sees("Изменения применятся при следующем запуске раздачи", "back on the first group the page returns to its top")
         left(); left(); focus("128 МиБ", "left moves along the sizes")
         ok()
         check(stored().engine.cacheMiB == 128) { "128 MiB not stored" }
-        left(); focus("Торрент-движок", "left from the first size returns to the section")
+        left(); focus("Торрент", "left from the first size returns to the section")
         right()
         sees("Параметры движка", "the page stays open")
         back()
         focus("Параметры движка", "Back returns to the row that opened the page")
-        sees("Кеш 128 МиБ · Fast · отдача выключена", "summary follows")
-        back(); focus("Торрент-движок", "second Back returns to the section list")
+        sees("Кеш 128 МиБ · отдача выключена", "summary follows")
+        back(); focus("Торрент", "second Back returns to the section list")
     }
 
     private fun busy() {

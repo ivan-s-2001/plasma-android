@@ -18,11 +18,8 @@ internal fun embeddedEngineConfig(data: File, cache: File, options: EmbeddedEngi
     cacheDirectory = cache,
     memoryCacheCapacityBytes = PIECE_CACHE_BYTES,
     diskCacheCapacityBytes = 0,
-    torrentProfile = when (options.profile) {
-        EmbeddedTorrentProfile.SOFT -> NuvioTorrentProfile.Soft
-        EmbeddedTorrentProfile.BALANCED -> NuvioTorrentProfile.Balanced
-        EmbeddedTorrentProfile.FAST -> NuvioTorrentProfile.Fast
-    },
+    // Fixed configuration (owner decision 2026-12-20): users do not choose a torrent profile.
+    torrentProfile = NuvioTorrentProfile.Balanced,
     storageMode = NuvioStorageMode.Memory,
     memoryStorageCapacityBytes = options.memoryCacheMiB * 1024L * 1024,
     listenPort = options.port,
