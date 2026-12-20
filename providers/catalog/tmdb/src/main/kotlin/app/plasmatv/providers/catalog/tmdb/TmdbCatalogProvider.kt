@@ -62,7 +62,7 @@ enum class TmdbSourceMode { AUTO, DIRECT, CHOSEN }
  * manifest order (its first entry is the direct TMDB host), then the default host; images add the
  * user's custom image URL first and never take the API proxy host (research tmdb-proxies §9:
  * `apitmdb.*` does not serve `/t/p/`). DIRECT keeps only the TMDB host; CHOSEN keeps exactly the
- * chosen host, which the settings layer already validated (HTTPS only). The legacy single
+ * chosen HTTPS endpoint while it belongs to the corresponding source list. The legacy single
  * [proxyUrl] migrates into the first API candidate. The key is only ever sent to an API host.
  */
 class TmdbConfig(
@@ -90,21 +90,24 @@ class TmdbConfig(
     val customImageBase: HttpUrl?
 
     init {
-        val proxy = cleanBase(proxyUrl)
-        val imageHostNames = imageHosts.map { it.host }.toSet() + DEFAULT_IMAGE.host
-        customApiBase = proxy?.takeUnless { it.host in imageHostNames }?.let { proxyBase(it, "3/") }
         val apiHostNames = apiHosts.map { it.host }.toSet() + DEFAULT_API.host
         customImageBase = cleanBase(imageUrl)?.takeUnless { it.host in apiHostNames }
+        val imageHostNames = imageHosts.map { it.host }.toSet() + DEFAULT_IMAGE.host +
+            listOfNotNull(customImageBase?.host)
+        customApiBase = cleanBase(proxyUrl)?.takeUnless { it.host in imageHostNames }?.let { proxyBase(it, "3/") }
+
         apiCandidates = when (apiMode) {
             TmdbSourceMode.DIRECT -> listOf(directApiHost)
-            // The chosen host arrives validated from the settings layer; a broken value falls back to AUTO.
-            // The settings layer stores chosen hosts through cleanTmdbProxy (HTTPS only); a broken value falls back to AUTO.
-            TmdbSourceMode.CHOSEN -> listOfNotNull(chosenApiHost.trim().toHttpUrlOrNull()).ifEmpty { autoApi() }
+            TmdbSourceMode.CHOSEN -> listOfNotNull(cleanBase(chosenApiHost)?.takeIf {
+                it.host !in imageHostNames && (it == DEFAULT_API || it == customApiBase || it in apiHosts)
+            })
             TmdbSourceMode.AUTO -> autoApi()
         }.distinct()
         imageCandidates = when (imageMode) {
             TmdbSourceMode.DIRECT -> listOf(directImageHost)
-            TmdbSourceMode.CHOSEN -> listOfNotNull(chosenImageHost.trim().toHttpUrlOrNull()).ifEmpty { autoImage() }
+            TmdbSourceMode.CHOSEN -> listOfNotNull(cleanBase(chosenImageHost)?.takeIf {
+                it.host !in apiHostNames && (it == DEFAULT_IMAGE || it == customImageBase || it in imageHosts)
+            })
             TmdbSourceMode.AUTO -> autoImage()
         }.distinct()
     }
@@ -467,8 +470,11 @@ class TmdbCatalogProvider(
     private fun rating(average: Double?, votes: Int?): Rating? =
         if (average != null && average > 0 && (votes ?: 0) > 0) Rating("TMDB", average, votes) else null
 
-    internal fun image(path: String?, size: String): String? =
-        path?.takeIf { it.startsWith("/") }?.let { config.imageBaseUrl.newBuilder().addPathSegment(size).addPathSegment(it.drop(1)).build().toString() }
+    internal fun image(path: String?, size: String): String? {
+        val base = config.imageCandidates.firstOrNull() ?: return null
+        return path?.takeIf { it.startsWith("/") }
+            ?.let { base.newBuilder().addPathSegment(size).addPathSegment(it.drop(1)).build().toString() }
+    }
 
     private fun requireTmdb(id: MediaId): String {
         if (id.namespace != MediaId.TMDB) throw CatalogException(CatalogError.NotFound)
@@ -496,10 +502,11 @@ class TmdbCatalogProvider(
         if (config.credential.isBlank()) throw CatalogException(CatalogError.NotConfigured)
         val elapsed = { TimeUnit.NANOSECONDS.toMillis(System.nanoTime()) }
         var last: CatalogException? = null
-        val candidates = if (config.apiMode == TmdbSourceMode.AUTO)
-            config.apiCandidates.filterNot(failover::isPaused)
-        else config.apiCandidates
-        val winner = raceHosts(candidates,
+        if (config.apiMode != TmdbSourceMode.AUTO) {
+            val host = config.apiCandidates.singleOrNull() ?: throw CatalogException(CatalogError.NotConfigured)
+            return get(apiUrl(host, path, params), strategy)
+        }
+        val winner = raceHosts(config.apiCandidates.filterNot(failover::isPaused),
             elapsed() + FailoverTiming.SEARCH_LIMIT_MS, elapsed,
             attempt = { host ->
                 try {
