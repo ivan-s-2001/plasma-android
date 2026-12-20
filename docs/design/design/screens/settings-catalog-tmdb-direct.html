@@ -13,7 +13,7 @@
   --bg: #0A0A0F; --surface1: #121219; --surface2: #1A1A23;
   --surface3: #24242F; --surface4: #2F2F3B; --stroke: #34343F;
   --text: #F4F3F8; --secondary: #B9B7C6; --tertiary: #8A889C;
-  --focus: #FFFFFF; --on-focus-secondary: #3A3946;
+  --focus: #64647A; --focus-rim: #F4F3F8; --on-focus: #FFFFFF; --on-focus-secondary: #E6E4EE;
   --plasma: #C7B6F7; --plasma-text: #CDBFF8; --plasma-container: #2B2645;
   --success: #46D39A;
   --title: 600 36px/48px Inter, sans-serif; --row: 600 30px/40px Inter, sans-serif;
@@ -54,7 +54,8 @@ h2, h3 { font: var(--title); }
 }
 .primary { background: var(--plasma); color: var(--bg); }
 .ghost { background: transparent; color: var(--secondary); }
-.focused, :is(a, button):focus-visible { outline: 0; background: var(--focus); color: var(--bg); }
+.focused, :is(a, button):focus-visible { outline: 0; background: var(--focus); color: var(--on-focus); box-shadow: inset 0 0 0 4px var(--focus-rim); }
+.primary.focused, .primary:focus-visible { background: #F4F3F8; color: #4D3F9E; box-shadow: inset 0 0 0 4px #4D3F9E; }
 .focused .muted, .focused .value, :focus-visible .value { color: var(--on-focus-secondary); }
  .status {
   background: var(--surface2); border-radius: 40px; padding: 24px 28px;
@@ -68,7 +69,7 @@ h2, h3 { font: var(--title); }
 .segments { display: flex; width: max-content; gap: 4px; background: var(--surface2); border-radius: 40px; padding: 4px; }
 .segments .pill { min-height: 64px; background: transparent; }
 .segments .selected { background: var(--surface4); }
-.segments .focused, .segments .pill:focus-visible { background: var(--focus); color: var(--bg); }
+.segments .focused, .segments .pill:focus-visible { background: var(--focus); color: var(--on-focus); box-shadow: inset 0 0 0 4px var(--focus-rim); }
 .source-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
 .source-header .pill { min-height: 64px; }
 .source-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -86,9 +87,9 @@ h2, h3 { font: var(--title); }
 }
 .badge.active { background: var(--plasma-container); color: var(--plasma-text); }
 .badge .small-icon { width: 24px; height: 24px; }
-.source-row.focused, .source-row:focus-visible { background: var(--focus); color: var(--bg); }
+.source-row.focused, .source-row:focus-visible { background: var(--focus); color: var(--on-focus); box-shadow: inset 0 0 0 4px var(--focus-rim); }
 .source-row.focused .badge, .source-row:focus-visible .badge {
-  background: var(--bg); color: var(--focus);
+  background: #0A0A0F4D; color: var(--on-focus);
 }
 .hint { margin-top: 12px; color: var(--secondary); font: var(--caption); }
 .notice { padding: 28px; border-radius: 24px; background: var(--surface1); }
@@ -209,9 +210,9 @@ h2, h3 { font: var(--title); }
     </dl>
   </section>
   <nav class="segments" aria-label="Режим источников">
-    <a href="settings-catalog-tmdb.html" class="pill">Авто</a>
-<a href="settings-catalog-tmdb-direct.html" class="pill selected focused" aria-current="page">Только напрямую</a>
-<a href="settings-catalog-tmdb-chosen.html" class="pill">Выбранный</a>
+    <a href="settings-catalog-tmdb.html" class="pill" style="padding-left:32px;padding-right:32px">Авто</a>
+<a href="settings-catalog-tmdb-direct.html" class="pill selected focused" aria-current="page" style="padding-left:32px;padding-right:32px">Только напрямую</a>
+<a href="settings-catalog-tmdb-chosen.html" class="pill" style="padding-left:32px;padding-right:32px">Выбранный</a>
   </nav>
   <section class="notice" aria-labelledby="direct-title">
     <h3 id="direct-title">Зеркала отключены</h3>
