@@ -13,6 +13,10 @@ class TmdbArtworkTest {
         MediaId.tmdb(MediaType.MOVIE, 1), "Фильм", null, 2026, null, emptyList(), null,
         Artwork("$base/t/p/w342/poster.jpg", "$base/t/p/w1280/backdrop.jpg"))
 
+    @Test fun customPrefixRetainsArtworkWhenStored() {
+        assertEquals("/poster.jpg", tmdbImagePath("https://custom.example/images/w342/poster.jpg"))
+    }
+
     @Test fun legacyFavoritesReadWithoutRewritingAndNewFavoritesStorePaths() {
         val saved = SavedFavorite.of(title())
         assertEquals("/poster.jpg", saved.poster)
@@ -45,10 +49,11 @@ class TmdbArtworkTest {
         val cached = title().storedArtwork()
         assertEquals("https://new.example/root/t/p/w342/poster.jpg", watchNextPoster(cached, "https://new.example/root/t/p/"))
         assertEquals("https://image.tmdb.org/t/p/w342/poster.jpg", watchNextPoster(cached, ""))
+        assertNull(watchNextPoster(cached, null))
         assertEquals("https://new.example/root/t/p/w342/poster.jpg", watchNextPoster(null,
             "https://new.example/root/t/p/", title().artwork.posterUrl, title().id))
-        assertEquals("https://image.tmdb.org/t/p/w342/poster.jpg", watchNextPoster(null,
-            "", title().artwork.posterUrl, title().id))
+        assertNull(watchNextPoster(null,
+            null, title().artwork.posterUrl, title().id))
         assertNull(watchNextPoster(null, "https://new.example"))
     }
 

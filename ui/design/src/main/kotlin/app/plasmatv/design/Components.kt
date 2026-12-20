@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.style.TextAlign
@@ -139,20 +140,22 @@ fun GenreTab(
 @Composable
 fun SegmentedTabs(labels: List<String>, selected: Int, onSelected: (Int) -> Unit, modifier: Modifier = Modifier,
                   containerColor: Color = PlasmaColors.Surface2, itemHeight: Dp = PlasmaSize.Chip,
-                  itemMinWidth: Dp = Dp.Unspecified, inset: Dp = PlasmaSpace.Zero, selectedFocus: FocusRequester? = null) {
+                  itemMinWidth: Dp = Dp.Unspecified, inset: Dp = PlasmaSpace.Zero, selectedFocus: FocusRequester? = null,
+                  downFocus: FocusRequester? = null, horizontalPadding: Dp = PlasmaSpace.x4) {
     Row(modifier.background(containerColor, RoundedCornerShape(50)).padding(inset)) {
         labels.forEachIndexed { index, label ->
             androidx.tv.material3.Button(onClick = { onSelected(index) },
                 modifier = Modifier.height(itemHeight).widthIn(min = itemMinWidth)
+                    .then(if (downFocus == null) Modifier else Modifier.focusProperties { down = downFocus })
                     .then(if (index == selected && selectedFocus != null) Modifier.focusRequester(selectedFocus) else Modifier)
                     .semantics { this.selected = index == selected },
-                contentPadding = PaddingValues(horizontal = PlasmaSpace.x4), scale = ButtonDefaults.scale(focusedScale = 1f),
+                contentPadding = PaddingValues(horizontal = horizontalPadding), scale = ButtonDefaults.scale(focusedScale = 1f),
                 colors = ButtonDefaults.colors(containerColor = if (index == selected) PlasmaColors.Surface4 else Color.Transparent,
                     contentColor = if (index == selected) PlasmaColors.TextPrimary else PlasmaColors.TextSecondary,
                     focusedContainerColor = PlasmaColors.Focus, focusedContentColor = PlasmaColors.Bg)) {
                 Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
                     modifier = if (itemMinWidth == Dp.Unspecified) Modifier
-                        else Modifier.widthIn(min = itemMinWidth - PlasmaSpace.x4 * 2))
+                        else Modifier.widthIn(min = itemMinWidth - horizontalPadding * 2))
             }
         }
     }

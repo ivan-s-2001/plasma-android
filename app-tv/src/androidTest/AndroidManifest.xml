@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <instrumentation android:name="app.plasmatv.tv.playback.CodecProbe" android:targetPackage="app.plasmatv.tv.debug" />
     <instrumentation android:name="app.plasmatv.tv.playback.WatchNextProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.data.services.TmdbImageCacheProbe" android:targetPackage="app.plasmatv.tv.debug" />
     <instrumentation android:name="app.plasmatv.tv.playback.WatchNextReviewProbe" android:targetPackage="app.plasmatv.tv.debug" />
     <instrumentation android:name="app.plasmatv.tv.playback.SoftwareVideoProbe" android:targetPackage="app.plasmatv.tv.debug" />
     <instrumentation android:name="app.plasmatv.tv.playback.ExternalPlayerProbe" android:targetPackage="app.plasmatv.tv.debug" />
@@ -20,6 +21,7 @@
     </application>
     <instrumentation android:name="app.plasmatv.tv.ui.settings.EngineSettingsUiProbe" android:targetPackage="app.plasmatv.tv.debug" />
     <instrumentation android:name="app.plasmatv.tv.ui.settings.SettingsPagesProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.ui.settings.TmdbSourcesProbe" android:targetPackage="app.plasmatv.tv.debug" />
     <instrumentation android:name="app.plasmatv.tv.ui.settings.TorrServerParamsFocusProbe" android:targetPackage="app.plasmatv.tv.debug" />
     <instrumentation android:name="app.plasmatv.tv.ui.settings.SettingsMenuTitleProbe" android:targetPackage="app.plasmatv.tv.debug" />
     <instrumentation android:name="app.plasmatv.tv.ui.settings.SettingFieldValueProbe" android:targetPackage="app.plasmatv.tv.debug" />

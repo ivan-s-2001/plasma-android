@@ -3,6 +3,8 @@ package app.plasmatv.tv.data
 import app.plasmatv.core.catalog.CatalogAdapters
 import app.plasmatv.tv.data.recommendations.RecoStore
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -25,10 +27,12 @@ internal class CatalogCacheReset<Config>(
 ) {
     private val mutex = Mutex()
     private val _revision = AtomicLong(0L)
+    private val _revisions = MutableStateFlow(0L)
     private var lastScope: Pair<Any?, Any>? = null
 
     /** Monotonically incremented on every reset; readers compare against their start revision. */
     val revision: Long get() = _revision.get()
+    val revisions = _revisions.asStateFlow()
 
     /**
      * Records [config] for [profileScope]. When [profileScope] is unchanged and [config] changed
@@ -47,8 +51,9 @@ internal class CatalogCacheReset<Config>(
     }
 
     private suspend fun resetLocked() {
-        _revision.incrementAndGet()
+        val revision = _revision.incrementAndGet()
         catalogs.reset()
+        _revisions.value = revision
         catalogStore.clear()
         clearProfileCaches()
     }

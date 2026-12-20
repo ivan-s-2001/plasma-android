@@ -9,6 +9,7 @@ import app.plasmatv.tv.data.currentArtwork
 import app.plasmatv.tv.data.tmdbImageBase
 import app.plasmatv.tv.data.storedArtwork
 import app.plasmatv.tv.data.AppSettings
+import app.plasmatv.tv.data.tmdbApiCacheSuffix
 import app.plasmatv.tv.data.SearchEndpointSettings
 import app.plasmatv.tv.data.history.WatchedEntity
 import app.plasmatv.tv.data.history.WatchHistory
@@ -209,6 +210,7 @@ class HomeViewModel(container: AppContainer) : ViewModel() {
                                 series = seed.series,
                                 allowStale = true,
                                 expectedLanguage = currentSettings.language,
+                                sourceScope = currentSettings.tmdbApiCacheSuffix(),
                                 isCurrent = { lastContinueConfig == config },
                             ) { container.freshAiringDetails(seed.series, currentSettings) }
                         } catch (e: CancellationException) {

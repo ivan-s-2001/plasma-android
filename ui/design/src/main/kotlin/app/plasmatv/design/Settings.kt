@@ -155,12 +155,13 @@ fun SettingsNavItem(icon: PlasmaIcon, title: String, selected: Boolean, onClick:
  * page, where the parent is tertiary (`#8A889C` in the mockups) and the current screen primary.
  */
 @Composable
-fun SettingsPageTitle(title: String, modifier: Modifier = Modifier, parent: String? = null) {
+fun SettingsPageTitle(title: String, modifier: Modifier = Modifier, parent: String? = null,
+                      bottomGap: Dp = PlasmaSpace.x1) {
     val text = if (parent == null) AnnotatedString(title) else buildAnnotatedString {
         withStyle(SpanStyle(color = PlasmaColors.TextTertiary)) { append(parent); append(" › ") }
         append(title)
     }
-    Text(text, style = MaterialTheme.typography.titleLarge, modifier = modifier.padding(bottom = PlasmaSpace.x1))
+    Text(text, style = MaterialTheme.typography.titleLarge, modifier = modifier.padding(bottom = bottomGap))
 }
 
 /** A settings page: its H2, then the rows one [PlasmaSpace.SettingsGap] apart. Every page of the section list starts this way. */
@@ -237,10 +238,13 @@ fun SettingRow(label: String, value: String?, onClick: () -> Unit, modifier: Mod
                icon: PlasmaIcon? = null, enabled: Boolean = true, height: androidx.compose.ui.unit.Dp = LocalSettingRowHeight.current,
                /** `Int.MAX_VALUE` for a user-given name that must stay readable in full. */
                valueMaxLines: Int = 2,
+               labelMaxLines: Int = Int.MAX_VALUE,
+               horizontalPadding: Dp = PlasmaSpace.x4,
+               labelAsCaption: Boolean = false,
                trailing: (@Composable () -> Unit)? = null) {
     Button(onClick = onClick, enabled = enabled,
         modifier = modifier.fillMaxWidth().heightIn(min = height).plasmaFocus(rowShape, 1f),
-        shape = ButtonDefaults.shape(rowShape), contentPadding = PaddingValues(horizontal = PlasmaSpace.x4,
+        shape = ButtonDefaults.shape(rowShape), contentPadding = PaddingValues(horizontal = horizontalPadding,
             vertical = settingRowPadding(height)),
         scale = ButtonDefaults.scale(focusedScale = 1f),
         colors = ButtonDefaults.colors(containerColor = PlasmaColors.Surface2, contentColor = PlasmaColors.TextPrimary,
@@ -249,9 +253,12 @@ fun SettingRow(label: String, value: String?, onClick: () -> Unit, modifier: Mod
         icon?.let { PlasmaIconImage(it); Spacer(Modifier.width(PlasmaSpace.x4)) }
         // The text column fills the room inside the padding, so a label without a value is centred, not pressed to the top.
         Column(Modifier.weight(1f).heightIn(min = settingRowLabelMinHeight(height)), verticalArrangement = Arrangement.Center) {
-            Text(label, style = MaterialTheme.typography.titleMedium)
-            value?.let { Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = valueMaxLines, overflow = TextOverflow.Ellipsis,
-                color = LocalContentColor.current.copy(alpha = .72f)) }
+            Text(label, style = if (labelAsCaption) MaterialTheme.typography.bodySmall else MaterialTheme.typography.titleMedium,
+                color = if (labelAsCaption) LocalContentColor.current.copy(alpha = .72f) else LocalContentColor.current,
+                maxLines = labelMaxLines, overflow = TextOverflow.Ellipsis)
+            value?.let { Text(it, style = if (labelAsCaption) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+                maxLines = valueMaxLines, overflow = TextOverflow.Ellipsis,
+                color = if (labelAsCaption) LocalContentColor.current else LocalContentColor.current.copy(alpha = .72f)) }
         }
         Spacer(Modifier.width(PlasmaSpace.x3))
         if (trailing != null) trailing() else PlasmaIconImage(PlasmaIcon.Chevron)

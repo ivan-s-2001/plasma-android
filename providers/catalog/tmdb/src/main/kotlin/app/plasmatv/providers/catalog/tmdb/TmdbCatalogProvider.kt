@@ -48,49 +48,98 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 /**
+ * How the requests of one TMDB kind (API or images) choose hosts (owner feedback 2026-12-20,
+ * docs/32-search-plan.md): [AUTO] fails over across the candidates like JacRed, [DIRECT] uses only
+ * the TMDB host and shows its error instead of switching to mirrors, [CHOSEN] uses exactly one host
+ * with no failover.
+ */
+enum class TmdbSourceMode { AUTO, DIRECT, CHOSEN }
+
+/**
  * TMDB endpoint settings. [credential] (v3 key or v4 token) is a secret, excluded from [toString].
- * API and image base URLs are separate ordered candidate lists (owner 2026-12-19): the user's custom
- * API URL comes first, then the manifest order; images use the manifest image list only, never the API
- * proxy host (research tmdb-proxies §9: `apitmdb.*` does not serve `/t/p/`). A legacy single [proxyUrl]
- * migrates into the first API candidate. The key is only ever sent to the selected API host.
+ * API and image base URLs are separate ordered candidate lists (owner 2026-12-19), chosen per
+ * [TmdbSourceMode] (owner 2026-12-20): in AUTO the user's custom API URL comes first, then the
+ * manifest order (its first entry is the direct TMDB host), then the default host; images add the
+ * user's custom image URL first and never take the API proxy host (research tmdb-proxies §9:
+ * `apitmdb.*` does not serve `/t/p/`). DIRECT keeps only the TMDB host; CHOSEN keeps exactly the
+ * chosen HTTPS endpoint while it belongs to the corresponding source list. The legacy single
+ * [proxyUrl] migrates into the first API candidate. The key is only ever sent to an API host.
  */
 class TmdbConfig(
     val credential: String,
     val language: String = "ru-RU",
     val region: String = DEFAULT_REGION,
     proxyUrl: String = "",
-    apiHosts: List<HttpUrl> = emptyList(),
-    imageHosts: List<HttpUrl> = emptyList(),
+    private val apiHosts: List<HttpUrl> = emptyList(),
+    private val imageHosts: List<HttpUrl> = emptyList(),
+    val apiMode: TmdbSourceMode = TmdbSourceMode.AUTO,
+    val imageMode: TmdbSourceMode = TmdbSourceMode.AUTO,
+    imageUrl: String = "",
+    val chosenApiHost: String = "",
+    val chosenImageHost: String = "",
+    /** Test seam: the host of DIRECT mode; production never overrides the real TMDB endpoint. */
+    directApiHost: HttpUrl = DEFAULT_API,
+    directImageHost: HttpUrl = DEFAULT_IMAGE,
+    customDataUrls: List<String> = emptyList(),
+    customImageUrls: List<String> = emptyList(),
 ) {
-    /** Ordered API base candidates: user proxy first, then manifest hosts; the default host last. */
+    /** Ordered API base candidates for [apiMode]. */
     val apiCandidates: List<HttpUrl>
-    /** Ordered image base candidates: manifest hosts, or the default host when the manifest has none. */
+    /** Ordered image base candidates for [imageMode]; the key never reaches them. */
     val imageCandidates: List<HttpUrl>
 
-    val customApiBase: HttpUrl?
+    val customApiBases: List<HttpUrl>
+    val customImageBases: List<HttpUrl>
+    val customApiBase: HttpUrl? get() = customApiBases.firstOrNull()
+    val customImageBase: HttpUrl? get() = customImageBases.firstOrNull()
 
     init {
-        val proxy = proxyUrl.trim().takeIf { it.isNotEmpty() }?.toHttpUrlOrNull()
-            ?.takeIf { it.isHttps }
-            ?.newBuilder()?.username("")?.password("")?.query(null)?.fragment(null)?.build()
-        val imageHostNames = imageHosts.map { it.host }.toSet() + DEFAULT_IMAGE.host
-        customApiBase = proxy?.takeUnless { it.host in imageHostNames }?.let { proxyBase(it, "3/") }
-        apiCandidates = buildList {
-            if (customApiBase != null) add(customApiBase)
-            addAll(apiHosts)
-            if (isEmpty()) add(DEFAULT_API)
+        val apiHostNames = apiHosts.map { it.host }.toSet() + DEFAULT_API.host
+        customImageBases = (listOf(imageUrl) + customImageUrls).mapNotNull(::cleanBase)
+            .filterNot { it.host in apiHostNames }.distinct()
+        val imageHostNames = imageHosts.map { it.host }.toSet() + DEFAULT_IMAGE.host +
+            customImageBases.map { it.host }
+        customApiBases = (listOf(proxyUrl) + customDataUrls).mapNotNull(::cleanBase)
+            .filterNot { it.host in imageHostNames }.map { normalizeApiBase(it) }.distinct()
+
+        apiCandidates = when (apiMode) {
+            TmdbSourceMode.DIRECT -> listOf(directApiHost)
+            TmdbSourceMode.CHOSEN -> listOfNotNull(cleanBase(chosenApiHost)?.takeIf {
+                it.host !in imageHostNames && (it == DEFAULT_API || it in customApiBases || it in apiHosts)
+            })
+            TmdbSourceMode.AUTO -> autoApi()
         }.distinct()
-        imageCandidates = imageHosts.ifEmpty { listOf(DEFAULT_IMAGE) }.distinct()
+        imageCandidates = when (imageMode) {
+            TmdbSourceMode.DIRECT -> listOf(directImageHost)
+            TmdbSourceMode.CHOSEN -> listOfNotNull(cleanBase(chosenImageHost)?.takeIf {
+                it.host !in apiHostNames && (it == DEFAULT_IMAGE || it in customImageBases || it in imageHosts)
+            })
+            TmdbSourceMode.AUTO -> autoImage()
+        }.distinct()
     }
+
+    /** The AUTO order, unchanged from before the modes (owner 2026-12-20): user proxy, manifest, default. */
+    private fun autoApi(): List<HttpUrl> = buildList {
+        addAll(customApiBases)
+        addAll(apiHosts)
+        if (isEmpty()) add(DEFAULT_API)
+    }
+
+    /** The AUTO image order: the custom image URL first, then the manifest hosts, then the default. */
+    private fun autoImage(): List<HttpUrl> = buildList {
+        addAll(customImageBases)
+        addAll(imageHosts)
+        if (isEmpty()) add(DEFAULT_IMAGE)
+    }
+
+    /** HTTPS only, no user info, query or fragment — the same cleaning for the proxy and the image URL. */
+    private fun cleanBase(raw: String): HttpUrl? = raw.trim().takeIf { it.isNotEmpty() }
+        ?.toHttpUrlOrNull()?.takeIf { it.isHttps }
+        ?.newBuilder()?.username("")?.password("")?.query(null)?.fragment(null)?.build()
 
     /** The first API candidate: the host a request starts with before any failover. */
     val apiBaseUrl: HttpUrl get() = apiCandidates.first()
     val imageBaseUrl: HttpUrl get() = imageCandidates.first()
-
-    private fun proxyBase(url: HttpUrl, suffix: String): HttpUrl =
-        if (url.pathSegments.lastOrNull { it.isNotEmpty() } == "3") {
-            if (url.encodedPath.endsWith('/')) url else url.newBuilder().addPathSegment("").build()
-        } else (url.toString().trimEnd('/') + "/" + suffix).toHttpUrl()
 
     /** v4 read access tokens are JWTs; v3 keys are 32 hex characters. */
     internal val isBearer: Boolean get() = credential.startsWith("eyJ")
@@ -100,10 +149,15 @@ class TmdbConfig(
         const val DEFAULT_REGION = "RU"
         val DEFAULT_API: HttpUrl = "https://api.themoviedb.org/3/".toHttpUrl()
         val DEFAULT_IMAGE: HttpUrl = "https://image.tmdb.org/t/p/".toHttpUrl()
+
+        fun normalizeApiBase(url: HttpUrl): HttpUrl =
+            if (url.pathSegments.lastOrNull { it.isNotEmpty() } == "3") {
+                if (url.encodedPath.endsWith('/')) url else url.newBuilder().addPathSegment("").build()
+            } else (url.toString().trimEnd('/') + "/3/").toHttpUrl()
     }
 
     override fun toString(): String =
-        "TmdbConfig(apiHosts=${apiCandidates.joinToString { it.host }}, imageHosts=${imageCandidates.joinToString { it.host }}, language=$language, credential=<redacted>)"
+        "TmdbConfig(apiMode=$apiMode, apiHosts=${apiCandidates.joinToString { it.host }}, imageMode=$imageMode, imageHosts=${imageCandidates.joinToString { it.host }}, language=$language, credential=<redacted>)"
 }
 
 /**
@@ -125,6 +179,9 @@ class TmdbCatalogProvider(
 ) : DeferredCollectionCatalog, RelatedTitlesSource, CollectionSource {
 
     override val capabilities = setOf(CatalogCapability.DISCOVER, CatalogCapability.GENRES, CatalogCapability.EPISODES, CatalogCapability.SUBGENRES)
+
+    private val usedRoute = kotlinx.coroutines.flow.MutableStateFlow<HttpUrl?>(null)
+    val lastRequestedRoute: kotlinx.coroutines.flow.StateFlow<HttpUrl?> = usedRoute
 
     private val client = tmdbApiClient(client)
     private val genreLock = Mutex()
@@ -422,8 +479,11 @@ class TmdbCatalogProvider(
     private fun rating(average: Double?, votes: Int?): Rating? =
         if (average != null && average > 0 && (votes ?: 0) > 0) Rating("TMDB", average, votes) else null
 
-    internal fun image(path: String?, size: String): String? =
-        path?.takeIf { it.startsWith("/") }?.let { config.imageBaseUrl.newBuilder().addPathSegment(size).addPathSegment(it.drop(1)).build().toString() }
+    internal fun image(path: String?, size: String): String? {
+        val base = config.imageCandidates.firstOrNull() ?: return null
+        return path?.takeIf { it.startsWith("/") }
+            ?.let { base.newBuilder().addPathSegment(size).addPathSegment(it.drop(1)).build().toString() }
+    }
 
     private fun requireTmdb(id: MediaId): String {
         if (id.namespace != MediaId.TMDB) throw CatalogException(CatalogError.NotFound)
@@ -441,17 +501,25 @@ class TmdbCatalogProvider(
     }
 
     /**
-     * Tries the API candidates in order with JacRed-style failover ([TmdbHostFailover]): a paused host is
-     * skipped, a legitimate 404/401 is passed through, other failures pause the host and move on. The
-     * credential goes only to the tried API host; image hosts are never used here.
+     * Tries the API candidates with JacRed-style failover ([TmdbHostFailover]): in AUTO a paused host is
+     * skipped, a legitimate 404/401 is passed through, other failures pause the host and move on.
+     * DIRECT and CHOSEN carry exactly one host (owner 2026-12-20): it is always tried and its error is
+     * shown, never failed over to a mirror. The credential goes only to the tried API host; image hosts
+     * are never used here.
      */
     private suspend fun <T> getWithFailover(path: String, strategy: DeserializationStrategy<T>, params: HttpUrl.Builder.() -> Unit = {}): T {
         if (config.credential.isBlank()) throw CatalogException(CatalogError.NotConfigured)
         val elapsed = { TimeUnit.NANOSECONDS.toMillis(System.nanoTime()) }
         var last: CatalogException? = null
+        if (config.apiMode != TmdbSourceMode.AUTO) {
+            val host = config.apiCandidates.singleOrNull() ?: throw CatalogException(CatalogError.NotConfigured)
+            usedRoute.value = host
+            return get(apiUrl(host, path, params), strategy)
+        }
         val winner = raceHosts(config.apiCandidates.filterNot(failover::isPaused),
             elapsed() + FailoverTiming.SEARCH_LIMIT_MS, elapsed,
             attempt = { host ->
+                usedRoute.value = host
                 try {
                     Result.success(get(apiUrl(host, path, params), strategy))
                 } catch (e: CatalogException) {
@@ -471,7 +539,10 @@ class TmdbCatalogProvider(
                 }
             }
         }
-        if (winner != null) return winner.second.getOrThrow()
+        if (winner != null) {
+            usedRoute.value = winner.first
+            return winner.second.getOrThrow()
+        }
         throw last ?: CatalogException(CatalogError.Unreachable)
     }
 

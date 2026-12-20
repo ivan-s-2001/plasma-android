@@ -133,7 +133,7 @@ val yandexClientId = oauthConfig("PLASMA_YANDEX_CLIENT_ID", "plasma.yandexClient
 val yandexClientSecret = oauthConfig("PLASMA_YANDEX_CLIENT_SECRET", "plasma.yandexClientSecret")
 
 // The only place to change for a release (tools/release.py reads this line). The tag is v<appVersion>.
-val appVersion = "1.1.0"
+val appVersion = "1.1.1"
 // 1.0.0 -> 10000, 1.2.3 -> 10203: Android refuses an update whose code is lower than the installed one.
 val appVersionCode = appVersion.split(".").map(String::toInt).let { (major, minor, patch) ->
     require(minor < 100 && patch < 100) { "minor and patch must stay below 100: $appVersion" }

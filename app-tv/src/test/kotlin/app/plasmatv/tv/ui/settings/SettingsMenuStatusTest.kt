@@ -3,7 +3,6 @@ package app.plasmatv.tv.ui.settings
 import app.plasmatv.design.StatusLevel
 import app.plasmatv.tv.R
 import app.plasmatv.tv.data.AppSettings
-import app.plasmatv.tv.data.TmdbCredentials
 import java.io.File
 import java.time.LocalTime
 import javax.xml.parsers.DocumentBuilderFactory
@@ -16,11 +15,10 @@ import org.junit.Test
 /** A59-P2 2: the section list says how many profiles there are and in which state each section is (`settings.html`: «3», «● Подключён», «● Включена»). */
 class SettingsMenuStatusTest {
     private val settings = AppSettings("", "", emptyMap(), "", "", "", "")
-    private val credentials = TmdbCredentials("app-key")
     private val text: (Int) -> String = { "#$it" }
 
     private fun status(section: Section, s: AppSettings = settings, probe: Probe = Probe.NotConfigured, profiles: Int = 1) =
-        menuStatus(section, s, probe, credentials, profiles, text)
+        menuStatus(section, s, probe, "TMDB", profiles, text)
 
     @Test fun `profiles show their count without a dot`() {
         assertEquals("3" to null, status(Section.PROFILES, profiles = 3))
@@ -43,11 +41,8 @@ class SettingsMenuStatusTest {
         assertEquals("#${R.string.torrent_engine_embedded}" to null, status(Section.TORRSERVER, settings, Probe.Checking))
     }
 
-    @Test fun `catalog says whose key works`() {
-        assertEquals("#${R.string.settings_status_key_app}" to null, status(Section.CATALOG))
-        assertEquals("#${R.string.settings_status_key_own}" to null, status(Section.CATALOG, settings.copy(tmdbKey = "k")))
-        val none = menuStatus(Section.CATALOG, settings, Probe.NotConfigured, TmdbCredentials(""), 1, text)
-        assertEquals("#${R.string.settings_status_key_missing}" to StatusLevel.Error, none)
+    @Test fun `catalog names the current provider`() {
+        assertEquals("TMDB" to null, status(Section.CATALOG))
     }
 
     @Test fun `sync row uses its own words and levels`() {

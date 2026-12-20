@@ -5,6 +5,7 @@ import app.plasmatv.core.model.media.MediaDetails
 import app.plasmatv.core.model.media.MediaId
 import app.plasmatv.core.model.media.MediaSummary
 import app.plasmatv.tv.data.AppSettings
+import app.plasmatv.tv.data.tmdbApiCacheSuffix
 import app.plasmatv.tv.data.profile.WatchNextUpdates
 import app.plasmatv.tv.data.recommendations.SeriesAiringCache
 import java.time.LocalDate
@@ -34,11 +35,12 @@ internal fun watchNextUpdatesFor(
                 series = media,
                 allowStale = false,
                 expectedLanguage = config.language,
+                sourceScope = config.tmdbApiCacheSuffix(),
                 isCurrent = isCurrent,
             ) { loadFreshAiring(media) }
         }
     },
     loadDescription = loadDescription,
     today = today,
-    cachedAiring = { media -> airingCache.peek(media, expectedLanguage = config.language) },
+    cachedAiring = { media -> airingCache.peek(media, expectedLanguage = config.language, sourceScope = config.tmdbApiCacheSuffix()) },
 )

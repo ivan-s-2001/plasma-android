@@ -1,6 +1,8 @@
 package app.plasmatv.tv.data
 
 import android.content.Context
+import app.plasmatv.providers.catalog.tmdb.TmdbSourceMode
+import app.plasmatv.providers.catalog.tmdb.TmdbConfig
 import androidx.annotation.StringRes
 import androidx.room.withTransaction
 import app.plasmatv.core.model.profile.ProfileId
@@ -158,6 +160,9 @@ object SettingKeys {
 
     val REMOTE_ENABLED = SettingDefinition("remote.enabled", SettingScope.DEVICE)
     val TMDB_PROXY_URL = SettingDefinition("tmdb.proxyUrl", SettingScope.SHARED, address = true)
+    /** Legacy address read by migration. Phone clients still edit the single legacy data URL. */
+    val TMDB_IMAGE_URL = SettingDefinition("tmdb.imageUrl", SettingScope.SHARED, address = true)
+    val TMDB_SOURCES = SettingDefinition(TMDB_SOURCES_KEY, SettingScope.SHARED, type = SettingType.JSON)
     val TMDB_KEY = SettingDefinition("tmdb.credential", SettingScope.DEVICE, secret = true)
     val CATALOG_ADAPTER = SettingDefinition("catalog.adapter", SettingScope.DEVICE)
     val LAST_SEARCH_ADAPTER = SettingDefinition("search.lastAdapter", SettingScope.DEVICE)
@@ -202,7 +207,7 @@ object SettingKeys {
     val RECO = listOf(RECO_USE_HISTORY, RECO_RESET_AT)
 
     val ADDRESSES = listOf(TORRSERVER_URL)
-    val ALL = listOf(PLASMA_URL, PLASMA_NAME, PLASMA_PASSWORD, PLASMA_TOKEN, PLASMA_DEVICE_NAME, PLASMA_DEVICE_URL, PLASMA_DEVICE_SERVER_NAME, ENGINE_MODE, ENGINE_PORT, ENGINE_MAPPING, ENGINE_CACHE, ENGINE_PROFILE, ENGINE_UPLOAD, RECENT_SEARCHES, REDUCED_MOTION, SCREENSAVER_MINUTES, TMDB_KEY, TMDB_PROXY_URL, CATALOG_ADAPTER, LAST_SEARCH_ADAPTER,
+    val ALL = listOf(PLASMA_URL, PLASMA_NAME, PLASMA_PASSWORD, PLASMA_TOKEN, PLASMA_DEVICE_NAME, PLASMA_DEVICE_URL, PLASMA_DEVICE_SERVER_NAME, ENGINE_MODE, ENGINE_PORT, ENGINE_MAPPING, ENGINE_CACHE, ENGINE_PROFILE, ENGINE_UPLOAD, RECENT_SEARCHES, REDUCED_MOTION, SCREENSAVER_MINUTES, TMDB_KEY, TMDB_PROXY_URL, TMDB_IMAGE_URL, TMDB_SOURCES, CATALOG_ADAPTER, LAST_SEARCH_ADAPTER,
         SEARCH_SERVERS, JACRED.url, JACRED.apiKey, JACKETT.url, JACKETT.apiKey, TORRSERVER_URL, TORRSERVER_USER, TORRSERVER_PASSWORD,
         PLAYER_PACKAGE, NEXT_EPISODE_AUTO_PLAY, POSTER_WATCH_STATUS, FRAME_RATE_AUTO, BUFFER_CUSTOM, BUFFER_MIN, BUFFER_MAX, BUFFER_START,
         BUFFER_REBUFFER, BUFFER_BACK, BUFFER_TARGET, REMOTE_ENABLED) + AUTOPICK + RECO + LANGUAGE
@@ -244,7 +249,6 @@ data class AppSettings(
     val nextEpisodeAutoPlay: Boolean = true,
     val posterWatchStatus: Boolean = true,
     val searchServers: SearchServerSettings = SearchServerSettings(),
-    val tmdbProxyUrl: String = "",
     val serviceManifest: app.plasmatv.tv.data.services.ServiceManifest? = null,
     val plasmaSyncUrl: String = "",
     val plasmaSyncName: String? = null,
@@ -258,7 +262,10 @@ data class AppSettings(
     val enginePortMapping: Boolean = true,
     val engine: EngineSettings = EngineSettings(),
     val buffer: PlayerBuffer = PlayerBuffer(),
+    internal val tmdbSources: TmdbSources = TmdbSources(),
 ) {
+    val tmdbProxyUrl: String get() = tmdbSources.legacyDataUrl
+
     override fun toString(): String =
         "AppSettings(catalog=$catalogAdapter, search=${searchEndpoints.keys}, secrets=<redacted>)"
 
@@ -378,6 +385,20 @@ class SettingsRepository(
         secretChange: Pair<SearchServerId, String?>? = null,
     ) = withContext(ioDispatcher) { searchStorage.updateSettings(update, secretChange) }
 
+    internal suspend fun updateTmdbSources(update: (TmdbSources) -> TmdbSources) =
+        withContext(ioDispatcher) {
+            database.withTransaction { writeTmdbSources(update) }
+        }
+
+    private suspend fun writeTmdbSources(update: (TmdbSources) -> TmdbSources) {
+        val sourceAddress = Address("settings", SettingKeys.TMDB_SOURCES.name)
+        val records = shared.core.nonProgressRecords()
+        val prefs = store.data.first()
+        val current = readProfileSettings(prefs, records, null).tmdbSources
+        val next = update(current)
+        if (next != current) shared.core.change(sourceAddress, encodeTmdbSources(next))
+    }
+
     /** Validated remote writes capture the profile before suspending; never redirect to a new profile. */
     internal suspend fun setRemote(values: Map<SettingDefinition, String>, id: ProfileId?) = withContext(ioDispatcher) {
         require(SettingKeys.PLASMA_PASSWORD !in values && SettingKeys.PLASMA_TOKEN !in values)
@@ -386,7 +407,10 @@ class SettingsRepository(
         }
         val passwordAddress = values[SettingKeys.TORRSERVER_URL] ?: current().torrServerUrl
         require(values.keys.all { it.remoteWritable })
-        val sharedValues = values.filterKeys { it.scope == SettingScope.SHARED }.map { (def, value) ->
+        val tmdbProxy = values[SettingKeys.TMDB_PROXY_URL]?.let {
+            requireNotNull(cleanTmdbProxy(it)) { "Invalid TMDB proxy address" }
+        }
+        val sharedValues = values.filterKeys { it.scope == SettingScope.SHARED && it != SettingKeys.TMDB_PROXY_URL }.map { (def, value) ->
             Address(if (def.name in SharedSchema.profileSettings) profileSection(checkNotNull(id).value, "settings") else "settings", def.name) to sharedValue(def, value)
         }.toMap()
         // Prepare all encryption and parsing before either store is touched.
@@ -395,6 +419,7 @@ class SettingsRepository(
         }
         withContext(kotlinx.coroutines.NonCancellable) {
         database.withTransaction {
+            if (tmdbProxy != null) writeTmdbSources { it.withLegacyDataUrl(tmdbProxy) }
             shared.core.changeAll(sharedValues.filterValues { it != null })
             shared.core.changeAll(sharedValues.filterValues { it == null }, delete = true)
         }
@@ -432,7 +457,7 @@ class SettingsRepository(
         /** The full local address (with its credentials) is used while it matches the shared, stripped one. */
         fun address(def: SettingDefinition): String {
             val local = plain(def)
-            val remote = sharedValues[def.name]?.jsonPrimitive?.contentOrNull ?: return local
+            val remote = (sharedValues[def.name] as? JsonPrimitive)?.contentOrNull ?: return local
             return if (local.isNotEmpty() && sharedAddress(local) == remote) local else remote
         }
         val passwordKey = stringPreferencesKey(SettingKeys.TORRSERVER_PASSWORD.name)
@@ -546,18 +571,28 @@ class SettingsRepository(
     /** Main-safe, atomic update: encryption failure leaves the previous settings unchanged. */
     suspend fun setAll(values: Map<SettingDefinition, String>) = withContext(ioDispatcher) {
         require(SettingKeys.PLASMA_PASSWORD !in values && SettingKeys.PLASMA_TOKEN !in values && SettingKeys.PLASMA_NAME !in values)
+        require(SettingKeys.TMDB_SOURCES !in values) { "Use updateTmdbSources for the source list" }
         val values = values.mapValues { (def, value) ->
             if (def == SettingKeys.PLASMA_URL) requireNotNull(cleanPlasmaSyncAddress(value)) else value
         }
         val passwordAddress = values[SettingKeys.TORRSERVER_URL] ?: current().torrServerUrl
         val normalized = values.mapValues { (def, value) ->
-            if (def == SettingKeys.TMDB_PROXY_URL) requireNotNull(cleanTmdbProxy(value)) { "Invalid TMDB proxy address" }
-            else value
+            when (def) {
+                SettingKeys.TMDB_PROXY_URL -> requireNotNull(cleanTmdbProxy(value)) { "Invalid TMDB proxy address" }
+                SettingKeys.TMDB_IMAGE_URL -> requireNotNull(cleanTmdbProxy(value)) { "Invalid TMDB image address" }
+                else -> value
+            }
         }
         require(values.keys.all { it in SettingKeys.ALL })
         val search = normalized.filterKeys(searchStorage::handles)
         if (search.isNotEmpty()) searchStorage.updateLegacyEditors(search)
-        val other = normalized - search.keys
+        val legacyTmdb = normalized.filterKeys { it == SettingKeys.TMDB_PROXY_URL || it == SettingKeys.TMDB_IMAGE_URL }
+        if (legacyTmdb.isNotEmpty()) updateTmdbSources { settings ->
+            legacyTmdb.entries.fold(settings) { current, (def, address) ->
+                current.withLegacyUrl(if (def == SettingKeys.TMDB_PROXY_URL) TmdbKind.DATA else TmdbKind.IMAGE, address)
+            }
+        }
+        val other = normalized - search.keys - legacyTmdb.keys
         if (other.isEmpty()) return@withContext
         val id = profile.id.value
         val common = other.filterKeys { it.scope == SettingScope.SHARED }
@@ -585,7 +620,13 @@ class SettingsRepository(
 
 /** Relevant TMDB inputs; do not log this key (it includes the credential). */
 internal fun tmdbConfigurationKey(settings: AppSettings, credential: String) =
-    listOf(credential, settings.language, settings.tmdbProxyUrl, settings.serviceManifest)
+    listOf(credential, settings.language, settings.tmdbSources, settings.serviceManifest)
+
+internal fun AppSettings.tmdbApiCacheSuffix(): String =
+    when (tmdbSources.mode) {
+        TmdbSourceMode.AUTO -> ""
+        else -> "/${tmdbSources.mode.name}/${tmdbConfigFrom(this, "").apiCandidates.singleOrNull()?.toString().orEmpty()}"
+    }
 
 internal fun sharedSettingsValues(records: List<Event>, id: ProfileId?): Map<String, JsonElement?> {
     val common = records.filter { it.address.section == "settings" && it.profileSection() == null && it.action == "put" }
@@ -612,7 +653,7 @@ internal fun readProfileSettings(
     fun secret(def: SettingDefinition) = prefs[stringPreferencesKey(def.name)]?.let(decrypt).orEmpty()
     fun address(def: SettingDefinition): String {
         val local = plain(def)
-        val remote = sharedValues[def.name]?.jsonPrimitive?.contentOrNull ?: return local
+        val remote = (sharedValues[def.name] as? JsonPrimitive)?.contentOrNull ?: return local
         return if (local.isNotEmpty() && sharedAddress(local) == remote) local else remote
     }
     val plasmaUrl = cleanPlasmaSyncAddress(
@@ -640,7 +681,8 @@ internal fun readProfileSettings(
         plasmaSyncDeviceName = plain(SettingKeys.PLASMA_DEVICE_NAME).takeIf { it.isNotBlank() },
         plasmaSyncDeviceUrl = cleanPlasmaSyncAddress(plain(SettingKeys.PLASMA_DEVICE_URL), resolveHttp = false).orEmpty(),
         plasmaSyncDeviceServerName = cleanPlasmaSyncName(plain(SettingKeys.PLASMA_DEVICE_SERVER_NAME)),
-        tmdbProxyUrl = cleanTmdbProxy(address(SettingKeys.TMDB_PROXY_URL)).orEmpty(),
+        tmdbSources = readTmdbSources(sharedValues[TMDB_SOURCES_KEY],
+            address(SettingKeys.TMDB_PROXY_URL), address(SettingKeys.TMDB_IMAGE_URL)),
         catalogAdapter = plain(SettingKeys.CATALOG_ADAPTER),
         searchEndpoints = legacySearchEndpoints,
         searchServers = searchServers,

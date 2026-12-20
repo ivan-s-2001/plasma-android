@@ -3,6 +3,10 @@ package app.plasmatv.tv.data
 import app.plasmatv.core.model.media.Artwork
 import app.plasmatv.core.model.media.MediaId
 import app.plasmatv.core.model.media.MediaSummary
+import app.plasmatv.providers.catalog.tmdb.TmdbConfig
+import app.plasmatv.providers.catalog.tmdb.TmdbSourceMode
+import app.plasmatv.tv.data.services.TmdbImageRouting
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** Canonical TMDB path, including a leading slash; legacy bases and sizes are discarded on read. */
@@ -10,15 +14,32 @@ internal fun tmdbImagePath(value: String?): String? {
     if (value == null) return null
     val url = value.toHttpUrlOrNull() ?: return value
     val tail = url.encodedPath.substringAfterLast("/t/p/", "")
-    return if (tail.contains('/')) "/" + tail.substringAfter('/') else null
+    if (tail.contains('/')) return "/" + tail.substringAfter('/')
+    // Custom bases may use any prefix; Plasma appends a size and a single filename.
+    return url.encodedPathSegments.takeLast(2).takeIf { it.size == 2 && it[0] in tmdbSizes }
+        ?.let { "/" + it[1] }
 }
 
-internal val AppSettings.tmdbImageBase: String
-    get() = serviceManifest?.tmdbImage?.firstOrNull()?.url.orEmpty()
+private val tmdbSizes = setOf("w342", "w1280", "w300", "w500")
 
-internal fun tmdbImageUrl(value: String?, imageBase: String, size: String): String? {
+internal fun tmdbImageCandidates(s: AppSettings): List<HttpUrl> = tmdbConfigFrom(s, "").imageCandidates
+
+internal fun tmdbImageKnownBases(s: AppSettings): List<HttpUrl> =
+    (listOf(TmdbConfig.DEFAULT_IMAGE) + s.serviceManifest?.tmdbImage?.mapNotNull { it.url.toHttpUrlOrNull() }.orEmpty() +
+        s.tmdbSources.customSources.filter { it.kind == TmdbKind.IMAGE }.map { it.kind.base(it.baseUrl) }).distinct()
+
+internal fun tmdbImageRouting(s: AppSettings): TmdbImageRouting {
+    val config = tmdbConfigFrom(s, "")
+    return TmdbImageRouting(config.imageCandidates, tmdbImageKnownBases(s), s.tmdbSources.mode == TmdbSourceMode.AUTO, s.tmdbSources)
+}
+
+internal val AppSettings.tmdbImageBase: String?
+    get() = tmdbImageCandidates(this).firstOrNull()?.toString()
+
+internal fun tmdbImageUrl(value: String?, imageBase: String?, size: String): String? {
     val path = tmdbImagePath(value) ?: return null
-    val base = imageBase.toHttpUrlOrNull()?.takeIf { it.isHttps }?.toString() ?: "https://image.tmdb.org/t/p/"
+    if (imageBase == null) return null
+    val base = imageBase.toHttpUrlOrNull()?.takeIf { it.isHttps }?.toString() ?: TmdbConfig.DEFAULT_IMAGE.toString()
     return base.trimEnd('/') + "/" + size + path
 }
 
@@ -26,5 +47,5 @@ internal fun tmdbImageUrl(value: String?, imageBase: String, size: String): Stri
 internal fun MediaSummary.storedArtwork(): MediaSummary = if (id.namespace != MediaId.TMDB) this else
     copy(artwork = Artwork(tmdbImagePath(artwork.posterUrl), tmdbImagePath(artwork.backdropUrl)))
 
-internal fun MediaSummary.currentArtwork(imageBase: String): MediaSummary = if (id.namespace != MediaId.TMDB) this else
+internal fun MediaSummary.currentArtwork(imageBase: String?): MediaSummary = if (id.namespace != MediaId.TMDB) this else
     copy(artwork = Artwork(tmdbImageUrl(artwork.posterUrl, imageBase, "w342"), tmdbImageUrl(artwork.backdropUrl, imageBase, "w1280")))

@@ -12,6 +12,14 @@
     <string name="tmdb_proxy_api_hosts">Зеркала API</string>
     <string name="tmdb_proxy_image_hosts">Зеркала изображений</string>
     <string name="tmdb_proxy_manifest">манифест</string>
+    <string name="tmdb_source_direct">Только напрямую</string>
+    <string name="tmdb_source_chosen">Выбранный</string>
+    <string name="tmdb_source_chosen_badge">Выбран</string>
+    <string name="tmdb_source_pick">Выберите источник</string>
+    <string name="tmdb_source_direct_notice">При сбое приложение покажет ошибку и не сменит источник.</string>
+    <string name="tmdb_source_chosen_notice">OK — выбрать источник для его вида. Долгое OK на своём — действия.</string>
+    <string name="tmdb_image_url">URL изображений</string>
+    <string name="tmdb_image_key_notice">Изображения идут напрямую; ключ TMDB туда не отправляется</string>
     <string name="tmdb_attribution">Данные о фильмах и сериалах предоставлены TMDB. Этот продукт использует TMDB API, но не одобрен и не сертифицирован TMDB.</string>
     <string name="skip_intro">Пропустить заставку</string>
     <!-- Setting options on the phone, worded as in the TV settings screen. -->
@@ -62,7 +70,7 @@
     <string name="remote_close">Закрыть</string>
     <string name="torrent_engine">Торрент-движок</string>
     <string name="settings_section_catalog">Каталог</string>
-    <string name="settings_section_tmdb_proxy">Прокси TMDB</string>
+    <string name="settings_section_tmdb_proxy">Источники TMDB</string>
     <string name="settings_section_torrent">Торрент</string>
     <string name="settings_section_search">Поиск раздач</string>
     <string name="settings_section_playback">Воспроизведение</string>
@@ -74,6 +82,8 @@
     <string name="settings_status_key_missing">Нет ключа</string>
     <string name="settings_status_search_auto">Авто</string>
     <string name="settings_status_tmdb_proxy_custom">Свой прокси</string>
+    <string name="settings_status_tmdb_direct">Только напрямую</string>
+    <string name="settings_status_tmdb_chosen">Один источник</string>
     <string name="settings_status_not_configured">Не настроен</string>
     <string name="settings_status_checking">Проверка</string>
     <string name="settings_status_connected">Подключён</string>
@@ -302,4 +312,25 @@
     <string name="history_clear_body">Позиции просмотра удалятся на этом и на связанных устройствах. Это нельзя отменить. Отметки «Просмотрено» останутся.</string>
     <string name="history_clear_confirm">Очистить историю</string>
     <string name="history_clear_cancel">Отмена</string>
+    <string name="tmdb_source_data">Данные</string>
+    <string name="tmdb_source_image">Картинки</string>
+    <string name="tmdb_routes_current">Текущие маршруты</string>
+    <string name="tmdb_routes_chosen">Выбранные маршруты</string>
+    <string name="tmdb_mirrors_off">Зеркала отключены</string>
+    <string name="tmdb_sources_list">Источники</string>
+    <string name="tmdb_source_add">Добавить свой</string>
+    <string name="tmdb_source_official">Напрямую</string>
+    <string name="tmdb_source_manifest">Из списка</string>
+    <string name="tmdb_source_current">Сейчас</string>
+    <string name="tmdb_source_more">…</string>
+    <string name="tmdb_source_auto_notice">При сбое приложение автоматически пробует другой источник.</string>
+    <string name="tmdb_source_removed_selected">Выбран официальный адрес</string>
+    <string name="tmdb_source_add_title">Добавить свой источник</string>
+    <string name="tmdb_source_add_commit">Добавить</string>
+    <string name="tmdb_source_address">Адрес · только HTTPS</string>
+    <string name="tmdb_source_invalid">Введите адрес HTTPS</string>
+    <string name="tmdb_source_kind">Вид источника</string>
+    <string name="tmdb_source_data_ok">Источник данных отвечает</string>
+    <string name="tmdb_source_image_ok">Источник картинок отвечает</string>
+    <string name="tmdb_source_custom">Свой</string>
 </resources>

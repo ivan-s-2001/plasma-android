@@ -45,6 +45,57 @@ class SyncCoreTest {
         assertTrue(a.snapshot().records.none { it.action == "put" })
     }
 
+    @Test fun tmdbSettingsRemainReadableOnThe110ClientDuringMixedVersionSync() = runBlocking {
+        // 1.1.0 (7b39ab76) and 1.1.1 share the same core implementation. For settings,
+        // 1.1.0 accepts the legacy proxy register but lacks the two new TMDB fields.
+        val legacySchema = Schema { event ->
+            SharedSchema.supports(event) &&
+                (event.address.section != "settings" || event.address.entity !in setOf("tmdb.sources", "tmdb.imageUrl"))
+        }
+        val oldTv = Store("tv-110")
+        val newTv = Store("tv-111")
+        val legacy = SyncCore(oldTv, legacySchema, clock = { 100L })
+        val modern = core(newTv, 200L)
+        val legacyAddress = Address("settings", "tmdb.proxyUrl")
+        val recordAddress = Address("settings", "tmdb.sources")
+        val original = JsonPrimitive("https://legacy-tv.example/3/")
+        val chosen = syncJson.decodeFromString<JsonObject>(
+            """{"version":1,"mode":"CHOSEN","customSources":[{"id":"own:1","kind":"DATA","baseUrl":"https://new-tv.example/"}],"selectedByKind":{"DATA":"own:1","IMAGE":"official:IMAGE"}}"""
+        )
+
+        legacy.change(legacyAddress, original)
+        modern.cloudPort("drive").merge(legacy.cloudPort("drive").records(emptyMap()))
+        assertEquals(original, modern.nonProgressRecords().single { it.address == legacyAddress }.value)
+
+        val modernEvent = modern.change(recordAddress, chosen)
+        legacy.cloudPort("drive").merge(modern.cloudPort("drive").records(emptyMap()))
+        assertEquals(original, legacy.nonProgressRecords().single { it.address == legacyAddress }.value)
+        assertEquals(listOf(modernEvent), legacy.snapshot().unapplied)
+        assertTrue(legacy.cloudPort("drive").records(emptyMap()).single { it.address == recordAddress }.opaque)
+
+        // The cursor exchange also accepts the newer record without applying it on 1.1.0.
+        val updatedMode = JsonObject(chosen + ("mode" to JsonPrimitive("DIRECT")))
+        val cursorEvent = modern.change(recordAddress, updatedMode)
+        pull(legacy, modern, "cursor")
+        assertEquals(setOf(modernEvent, cursorEvent), legacy.snapshot().unapplied.toSet())
+        val edited = JsonPrimitive("https://edited-on-110.example/3/")
+        legacy.change(legacyAddress, edited)
+        pull(modern, legacy, "cursor")
+        val modernRecords = modern.nonProgressRecords().associate { it.address to it.value }
+        assertEquals(edited, modernRecords[legacyAddress])
+        assertEquals(updatedMode, modernRecords[recordAddress])
+
+        // An incompatible full replacement has a handled error and leaves the old TV's records intact.
+        val before = legacy.snapshot()
+        failure(SyncError.UPDATE_REQUIRED) { legacy.replaceLocal(modern.snapshot(), before) }
+        assertEquals(edited, legacy.nonProgressRecords().single { it.address == legacyAddress }.value)
+        assertEquals(setOf(modernEvent, cursorEvent), legacy.snapshot().unapplied.toSet())
+
+        val upgraded = core(oldTv, 300L)
+        assertEquals(2, upgraded.replayUnknown())
+        assertEquals(modernRecords, upgraded.nonProgressRecords().associate { it.address to it.value })
+    }
+
     private class Store(device: String) : SyncStore {
         var state = SyncState("group", device, "g0")
         override suspend fun <T> transaction(block: (SyncState) -> T): T {
