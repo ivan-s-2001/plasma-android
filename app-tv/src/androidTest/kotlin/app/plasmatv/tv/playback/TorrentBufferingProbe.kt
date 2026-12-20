@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
 import android.os.Bundle
+import android.os.Debug
 import android.os.SystemClock
 import android.util.Log
 import androidx.media3.common.MediaItem
@@ -31,6 +32,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -91,20 +93,31 @@ class TorrentBufferingProbe : Instrumentation() {
             val stream = session.prepare(metadata.videoFiles.single().id)
             Log.i(TAG, "open_ms=${now() - started} file_bytes=${stream.sizeBytes}")
             val received = AtomicLong()
+            val seek = AtomicReference<SeekMeasurement?>()
             val listener = object : TransferListener {
+                private var seekRequest: SeekMeasurement? = null
+
                 override fun onTransferInitializing(source: DataSource, spec: DataSpec, network: Boolean) = Unit
                 override fun onTransferStart(source: DataSource, spec: DataSpec, network: Boolean) {
+                    seekRequest = seek.get()?.takeIf { spec.position > stream.sizeBytes / 2 }
                     Log.i(TAG, "request_start,${now() - started},${spec.position},${spec.length}")
                 }
                 override fun onBytesTransferred(source: DataSource, spec: DataSpec, network: Boolean, count: Int) {
                     received.addAndGet(count.toLong())
+                    seekRequest?.let {
+                        it.firstByte.compareAndSet(-1, now())
+                        seekRequest = null
+                    }
                 }
                 override fun onTransferEnd(source: DataSource, spec: DataSpec, network: Boolean) = Unit
             }
             lateinit var player: ExoPlayer
             var firstReady = -1L
             var rebuffers = 0
+            var stallStarted = -1L
+            var stallTotal = 0L
             val playStarted = now()
+            Log.i(TAG, "play_epoch_ms=${System.currentTimeMillis()}")
             runOnMainSync {
                 val http = DefaultHttpDataSource.Factory()
                     .setDefaultRequestProperties(stream.requestHeaders.toMap())
@@ -116,8 +129,19 @@ class TorrentBufferingProbe : Instrumentation() {
                     .build()
                 player.addListener(object : Player.Listener {
                     override fun onPlaybackStateChanged(state: Int) {
-                        if (state == Player.STATE_READY && firstReady < 0) firstReady = now() - playStarted
-                        if (state == Player.STATE_BUFFERING && firstReady >= 0) rebuffers++
+                        val at = now()
+                        if (seek.get() != null) return
+                        if (state == Player.STATE_READY) {
+                            if (firstReady < 0) firstReady = at - playStarted
+                            if (stallStarted >= 0) {
+                                stallTotal += at - stallStarted
+                                stallStarted = -1
+                            }
+                        }
+                        if (state == Player.STATE_BUFFERING && firstReady >= 0) {
+                            rebuffers++
+                            stallStarted = at
+                        }
                     }
                 })
                 player.setMediaItem(MediaItem.fromUri(stream.uri))
@@ -127,8 +151,13 @@ class TorrentBufferingProbe : Instrumentation() {
             try {
                 Log.i(TAG, "sample_ms,position_ms,buffer_ms,loading,http_total_bytes,peer_Bps,seeds,preloaded_bytes,state")
                 val durationMs = args.getString("seconds", "30").toLong() * 1000
+                var sampledPss = false
                 while (now() - playStarted < durationMs) {
                     val stats = session.stats()
+                    if (!sampledPss && now() - playStarted >= durationMs / 2) {
+                        Log.i(TAG, "pss_kib=${Debug.getPss()}")
+                        sampledPss = true
+                    }
                     runOnMainSync {
                         player.playerError?.let { throw it }
                         Log.i(TAG, "${now() - playStarted},${player.currentPosition},${player.totalBufferedDuration}," +
@@ -138,8 +167,13 @@ class TorrentBufferingProbe : Instrumentation() {
                     delay(1_000)
                 }
                 runOnMainSync {
+                    val at = now()
+                    val stallMs = stallTotal + if (stallStarted >= 0) at - stallStarted else 0
                     Log.i(TAG, "start_ms=$firstReady rebuffers=$rebuffers position_ms=${player.currentPosition}")
+                    Log.i(TAG, "stall_ms=$stallMs")
                 }
+                val seekMs = args.getString("seekMs")?.toLong()
+                if (seekMs != null) measureSeek(player, seek, seekMs)
             } finally {
                 runOnMainSync { player.release() }
             }
@@ -151,6 +185,31 @@ class TorrentBufferingProbe : Instrumentation() {
             session.close()
         }
     }
+
+    private suspend fun measureSeek(player: ExoPlayer, seek: AtomicReference<SeekMeasurement?>, position: Long) {
+        lateinit var measurement: SeekMeasurement
+        runOnMainSync {
+            measurement = SeekMeasurement(now())
+            seek.set(measurement)
+            player.seekTo(position)
+        }
+        while (now() - measurement.started < 30_000) {
+            var resumed = -1L
+            runOnMainSync {
+                player.playerError?.let { throw it }
+                if (player.isPlaying && player.currentPosition > position) resumed = now()
+            }
+            val first = measurement.firstByte.get()
+            if (resumed >= first && first >= measurement.started) {
+                Log.i(TAG, "seek,$position,${first - measurement.started},${resumed - measurement.started}")
+                return
+            }
+            delay(20)
+        }
+        error("Seek did not resume within 30 seconds")
+    }
+
+    private class SeekMeasurement(val started: Long, val firstByte: AtomicLong = AtomicLong(-1))
 
     private fun range(stream: StreamHandle, offset: Long) {
         val connection = URI(stream.uri).toURL().openConnection() as HttpURLConnection

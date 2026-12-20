@@ -91,7 +91,15 @@ async def namespace_worker(root, sockets, delay, loss):
             path=Path(sockets) / str(port),
         ))
     print(f"netem {delay} {loss} on {len(seeds)} seeds", flush=True)
-    await asyncio.gather(*(server.serve_forever() for server in servers))
+    await asyncio.gather(sample_seed_payload(seeds), *(server.serve_forever() for server in servers))
+
+
+async def sample_seed_payload(seeds):
+    while True:
+        for index, (_, handle) in enumerate(seeds, start=1):
+            print(f"seed,{time.time_ns() // 1_000_000},{index},{handle.status().total_payload_upload}",
+                  flush=True)
+        await asyncio.sleep(1)
 
 
 async def exposed_peers(sockets, addresses):
@@ -137,6 +145,9 @@ def main():
         (root / f"{label}.torrent").write_bytes(lt.bencode(data))
 
     class Tracker(http.server.BaseHTTPRequestHandler):
+        def log_message(self, _format, *_args):
+            pass
+
         def do_GET(self):
             target = urlsplit(self.path)
             if target.path == "/trackers.txt":
