@@ -1,6 +1,6 @@
 # 211 · WIFI-LOCK — Wi-Fi не засыпает во время торрент-воспроизведения
 
-> 2026-12-20 · Plasma TV 1.1.2, база `4c7901d1` · ветка `alternativniy/wifi-lock` · эмулятор `tv34`, API 34, x86
+> 2026-12-20 · Plasma TV 1.1.2, база `4c7901d1` · эмулятор `tv34`, API 34, x86
 
 ## Результат
 
@@ -18,10 +18,11 @@
 
 - `./gradlew :engine:embedded:test :app-tv:testDebugUnitTest :app-tv:assembleDebug :app-tv:lintDebug` — exit 0, 3 м 17 с, `BUILD SUCCESSFUL in 3m 17s`, 181 задач (108 выполнены, 53 из кеша, 20 актуальны).
 - `./gradlew :app-tv:assembleDebugAndroidTest` — exit 0, 13 с (обязателен при изменениях `app-tv`; компиляция `androidTest` не входит в `test`).
+- `./gradlew test` — exit 0, 11 с; сохранённые XML: 2124 тестов (2119 от задачи 210 + 5 новых), 0 failures/errors, 5 skipped.
 - `./gradlew :engine:embedded:test` — exit 0, 1 м 11 с (первый полный прогон с новыми тестами); адресный `--tests` не работает в этой сборке (`Unknown command-line option '--tests'`, Gradle 9.9.1 + configuration cache), прогонялся целиком модуль.
 - `python3 tools/check-privacy.py` — exit 0, `privacy: 0 hits`.
 - `python3 docs/agents/check-links.py docs/06-torrents.md docs/reviews/WIFI-LOCK.md` — exit 0.
-- **Эмулятор `tv34`** (`emulator-5578`, x86, API 34). Предыдущий экземпляр AVD уже был остановлен до начала работы; свой экземпляр запущен командой из [bench/README](../../engine/embedded/bench/README.md) и остановлен после задачи (`adb emu kill` → OK). Физический ТВ `192.168.0.8:5555` не тронут. Фикстура `seed.py` (2 450 331 191 байт, 2337 кусков, `--lan-ip 192.168.0.122`), проба `BALANCED/256`, `BENCH_SECONDS=45`: `bench=ok`, `INSTRUMENTATION_CODE: -1`, `adb_exit=0 bench_exit=0 elapsed_ms=49569`; `samples.csv`: `create storage=Memory … profile=Balanced`, `open_ms=999`, дальний/начальный Range 3/9 мс до первого байта.
+- **Эмулятор `tv34`** (`emulator-5578`, x86, API 34). Предыдущий экземпляр AVD уже был остановлен до начала работы; свой экземпляр запущен командой из [bench/README](../../engine/embedded/bench/README.md) и остановлен после задачи (`adb emu kill` → OK). Физический ТВ (подключён по сетевому ADB) не тронут. Фикстура `seed.py` (2 450 331 191 байт, 2337 кусков, `--lan-ip 192.168.0.122`), проба `BALANCED/256`, `BENCH_SECONDS=45`: `bench=ok`, `INSTRUMENTATION_CODE: -1`, `adb_exit=0 bench_exit=0 elapsed_ms=49569`; `samples.csv`: `create storage=Memory … profile=Balanced`, `open_ms=999`, дальний/начальный Range 3/9 мс до первого байта.
   - `dumpsys wifi` во время воспроизведения: `Locks acquired: 0 full high perf, 1 full low latency`; `Locks released: 0 full high perf, 0 full low latency`; `Locks held: WifiLock{PlasmaEngine:WifiLock type=4 uid=1000 workSource=WorkSource{10122}}`.
   - `dumpsys wifi` после закрытия сессии: `Locks released: 0 full high perf, 1 full low latency`; `Locks held:` пусто — освобождение на закрытии подтверждено.
   - `dumpsys power` после пробы: `Wake Locks: size=0` — проба использует собственный плеер без `setWakeMode`, сервис держит только `WifiLock`; плеерный лока проверяется кодом (п. 1), не пробой.
