@@ -46,9 +46,10 @@ class HomeRowHold(
     /**
      * [row] — новое значение строки [sectionId]. Состав под фокусом держится ([FocusHeld]);
      * появление/опустение ряда на месте фокуса или ниже фокуса откладывается ([pending]),
-     * остальное приземляется сразу.
+     * остальное приземляется сразу. При [replacingPlaceholder] карточки скрыты под блоком:
+     * непустой список заменяет их сразу, сохраняя сам ряд на месте.
      */
-    fun submit(sectionId: String, row: HomeRow?) {
+    fun submit(sectionId: String, row: HomeRow?, replacingPlaceholder: Boolean = false) {
         val current = shown(sectionId)
         val changesByUser = userChanges[sectionId]
         val before = ids(current)
@@ -57,7 +58,8 @@ class HomeRowHold(
             id !in after || current?.continueEntries?.get(id)?.episode != row?.continueEntries?.get(id)?.episode ||
                 current?.upNext?.get(id)?.episode != row?.upNext?.get(id)?.episode
         }.toSet()
-        val force = confirmed.isNotEmpty() && before.filterNot(confirmed::contains) == after.filterNot(confirmed::contains)
+        val userOnly = confirmed.isNotEmpty() && before.filterNot(confirmed::contains) == after.filterNot(confirmed::contains)
+        val force = userOnly || (replacingPlaceholder && before.isNotEmpty() && after.isNotEmpty())
         val countChanged = (current == null) != (row == null)
         val focusRow = focused()
         if (!force && countChanged && focusRow != null && focusRow != sectionId && place(focusRow) >= place(sectionId)) {

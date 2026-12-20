@@ -21,6 +21,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -72,9 +73,11 @@ class RecommendationsCatchUpTest {
         runCurrent()
         assertEquals("no calculation on the stale history while «догоняем»", 0, sourceCalls)
         assertNull(repo.latest.value)
+        assertFalse(repo.initialEvaluationComplete.value)
         catchingUp.value = false
         runCurrent()
         assertTrue("the calculation runs once the exchange lands, on the fresh history", sourceCalls > 0)
+        assertTrue(repo.initialEvaluationComplete.value)
     }
 
     @Test fun `without «догоняем» the first calculation runs without waiting`() = runTest {

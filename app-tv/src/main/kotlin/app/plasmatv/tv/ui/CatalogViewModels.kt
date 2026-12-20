@@ -92,6 +92,8 @@ data class RowTail(
 const val CONTINUE_SECTION_ID = "continue"
 const val FOR_YOU_SECTION_ID = "for_you"
 
+internal data class HomePresentation(val rows: List<HomeRow>, val recommendationsReady: Boolean)
+
 class HomeViewModel(container: AppContainer) : ViewModel() {
     private val container = container
     init { container.cancelWithProfile(checkNotNull(viewModelScope.coroutineContext[Job])) }
@@ -100,27 +102,29 @@ class HomeViewModel(container: AppContainer) : ViewModel() {
     /** The catalog itself is not usable (no provider, no sections): one row says so instead of the feed. */
     private val _catalogMessage = MutableStateFlow<HomeRow?>(null)
     private val _continueRow = MutableStateFlow<HomeRow?>(null)
-    private val _recommendationRow = MutableStateFlow<HomeRow?>(null)
+    private data class RecommendationShelf(val row: HomeRow? = null, val ready: Boolean = false)
+    private val recommendationShelf = MutableStateFlow(RecommendationShelf())
     /** A row maps only the cards it did not map before: a page of one row must not re-parse the whole of every row. */
     private val artwork = app.plasmatv.tv.ui.home.RowArtwork { item, proxy -> item.currentArtwork(proxy) }
 
     /** «Продолжить просмотр» first (local, offline), then «Рекомендуем вам», then catalog rows. */
-    val rows = combine(_continueRow, _recommendationRow, feed.rows, _catalogMessage, container.settings.settings) { c, r, feedRows, message, settings ->
-        (listOfNotNull(c, r) + (message?.let(::listOf) ?: feedRows)).map { row ->
+    internal val presentation = combine(_continueRow, recommendationShelf, feed.rows, _catalogMessage, container.settings.settings) { c, r, feedRows, message, settings ->
+        val rows = (listOfNotNull(c, r.row) + (message?.let(::listOf) ?: feedRows)).map { row ->
             val content = row.state as? LoadState.Content
             if (content == null) row else row.copy(state = LoadState.Content(artwork.of(row.section.id, content.value, settings.tmdbImageBase)))
         }
+        HomePresentation(rows, r.ready)
     }
         // The cards of long rows are mapped here, not on the main thread: one collector, so the mapping needs no lock.
         .flowOn(kotlinx.coroutines.Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, HomePresentation(emptyList(), recommendationsReady = false))
     private val summaries = mutableMapOf<MediaId, MediaSummary>()
 
     /** A new calculation finished; the row applies it by the focus policy ([showRecommendations]). */
-    val recommendationsChanged = recommendations.latest
+    val recommendationsChanged = combine(recommendations.latest, recommendations.initialEvaluationComplete) { _, _ -> Unit }
 
     /** «Рекомендуем вам» во время «догоняем» показывает блок «Обновляем данные…» вместо устаревших карточек
-      * (ДС 7.8, решение владельца 2026-12-16); блок не фокусируется, ряды ниже не прыгают. */
+      * (ДС 7.8); блок занимает высоту ряда постеров. */
     val catchingUp = container.freshness.state.map { it == app.plasmatv.core.sync.SyncFreshness.CatchingUp }
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
@@ -131,6 +135,7 @@ class HomeViewModel(container: AppContainer) : ViewModel() {
      * и после постановки фокуса — под фокусом он держится, вне фокуса — приземляется.
      */
     private var focusedSection: String? = null
+    private var recommendationPlaceholderFocused = false
     private val hold = app.plasmatv.tv.ui.home.HomeRowHold(
         shown = ::shownRow,
         publish = ::publishRow,
@@ -138,11 +143,11 @@ class HomeViewModel(container: AppContainer) : ViewModel() {
         place = ::rowPlace,
     )
 
-    private fun shownRow(sectionId: String) = if (sectionId == CONTINUE_SECTION_ID) _continueRow.value else _recommendationRow.value
+    private fun shownRow(sectionId: String) = if (sectionId == CONTINUE_SECTION_ID) _continueRow.value else recommendationShelf.value.row
     private fun publishRow(sectionId: String, row: HomeRow?) {
         when (sectionId) {
             CONTINUE_SECTION_ID -> _continueRow.value = row
-            FOR_YOU_SECTION_ID -> _recommendationRow.value = row
+            FOR_YOU_SECTION_ID -> recommendationShelf.value = recommendationShelf.value.copy(row = row)
         }
     }
     /** Ряды каталога стоят ниже рядов истории: фокус в каталоге — ниже места любого из них. */
@@ -153,14 +158,23 @@ class HomeViewModel(container: AppContainer) : ViewModel() {
     }
 
     /**
-     * Takes the last stored result into the row, by the focus policy of [hold]: under the focus a changed
-     * composition waits for the focus to leave; a row appearing below the focus waits until the focus comes
-     * above it (a row inserted above the focus would shift the rows under the cursor).
+     * Publish the latest cards through [hold]. A focused placeholder can be replaced in place.
+     * While a visible card has focus, composition changes wait until the focus leaves the row.
      */
     fun showRecommendations() {
+        val evaluationComplete = recommendations.initialEvaluationComplete.value
         val items = recommendations.visible()
         hold.submit(FOR_YOU_SECTION_ID, items.takeIf { it.isNotEmpty() }
-            ?.let { HomeRow(CatalogSection(FOR_YOU_SECTION_ID, "Рекомендуем вам", null), LoadState.Content(it)) })
+            ?.let { HomeRow(CatalogSection(FOR_YOU_SECTION_ID, "Рекомендуем вам", null), LoadState.Content(it)) },
+            replacingPlaceholder = recommendationPlaceholderFocused)
+        recommendationShelf.value = recommendationShelf.value.copy(
+            ready = items.isNotEmpty() && evaluationComplete,
+        )
+    }
+
+    fun recommendationPlaceholderFocusChanged(focused: Boolean) {
+        recommendationPlaceholderFocused = focused
+        if (focused) showRecommendations()
     }
 
     init {
@@ -250,7 +264,7 @@ class HomeViewModel(container: AppContainer) : ViewModel() {
         if (loadedConfiguration == configuration && (feed.rows.value.isNotEmpty() || _catalogMessage.value != null)) return
         val changed = loadedConfiguration != null && loadedConfiguration != configuration
         loadedConfiguration = configuration
-        if (changed) { _recommendationRow.value = null; hold.clearPending() }
+        if (changed) { recommendationShelf.value = RecommendationShelf(); hold.clearPending() }
         loadRows(keepRows = false)
     }
     fun reload() = loadRows(keepRows = true, invalidate = true)
@@ -265,6 +279,7 @@ class HomeViewModel(container: AppContainer) : ViewModel() {
 
     /** The screen is left: running list requests stop and held history rows land. */
     fun cancelPending() {
+        recommendationPlaceholderFocused = false
         focusedSection = null
         hold.approach(null)
         feed.cancelPending()

@@ -29,7 +29,6 @@ import app.plasmatv.design.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.*
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.text.style.TextOverflow
 import app.plasmatv.tv.R
@@ -50,12 +49,49 @@ import kotlinx.coroutines.launch
 fun HomeScreen(vm: HomeViewModel, onDetails: (MediaId) -> Unit, onSettings: () -> Unit, onContinue: (MediaId) -> Unit = onDetails,
                onUpNext: (EpisodeRef) -> Unit = {}, onCatalog: () -> Unit = {}, onSearch: () -> Unit = {}) {
     app.plasmatv.tv.ui.update.HomeUpdate()
+    val presentation by vm.presentation.collectAsState()
+    // Rows below the focus load when it comes near; leaving the screen stops what still runs.
+    DisposableEffect(vm) {
+        vm.enterHome()
+        onDispose { vm.cancelPending() }
+    }
+    // Щель 2 исследования закрыта: новый расчёт применяется всегда — политика фокуса (HomeRowHold →
+    // FocusHeld, ДС 7.8) решает: под фокусом видимые карточки держатся до ухода фокуса, результат под блоком применяется сразу.
+    LaunchedEffect(vm) {
+        vm.showRecommendations()
+        vm.recommendationsChanged.collect { vm.showRecommendations() }
+    }
+    // «Рекомендуем вам» во время «догоняем» показывает блок «Обновляем данные…» вместо устаревших карточек
+    // (7.8, макет sync-indicator-home.html): блок занимает высоту ряда постеров.
+    val catchingUp by vm.catchingUp.collectAsState()
+    HomeContent(presentation.rows, catchingUp, onDetails, onSettings, onContinue, onUpNext,
+        vm::approach, { vm.reload() }, { vm.loadMore(it) }, { vm.retryMore(it) },
+        vm::recommendationPlaceholderFocusChanged, presentation.recommendationsReady)
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+internal fun HomeContent(
+    allRows: List<HomeRow>,
+    catchingUp: Boolean,
+    onDetails: (MediaId) -> Unit,
+    onSettings: () -> Unit,
+    onContinue: (MediaId) -> Unit,
+    onUpNext: (EpisodeRef) -> Unit,
+    approach: (String) -> Unit,
+    reload: () -> Unit,
+    loadMore: (String) -> Unit,
+    retryMore: (String) -> Unit,
+    onRecommendationPlaceholderFocus: (Boolean) -> Unit = {},
+    recommendationsReady: Boolean = true,
+    cardModifier: (MediaId) -> Modifier = { Modifier },
+    placeholderModifier: Modifier = Modifier,
+) {
     val text = rememberProfileText()
     val upNextWords = remember(text) { profileUpNextWords(text) }
     val language = LocalUiLanguage.current
     val watchWords = WatchWords.of(language)
     val reduced = LocalReducedMotion.current
-    val allRows by vm.rows.collectAsState()
     val selectedSection = rememberSaveable { mutableStateOf<String?>(null) }
     val selectedId = rememberSaveable { mutableStateOf<String?>(null) }
     val (restoredSection, restoredId) = remember { selectedSection.value to selectedId.value }
@@ -68,23 +104,7 @@ fun HomeScreen(vm: HomeViewModel, onDetails: (MediaId) -> Unit, onSettings: () -
     val visibleKeys by remember { derivedStateOf { listState.layoutInfo.visibleItemsInfo.mapTo(HashSet()) { it.key } } }
     val rows = if (allRows.none { it.isEmptyFeedRow() }) allRows
         else hideEmptyRows(allRows, selectedSection.value) { it in visibleKeys }.ifEmpty { allRows }
-    // Rows below the focus load when it comes near; leaving the screen stops what still runs.
-    DisposableEffect(vm) {
-        vm.enterHome()
-        onDispose { vm.cancelPending() }
-    }
     var focusRestored by remember { mutableStateOf(false) }
-    // Щель 2 исследования закрыта: новый расчёт применяется всегда — политика фокуса (HomeRowHold →
-    // FocusHeld, ДС 7.8) решает: под фокусом состав держится до ухода фокуса, вне фокуса приземляется сразу.
-    LaunchedEffect(vm) {
-        vm.showRecommendations()
-        vm.recommendationsChanged.collect { vm.showRecommendations() }
-    }
-    // «Рекомендуем вам» во время «догоняем» показывает блок «Обновляем данные…» вместо устаревших карточек
-    // (7.8, макет sync-indicator-home.html): блок фиксированной высоты, не фокусируется, ряды ниже не прыгают.
-    val catchingUp by vm.catchingUp.collectAsState()
-    // Блок под фокусом не исчезает с концом «догоняем»: рекомендации встают, когда фокус уйдёт (как FocusHeld).
-    var syncBlockFocused by remember { mutableStateOf(false) }
     val today = remember { java.time.LocalDate.now() }
     val shownRows by rememberUpdatedState(rows)
     LaunchedEffect(listState, reduced) {
@@ -101,7 +121,10 @@ fun HomeScreen(vm: HomeViewModel, onDetails: (MediaId) -> Unit, onSettings: () -
     }
     val initialFocus = remember { FocusRequester() }
     val startFocus = remember { FocusRequester() }
-    val firstReady = rows.indexOfFirst { (it.state as? LoadState.Content)?.value?.isNotEmpty() == true }
+    val firstReady = rows.indexOfFirst {
+        (!catchingUp || it.section.id != FOR_YOU_SECTION_ID) &&
+            (it.state as? LoadState.Content)?.value?.isNotEmpty() == true
+    }
     val targetRow = rows.firstOrNull { it.section.id == restoredSection } ?: if (firstReady >= 0 && rows.take(firstReady).none { it.state == LoadState.Loading && !it.waiting }) rows[firstReady] else null
     LaunchedEffect(targetRow) {
         if (!focusRestored && targetRow != null) {
@@ -148,18 +171,18 @@ fun HomeScreen(vm: HomeViewModel, onDetails: (MediaId) -> Unit, onSettings: () -
                 runCatching { startFocus.requestFocus() }
             }
         })
-    if (allFailed && failedState != null) { ErrorView(failedState.message, vm::reload, onSettings); return }
+    if (allFailed && failedState != null) { ErrorView(failedState.message, reload, onSettings); return }
     // No internet (8.14): the catalog rows wait for the network, «Продолжить просмотр» works from local history.
     val offline = rows.any { (it.state as? LoadState.Failed)?.message?.offline == true }
     val refreshError = rows.firstNotNullOfOrNull { it.refreshError }
     Box(Modifier.fillMaxSize()) {
         if (refreshError != null) StatusBanner(text(R.string.home_stale_title), refreshError.localized(language).text,
             PlasmaIcon.WifiOff, Modifier.padding(start = PlasmaSpace.ContentStart, end = PlasmaSpace.SafeEnd, top = PlasmaSpace.SafeTop)) {
-            OutlinedButton(onClick = vm::reload) { Text(text(R.string.home_retry)) }
+            OutlinedButton(onClick = reload) { Text(text(R.string.home_retry)) }
         } else if (offline) StatusBanner(text(R.string.home_offline_title),
             text(R.string.home_offline_body),
             PlasmaIcon.WifiOff, Modifier.padding(start = PlasmaSpace.ContentStart, end = PlasmaSpace.SafeEnd, top = PlasmaSpace.SafeTop)) {
-            OutlinedButton(onClick = vm::reload) { Text(text(R.string.home_retry)) }
+            OutlinedButton(onClick = reload) { Text(text(R.string.home_retry)) }
         } else HomePreview(rows, selectedSection, selectedId) {
             listState.isScrollInProgress || rowStates[selectedSection.value]?.isScrollInProgress == true
         }
@@ -178,101 +201,143 @@ fun HomeScreen(vm: HomeViewModel, onDetails: (MediaId) -> Unit, onSettings: () -
                         }
                     }
                     if (needsFocus && firstReady < 0) item("continue-empty-focus") {
-                        OutlinedButton(onClick = vm::reload, modifier = Modifier.focusRequester(fallbackFocus)
+                        OutlinedButton(onClick = reload, modifier = Modifier.focusRequester(fallbackFocus)
                             .padding(start = PlasmaSpace.ContentStart)) { Text(text(R.string.home_retry)) }
                     }
                     items(rows, key = { it.section.id }) { row ->
-                        // Фокус пришёл в ряд сам (начальную постановку перехватил диалог): лента дальше следует за фокусом.
-                        Column(Modifier.onFocusChanged { if (it.hasFocus) { selectedSection.value = row.section.id; vm.approach(row.section.id); focusRestored = true } }.focusGroup()) {
+                        val recommendations = row.section.id == FOR_YOU_SECTION_ID
+                        val firstCardFocus = remember { FocusRequester() }
+                        val rowEntryFocus = remember { FocusRequester() }
+                        var rememberedCard by rememberSaveable { mutableStateOf<String?>(null) }
+                        var rememberedIndex by rememberSaveable { mutableIntStateOf(0) }
+                        var rowHasFocus by remember { mutableStateOf(false) }
+                        var syncBlockFocused by remember { mutableStateOf(false) }
+                        val waitingForSync = recommendations &&
+                            ((catchingUp && !rowHasFocus) || (syncBlockFocused && (catchingUp || !recommendationsReady)))
+                        val showBlock = waitingForSync || syncBlockFocused
+                        Column(Modifier.onFocusChanged {
+                            if (recommendations) rowHasFocus = it.hasFocus
+                            if (it.hasFocus) {
+                                selectedSection.value = row.section.id
+                                approach(row.section.id)
+                                focusRestored = true
+                            }
+                        }.focusGroup()) {
                             Text(rowTitle(row.section, text), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = PlasmaSpace.ContentStart))
-                            // 7.8 (макет sync-indicator-home.html): во время «догоняем» «Рекомендуем вам»
-                            // показывает блок фиксированной высоты вместо устаревших карточек; блок не
-                            // фокусируется, ряды ниже не прыгают, фокус уходит на следующий ряд.
-                            if ((catchingUp || syncBlockFocused) && row.section.id == FOR_YOU_SECTION_ID) {
-                                // Геометрия ряда постеров (как SkeletonRow): отступы страницы, высота постера — ряды
-                                // ниже не прыгают, когда придут карточки; блок фокусируемый, иначе лента его проматывает.
-                                SyncAwareSection(catchingUp = true, caption = text(R.string.sync_section_caption_home), animated = catchingUp,
-                                    height = PlasmaSize.PosterHeight, focusable = true,
-                                    modifier = Modifier.padding(start = PlasmaSpace.ContentStart, end = PlasmaSpace.SafeEnd,
-                                        top = PlasmaSpace.x3, bottom = PlasmaSpace.x3)
-                                        .onFocusChanged { syncBlockFocused = it.isFocused }) { }
-                            } else when (val state = row.state) {
-                                LoadState.Loading -> if (row.section.id == CONTINUE_SECTION_ID) {
-                                    SkeletonRow(count = 5, width = PlasmaSize.ContinueWidth, height = PlasmaSize.ContinueHeight)
-                                } else SkeletonRow(firstWide = row.section.id == rows.first().section.id)
-                                // Offline: one banner explains it, the row only shows where its titles will appear.
-                                is LoadState.Failed -> if (state.message.offline) DashedPlaceholder(text(R.string.home_offline_row),
-                                    Modifier.padding(start = PlasmaSpace.ContentStart, end = PlasmaSpace.SafeEnd, top = PlasmaSpace.x3, bottom = PlasmaSpace.x3))
-                                else Row(Modifier.focusRow().padding(start = PlasmaSpace.ContentStart, end = PlasmaSpace.SafeEnd, top = PlasmaSpace.x3, bottom = PlasmaSpace.x3),
-                                    horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x3), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) { Text(state.message.localized(language).text, style = MaterialTheme.typography.bodyMedium, color = PlasmaColors.TextSecondary) }
-                                    OutlinedButton(onClick = vm::reload) { Text(text(R.string.home_retry)) }
-                                    if (state.message.fixInSettings) OutlinedButton(onClick = onSettings) { Text(state.message.localized(language).settingsLabel ?: text(R.string.home_settings)) }
-                                }
-                                is LoadState.Content -> {
-                                    // An empty feed row that is still on screen keeps the height its skeleton had until it can go.
-                                    if (state.value.isEmpty() && emptyRowView(row) == EmptyRowView.HoldGeometry) { Spacer(Modifier.height(HeldRowHeight)); return@Column }
-                                    if (state.value.isEmpty() && row.refreshError == null) Text(text(R.string.home_row_empty), Modifier.padding(start = PlasmaSpace.ContentStart, top = PlasmaSpace.x3))
-                                    val initialId = if (row.section.id == targetRow?.section?.id) {
-                                        state.value.firstOrNull { it.id.key == restoredId }?.id?.key ?: state.value.firstOrNull()?.id?.key
-                                    } else null
-                                    val rowState = rowStates.getOrPut(row.section.id) {
-                                        val index = if (row.section.id == restoredSection) {
-                                            state.value.indexOfFirst { it.id.key == restoredId }.coerceAtLeast(0)
-                                        } else 0
-                                        LazyListState(index)
+                            val shelf: @Composable () -> Unit = shelf@ {
+                                when (val state = row.state) {
+                                    LoadState.Loading -> if (row.section.id == CONTINUE_SECTION_ID) {
+                                        SkeletonRow(count = 5, width = PlasmaSize.ContinueWidth, height = PlasmaSize.ContinueHeight)
+                                    } else SkeletonRow(firstWide = row.section.id == rows.first().section.id)
+                                    // Offline: one banner explains it, the row only shows where its titles will appear.
+                                    is LoadState.Failed -> if (state.message.offline) DashedPlaceholder(text(R.string.home_offline_row),
+                                        Modifier.padding(start = PlasmaSpace.ContentStart, end = PlasmaSpace.SafeEnd, top = PlasmaSpace.x3, bottom = PlasmaSpace.x3))
+                                    else Row(Modifier.focusRow().padding(start = PlasmaSpace.ContentStart, end = PlasmaSpace.SafeEnd, top = PlasmaSpace.x3, bottom = PlasmaSpace.x3),
+                                        horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x3), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) { Text(state.message.localized(language).text, style = MaterialTheme.typography.bodyMedium, color = PlasmaColors.TextSecondary) }
+                                        OutlinedButton(onClick = reload) { Text(text(R.string.home_retry)) }
+                                        if (state.message.fixInSettings) OutlinedButton(onClick = onSettings) { Text(state.message.localized(language).settingsLabel ?: text(R.string.home_settings)) }
                                     }
-                                    val total = state.value.size
-                                    // After a retry that succeeds the tile is gone: focus goes to the first new card.
-                                    var retryFrom by remember(row.section.id) { mutableStateOf<Int?>(null) }
-                                    val retryTarget = remember { FocusRequester() }
-                                    LaunchedEffect(total, row.tail.moreError) {
-                                        val from = retryFrom ?: return@LaunchedEffect
-                                        if (total > from) { withFrameNanos { }; runCatching { retryTarget.requestFocus() }; retryFrom = null }
-                                        else if (row.tail.moreError != null) retryFrom = null
-                                    }
-                                    // Next page: asked for when focus nears the end of the row, one request at a time.
-                                    // A failed page waits for the retry tile instead of being asked again by every key press.
-                                    // Over the memory budget only the row with the focus is paged (docs/27): the effect starts again when the focus comes in.
-                                    val focusHere by remember(row.section.id) { derivedStateOf { selectedSection.value == row.section.id } }
-                                    if (row.tail.hasMore && row.tail.moreError == null) LaunchedEffect(RowPagingKey(row.section.id, total, row.tail.page, focusHere)) {
-                                        snapshotFlow { rowState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
-                                            .first { nearRowEnd(it, total) }
-                                        if (focusHere) vm.approach(row.section.id)
-                                        vm.loadMore(row.section.id)
-                                    }
-                                    MediaRow(rowState) {
-                                        itemsIndexed(state.value, key = { _, it -> it.id.key }) { index, item ->
-                                            // «С1 Э3 · ещё 47 мин» / «Ещё 1 ч 41 мин» (7.3a, state-home-offline.html).
-                                            val continueLabel = row.continueEntries[item.id]?.let { c ->
-                                                watchStatusText(WatchState.InProgress(c.positionMs, c.durationMs,
-                                                    c.episode?.let { EpisodeNumber(it.season, it.episode) }), wide = false, watchWords)
+                                    is LoadState.Content -> {
+                                        // An empty feed row that is still on screen keeps the height its skeleton had until it can go.
+                                        if (state.value.isEmpty() && emptyRowView(row) == EmptyRowView.HoldGeometry) { Spacer(Modifier.height(HeldRowHeight)); return@shelf }
+                                        if (state.value.isEmpty() && row.refreshError == null) Text(text(R.string.home_row_empty), Modifier.padding(start = PlasmaSpace.ContentStart, top = PlasmaSpace.x3))
+                                        val initialId = if (row.section.id == targetRow?.section?.id) {
+                                            state.value.firstOrNull { it.id.key == restoredId }?.id?.key ?: state.value.firstOrNull()?.id?.key
+                                        } else null
+                                        val rowState = rowStates.getOrPut(row.section.id) {
+                                            val index = if (row.section.id == restoredSection) {
+                                                state.value.indexOfFirst { it.id.key == restoredId }.coerceAtLeast(0)
+                                            } else 0
+                                            LazyListState(index)
+                                        }
+                                        val total = state.value.size
+                                        // The restorer gets first choice; the fallback also survives a lazy row being recreated.
+                                        val entryId = rememberedCard?.let { key ->
+                                            state.value.getOrNull(rememberedIndex)?.takeIf { it.id.key == key }?.id?.key
+                                                ?: state.value.firstOrNull { it.id.key == key }?.id?.key
+                                        }
+                                            ?: state.value.firstOrNull()?.id?.key
+                                        // After a retry that succeeds the tile is gone: focus goes to the first new card.
+                                        var retryFrom by remember(row.section.id) { mutableStateOf<Int?>(null) }
+                                        val retryTarget = remember { FocusRequester() }
+                                        LaunchedEffect(total, row.tail.moreError) {
+                                            val from = retryFrom ?: return@LaunchedEffect
+                                            if (total > from) { withFrameNanos { }; runCatching { retryTarget.requestFocus() }; retryFrom = null }
+                                            else if (row.tail.moreError != null) retryFrom = null
+                                        }
+                                        // Next page: asked for when focus nears the end of the row, one request at a time.
+                                        // A failed page waits for the retry tile instead of being asked again by every key press.
+                                        // Over the memory budget only the row with the focus is paged (docs/27): the effect starts again when the focus comes in.
+                                        val focusHere by remember(row.section.id) { derivedStateOf { selectedSection.value == row.section.id } }
+                                        if (row.tail.hasMore && row.tail.moreError == null) LaunchedEffect(RowPagingKey(row.section.id, total, row.tail.page, focusHere)) {
+                                            snapshotFlow { rowState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
+                                                .first { nearRowEnd(it, total) }
+                                            if (focusHere) approach(row.section.id)
+                                            loadMore(row.section.id)
+                                        }
+                                        if (syncBlockFocused && total > 0) LaunchedEffect(firstCardFocus, state.value.first().id) {
+                                            if (rowState.firstVisibleItemIndex != 0 || rowState.firstVisibleItemScrollOffset != 0) {
+                                                rowState.scrollToItem(0)
                                             }
-                                            val next = row.upNext[item.id]
-                                            PosterCard(item, progress = row.progress[item.id], continueLabel = if (next != null) upNextCaption(next, today, upNextWords) else continueLabel,
-                                                menu = if (row.section.id == CONTINUE_SECTION_ID) TitleList.CONTINUE else TitleList.DEFAULT,
-                                                wide = next != null, hasUpNext = next != null, markedEpisode = next?.markedEpisode,
-                                                pill = if (next?.isNew == true) text(R.string.home_new_episode_pill) else null,
-                                                captionColor = if (next?.isNew == true || row.section.id == CONTINUE_SECTION_ID) PlasmaColors.PlasmaText else androidx.compose.ui.graphics.Color.Unspecified,
-                                                // Offline (state-home-offline.html): the caption of the continue card is below the card.
-                                                captionBelow = offline && next == null,
-                                                onClick = { if (next != null) onUpNext(next.episode)
-                                                    else if (row.section.id == CONTINUE_SECTION_ID) onContinue(item.id) else onDetails(item.id) }, modifier = Modifier
-                                                .then(if (item.id.key == initialId) Modifier.focusRequester(initialFocus) else Modifier)
-                                                .then(if (index == retryFrom) Modifier.focusRequester(retryTarget) else Modifier)
-                                                .then(if (row.section.id == firstRow?.section?.id && item.id.key == firstKey) Modifier.focusRequester(startFocus) else Modifier)
-                                                .onFocusChanged { if (it.isFocused) {
-                                                    selectedSection.value = row.section.id
-                                                    selectedId.value = item.id.key
-                                                    retryFrom = null
-                                                } })
+                                            withFrameNanos { }
+                                            if (syncBlockFocused) runCatching { firstCardFocus.requestFocus() }
                                         }
-                                        if (row.tail.loadingMore && !row.tail.retrying) rowSkeletonTail()
-                                        if (row.tail.moreError != null || row.tail.retrying) item(key = ROW_RETRY_TILE_KEY) {
-                                            RowRetryTile(text(R.string.home_row_more_failed), text(R.string.home_row_more_retry),
-                                                row.tail.moreError?.localized(language)?.text.orEmpty(), onClick = { retryFrom = row.tail.staleFrom ?: total; vm.retryMore(row.section.id) })
+                                        MediaRow(rowState, fallback = rowEntryFocus) {
+                                            itemsIndexed(state.value, key = { _, it -> it.id.key }) { index, item ->
+                                                // «С1 Э3 · ещё 47 мин» / «Ещё 1 ч 41 мин» (7.3a, state-home-offline.html).
+                                                val continueLabel = row.continueEntries[item.id]?.let { c ->
+                                                    watchStatusText(WatchState.InProgress(c.positionMs, c.durationMs,
+                                                        c.episode?.let { EpisodeNumber(it.season, it.episode) }), wide = false, watchWords)
+                                                }
+                                                val next = row.upNext[item.id]
+                                                PosterCard(item, progress = row.progress[item.id], continueLabel = if (next != null) upNextCaption(next, today, upNextWords) else continueLabel,
+                                                    menu = if (row.section.id == CONTINUE_SECTION_ID) TitleList.CONTINUE else TitleList.DEFAULT,
+                                                    wide = next != null, hasUpNext = next != null, markedEpisode = next?.markedEpisode,
+                                                    pill = if (next?.isNew == true) text(R.string.home_new_episode_pill) else null,
+                                                    captionColor = if (next?.isNew == true || row.section.id == CONTINUE_SECTION_ID) PlasmaColors.PlasmaText else androidx.compose.ui.graphics.Color.Unspecified,
+                                                    // Offline (state-home-offline.html): the caption of the continue card is below the card.
+                                                    captionBelow = offline && next == null,
+                                                    onClick = { if (next != null) onUpNext(next.episode)
+                                                        else if (row.section.id == CONTINUE_SECTION_ID) onContinue(item.id) else onDetails(item.id) }, modifier = cardModifier(item.id)
+                                                    .then(if (index == 0 && recommendations) Modifier.focusRequester(firstCardFocus) else Modifier)
+                                                    .then(if (item.id.key == entryId) Modifier.focusRequester(rowEntryFocus) else Modifier)
+                                                    .then(if (item.id.key == initialId) Modifier.focusRequester(initialFocus) else Modifier)
+                                                    .then(if (index == retryFrom) Modifier.focusRequester(retryTarget) else Modifier)
+                                                    .then(if (row.section.id == firstRow?.section?.id && item.id.key == firstKey) Modifier.focusRequester(startFocus) else Modifier)
+                                                    .onFocusChanged { if (it.isFocused) {
+                                                        rememberedCard = item.id.key
+                                                        rememberedIndex = index
+                                                        selectedSection.value = row.section.id
+                                                        selectedId.value = item.id.key
+                                                        retryFrom = null
+                                                    } })
+                                            }
+                                            if (row.tail.loadingMore && !row.tail.retrying) rowSkeletonTail()
+                                            if (row.tail.moreError != null || row.tail.retrying) item(key = ROW_RETRY_TILE_KEY) {
+                                                RowRetryTile(text(R.string.home_row_more_failed), text(R.string.home_row_more_retry),
+                                                    row.tail.moreError?.localized(language)?.text.orEmpty(), onClick = { retryFrom = row.tail.staleFrom ?: total; retryMore(row.section.id) })
+                                            }
                                         }
                                     }
+                                }
+                            }
+                            if (!recommendations) shelf() else Box {
+                                // Keep the focused plate over the new shelf until its first card can take focus.
+                                if (!waitingForSync) Column { shelf() }
+                                if (showBlock) {
+                                    SyncAwareSection(catchingUp = true, caption = text(R.string.sync_section_caption_home), animated = catchingUp,
+                                        height = PlasmaSize.PosterHeight, focusable = true,
+                                        modifier = Modifier.padding(start = PlasmaSpace.ContentStart, end = PlasmaSpace.SafeEnd,
+                                            top = PlasmaSpace.x3, bottom = PlasmaSpace.x3)
+                                            .then(placeholderModifier)
+                                            .onFocusChanged {
+                                                if (syncBlockFocused != it.isFocused) {
+                                                    syncBlockFocused = it.isFocused
+                                                    if (it.isFocused) selectedId.value = null
+                                                    onRecommendationPlaceholderFocus(it.isFocused)
+                                                }
+                                            }) { }
                                 }
                             }
                         }

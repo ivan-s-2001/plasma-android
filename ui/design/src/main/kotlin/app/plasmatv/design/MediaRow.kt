@@ -3,8 +3,7 @@ package app.plasmatv.design
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.focusGroup
-import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.lazy.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -74,6 +73,7 @@ fun Modifier.mediaRowFade(): Modifier = graphicsLayer { compositingStrategy = Co
 fun MediaRow(
     state: LazyListState,
     modifier: Modifier = Modifier,
+    fallback: FocusRequester = FocusRequester.Default,
     content: LazyListScope.() -> Unit,
 ) {
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -103,7 +103,7 @@ fun MediaRow(
     CompositionLocalProvider(LocalBringIntoViewSpec provides focusScroll,
         LocalMediaRowScrolling provides scrolling, LocalMediaRowEdge provides edge) {
         LazyRow(state = state, modifier = modifier.onPlaced { edge.coordinates = it }
-            .focusRow().mediaRowFade(),
+            .focusRow(fallback).mediaRowFade(),
             contentPadding = PaddingValues(start = PlasmaSpace.ContentStart,
                 end = PlasmaSpace.SafeEnd, top = PlasmaSpace.x3, bottom = PlasmaSpace.x3),
             horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.RowGap), content = content)
