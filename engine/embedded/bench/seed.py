@@ -91,7 +91,15 @@ async def namespace_worker(root, sockets, delay, loss):
             path=Path(sockets) / str(port),
         ))
     print(f"netem {delay} {loss} on {len(seeds)} seeds", flush=True)
-    await asyncio.gather(*(server.serve_forever() for server in servers))
+    await asyncio.gather(sample_seed_payload(seeds), *(server.serve_forever() for server in servers))
+
+
+async def sample_seed_payload(seeds):
+    while True:
+        for index, (_, handle) in enumerate(seeds, start=1):
+            print(f"seed,{time.time_ns() // 1_000_000},{index},{handle.status().total_payload_upload}",
+                  flush=True)
+        await asyncio.sleep(1)
 
 
 async def exposed_peers(sockets, addresses):
@@ -118,13 +126,26 @@ def main():
                         default=ipaddress.IPv4Address("127.0.0.1"))
     parser.add_argument("--netem", nargs=2, metavar=("DELAY", "LOSS"),
                         help="shape only seed TCP in a user network namespace, e.g. 30ms 1%%")
+    parser.add_argument("--episode-pair", action="store_true",
+                        help="create a two-file torrent for the longer playback and switch probe")
     args = parser.parse_args()
     signal.signal(signal.SIGTERM, stop)
     root = args.directory.resolve()
     root.mkdir(parents=True, exist_ok=True)
     movie = fixture(root)
     files = lt.file_storage()
-    lt.add_files(files, str(movie))
+    if args.episode_pair:
+        episodes = root / "episodes"
+        episodes.mkdir(exist_ok=True)
+        for number in (1, 2):
+            episode = episodes / f"Episode-{number:02}.mp4"
+            if not episode.exists():
+                episode.hardlink_to(movie)
+            if not episode.samefile(movie):
+                raise RuntimeError("Episode file does not point to the shared fixture")
+        lt.add_files(files, str(episodes))
+    else:
+        lt.add_files(files, str(movie))
     creator = lt.create_torrent(files, 1024 * 1024, flags=lt.create_torrent.v1_only)
     creator.set_priv(True)
     lt.set_piece_hashes(creator, str(root))
@@ -137,6 +158,9 @@ def main():
         (root / f"{label}.torrent").write_bytes(lt.bencode(data))
 
     class Tracker(http.server.BaseHTTPRequestHandler):
+        def log_message(self, _format, *_args):
+            pass
+
         def do_GET(self):
             target = urlsplit(self.path)
             if target.path == "/trackers.txt":
