@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Media3 playback wake mode (WAKE_MODE_NETWORK) and the embedded engine Wi-Fi lock. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Voice search on the keyboard; asked only when the microphone key is pressed. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 

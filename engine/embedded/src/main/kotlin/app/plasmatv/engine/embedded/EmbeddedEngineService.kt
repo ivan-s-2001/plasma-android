@@ -14,7 +14,11 @@ import kotlin.time.Duration.Companion.milliseconds
 /** All JNI handles live here. The AIDL boundary remains valid with android:process=":torrent". */
 class EmbeddedEngineService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val sessions = EmbeddedServiceSessions(scope, ::foreground)
+    // Wi-Fi stays awake while any session is active (preparation included); null-safe when the
+    // device has no Wi-Fi service. Mode choice and API-level notes: EmbeddedWifiLock.kt.
+    // Resolved in onCreate: the service context is attached only after the constructor runs.
+    private lateinit var wifiLock: EmbeddedWifiLock
+    private lateinit var sessions: EmbeddedServiceSessions
     private val binder = object : IEngine.Stub() {
         override fun call(operation: String, arguments: Bundle, torrent: ParcelFileDescriptor?): Bundle = runBlocking(Dispatchers.IO) {
             try {
@@ -25,6 +29,12 @@ class EmbeddedEngineService : Service() {
         }
     }
     override fun onBind(intent: Intent) = binder
+
+    override fun onCreate() {
+        super.onCreate()
+        wifiLock = systemEmbeddedWifiLock(this)
+        sessions = EmbeddedServiceSessions(scope, ::foreground, wifiLock)
+    }
 
     private suspend fun dispatch(op: String, a: Bundle, torrent: ParcelFileDescriptor?): Bundle {
         val result = Bundle()
