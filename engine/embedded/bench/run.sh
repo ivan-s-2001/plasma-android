@@ -37,7 +37,7 @@ status=0
 "${device[@]}" logcat -d -v raw -s TorrentBufferBench:I PlasmaEngine:I | \
     awk -v marker="$marker" '
       $0 == marker { seen=1; next }
-      seen && (/^[0-9]+,/ || /^(sample_ms,|request_start,|range,|seek,|start_ms=|stall_ms=|open_ms=|play_epoch_ms=|pss_kib=|create .*profile=)/)
+      seen && (/^[0-9]+,/ || /^(sample_ms,|request_start,|range,|seek,|start_ms=|stall_ms=|open_ms=|play_epoch_ms=|pss_kib=|switch_ms=|session_closed=|create .*profile=)/)
     ' > "$output/samples.csv"
 command_status=$status
 if ! grep -q "bench=ok" "$output/instrumentation.txt"; then status=1; fi

@@ -22,6 +22,8 @@ import app.plasmatv.core.model.source.TorrentFileFetcher
 import app.plasmatv.core.model.source.TorrentLocator
 import app.plasmatv.core.model.source.TorrentMetainfo
 import app.plasmatv.core.model.torrent.StreamHandle
+import app.plasmatv.core.model.torrent.TorrentFileId
+import app.plasmatv.core.model.torrent.TorrentSession
 import app.plasmatv.engine.embedded.EmbeddedEngineOptions
 import app.plasmatv.engine.embedded.EmbeddedTorrentEngine
 import app.plasmatv.engine.embedded.EmbeddedTorrentProfile
@@ -37,6 +39,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 
@@ -90,7 +93,9 @@ class TorrentBufferingProbe : Instrumentation() {
         val session = engine.open(TorrentLocator.TorrentFile(SecretUrl("http://localhost/buffering.torrent"), metainfo.infoHash))
         try {
             val metadata = session.awaitMetadata(60.seconds)
-            val stream = session.prepare(metadata.videoFiles.single().id)
+            val videos = metadata.videoFiles.sortedBy { it.path }
+            require(videos.size == 1 || (videos.size == 2 && external == null))
+            val stream = session.prepare(videos.first().id)
             Log.i(TAG, "open_ms=${now() - started} file_bytes=${stream.sizeBytes}")
             val received = AtomicLong()
             val seek = AtomicReference<SeekMeasurement?>()
@@ -174,16 +179,49 @@ class TorrentBufferingProbe : Instrumentation() {
                 }
                 val seekMs = args.getString("seekMs")?.toLong()
                 if (seekMs != null) measureSeek(player, seek, seekMs)
+                if (videos.size == 2) switchEpisode(player, session, stream, videos.last().id)
             } finally {
                 runOnMainSync { player.release() }
             }
-            val far = 1536L * 1024 * 1024
-            range(stream, far)
-            range(stream, far)
-            range(stream, 0)
+            if (videos.size == 1) {
+                val far = 1536L * 1024 * 1024
+                range(stream, far)
+                range(stream, far)
+                range(stream, 0)
+            }
         } finally {
             session.close()
+            Log.i(TAG, "session_closed=true")
         }
+    }
+
+    private suspend fun switchEpisode(
+        player: ExoPlayer,
+        session: TorrentSession,
+        current: StreamHandle,
+        nextId: TorrentFileId,
+    ) {
+        val started = now()
+        runOnMainSync { player.stop() }
+        session.releaseStream(current)
+        val next = session.prepare(nextId)
+        check(next.uri != current.uri)
+        runOnMainSync {
+            player.setMediaItem(MediaItem.fromUri(next.uri))
+            player.prepare()
+            player.playWhenReady = true
+        }
+        withTimeout(30.seconds) {
+            var position = 0L
+            while (position <= 0) {
+                runOnMainSync {
+                    player.playerError?.let { throw it }
+                    if (player.isPlaying) position = player.currentPosition
+                }
+                if (position <= 0) delay(20)
+            }
+        }
+        Log.i(TAG, "switch_ms=${now() - started}")
     }
 
     private suspend fun measureSeek(player: ExoPlayer, seek: AtomicReference<SeekMeasurement?>, position: Long) {

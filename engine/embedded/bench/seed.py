@@ -126,13 +126,26 @@ def main():
                         default=ipaddress.IPv4Address("127.0.0.1"))
     parser.add_argument("--netem", nargs=2, metavar=("DELAY", "LOSS"),
                         help="shape only seed TCP in a user network namespace, e.g. 30ms 1%%")
+    parser.add_argument("--episode-pair", action="store_true",
+                        help="create a two-file torrent for the longer playback and switch probe")
     args = parser.parse_args()
     signal.signal(signal.SIGTERM, stop)
     root = args.directory.resolve()
     root.mkdir(parents=True, exist_ok=True)
     movie = fixture(root)
     files = lt.file_storage()
-    lt.add_files(files, str(movie))
+    if args.episode_pair:
+        episodes = root / "episodes"
+        episodes.mkdir(exist_ok=True)
+        for number in (1, 2):
+            episode = episodes / f"Episode-{number:02}.mp4"
+            if not episode.exists():
+                episode.hardlink_to(movie)
+            if not episode.samefile(movie):
+                raise RuntimeError("Episode file does not point to the shared fixture")
+        lt.add_files(files, str(episodes))
+    else:
+        lt.add_files(files, str(movie))
     creator = lt.create_torrent(files, 1024 * 1024, flags=lt.create_torrent.v1_only)
     creator.set_priv(True)
     lt.set_piece_hashes(creator, str(root))
