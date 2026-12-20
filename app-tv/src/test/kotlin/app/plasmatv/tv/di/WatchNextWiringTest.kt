@@ -61,7 +61,7 @@ class WatchNextWiringTest {
         val watcher = watchNextUpdatesFor(
             config = AppSettings(
                 tmdbKey = "k", catalogAdapter = MediaId.TMDB, searchEndpoints = emptyMap(), lastSearchAdapter = "",
-                torrServerUrl = "", torrServerUser = "", torrServerPassword = "", language = language, tmdbApiMode = mode,
+                torrServerUrl = "", torrServerUser = "", torrServerPassword = "", language = language, tmdbSources = app.plasmatv.tv.data.TmdbSources(mode = mode),
             ),
             airingCache = airingCache,
             isCurrent = { true },

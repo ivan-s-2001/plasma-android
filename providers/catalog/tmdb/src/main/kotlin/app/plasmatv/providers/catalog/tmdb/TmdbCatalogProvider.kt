@@ -80,33 +80,39 @@ class TmdbConfig(
     /** Test seam: the host of DIRECT mode; production never overrides the real TMDB endpoint. */
     directApiHost: HttpUrl = DEFAULT_API,
     directImageHost: HttpUrl = DEFAULT_IMAGE,
+    customDataUrls: List<String> = emptyList(),
+    customImageUrls: List<String> = emptyList(),
 ) {
     /** Ordered API base candidates for [apiMode]. */
     val apiCandidates: List<HttpUrl>
     /** Ordered image base candidates for [imageMode]; the key never reaches them. */
     val imageCandidates: List<HttpUrl>
 
-    val customApiBase: HttpUrl?
-    val customImageBase: HttpUrl?
+    val customApiBases: List<HttpUrl>
+    val customImageBases: List<HttpUrl>
+    val customApiBase: HttpUrl? get() = customApiBases.firstOrNull()
+    val customImageBase: HttpUrl? get() = customImageBases.firstOrNull()
 
     init {
         val apiHostNames = apiHosts.map { it.host }.toSet() + DEFAULT_API.host
-        customImageBase = cleanBase(imageUrl)?.takeUnless { it.host in apiHostNames }
+        customImageBases = (listOf(imageUrl) + customImageUrls).mapNotNull(::cleanBase)
+            .filterNot { it.host in apiHostNames }.distinct()
         val imageHostNames = imageHosts.map { it.host }.toSet() + DEFAULT_IMAGE.host +
-            listOfNotNull(customImageBase?.host)
-        customApiBase = cleanBase(proxyUrl)?.takeUnless { it.host in imageHostNames }?.let { proxyBase(it, "3/") }
+            customImageBases.map { it.host }
+        customApiBases = (listOf(proxyUrl) + customDataUrls).mapNotNull(::cleanBase)
+            .filterNot { it.host in imageHostNames }.map { normalizeApiBase(it) }.distinct()
 
         apiCandidates = when (apiMode) {
             TmdbSourceMode.DIRECT -> listOf(directApiHost)
             TmdbSourceMode.CHOSEN -> listOfNotNull(cleanBase(chosenApiHost)?.takeIf {
-                it.host !in imageHostNames && (it == DEFAULT_API || it == customApiBase || it in apiHosts)
+                it.host !in imageHostNames && (it == DEFAULT_API || it in customApiBases || it in apiHosts)
             })
             TmdbSourceMode.AUTO -> autoApi()
         }.distinct()
         imageCandidates = when (imageMode) {
             TmdbSourceMode.DIRECT -> listOf(directImageHost)
             TmdbSourceMode.CHOSEN -> listOfNotNull(cleanBase(chosenImageHost)?.takeIf {
-                it.host !in apiHostNames && (it == DEFAULT_IMAGE || it == customImageBase || it in imageHosts)
+                it.host !in apiHostNames && (it == DEFAULT_IMAGE || it in customImageBases || it in imageHosts)
             })
             TmdbSourceMode.AUTO -> autoImage()
         }.distinct()
@@ -114,14 +120,14 @@ class TmdbConfig(
 
     /** The AUTO order, unchanged from before the modes (owner 2026-12-20): user proxy, manifest, default. */
     private fun autoApi(): List<HttpUrl> = buildList {
-        if (customApiBase != null) add(customApiBase)
+        addAll(customApiBases)
         addAll(apiHosts)
         if (isEmpty()) add(DEFAULT_API)
     }
 
     /** The AUTO image order: the custom image URL first, then the manifest hosts, then the default. */
     private fun autoImage(): List<HttpUrl> = buildList {
-        if (customImageBase != null) add(customImageBase)
+        addAll(customImageBases)
         addAll(imageHosts)
         if (isEmpty()) add(DEFAULT_IMAGE)
     }
@@ -135,11 +141,6 @@ class TmdbConfig(
     val apiBaseUrl: HttpUrl get() = apiCandidates.first()
     val imageBaseUrl: HttpUrl get() = imageCandidates.first()
 
-    private fun proxyBase(url: HttpUrl, suffix: String): HttpUrl =
-        if (url.pathSegments.lastOrNull { it.isNotEmpty() } == "3") {
-            if (url.encodedPath.endsWith('/')) url else url.newBuilder().addPathSegment("").build()
-        } else (url.toString().trimEnd('/') + "/" + suffix).toHttpUrl()
-
     /** v4 read access tokens are JWTs; v3 keys are 32 hex characters. */
     internal val isBearer: Boolean get() = credential.startsWith("eyJ")
 
@@ -148,6 +149,11 @@ class TmdbConfig(
         const val DEFAULT_REGION = "RU"
         val DEFAULT_API: HttpUrl = "https://api.themoviedb.org/3/".toHttpUrl()
         val DEFAULT_IMAGE: HttpUrl = "https://image.tmdb.org/t/p/".toHttpUrl()
+
+        fun normalizeApiBase(url: HttpUrl): HttpUrl =
+            if (url.pathSegments.lastOrNull { it.isNotEmpty() } == "3") {
+                if (url.encodedPath.endsWith('/')) url else url.newBuilder().addPathSegment("").build()
+            } else (url.toString().trimEnd('/') + "/3/").toHttpUrl()
     }
 
     override fun toString(): String =
@@ -173,6 +179,9 @@ class TmdbCatalogProvider(
 ) : DeferredCollectionCatalog, RelatedTitlesSource, CollectionSource {
 
     override val capabilities = setOf(CatalogCapability.DISCOVER, CatalogCapability.GENRES, CatalogCapability.EPISODES, CatalogCapability.SUBGENRES)
+
+    private val usedRoute = kotlinx.coroutines.flow.MutableStateFlow<HttpUrl?>(null)
+    val lastRequestedRoute: kotlinx.coroutines.flow.StateFlow<HttpUrl?> = usedRoute
 
     private val client = tmdbApiClient(client)
     private val genreLock = Mutex()
@@ -504,11 +513,13 @@ class TmdbCatalogProvider(
         var last: CatalogException? = null
         if (config.apiMode != TmdbSourceMode.AUTO) {
             val host = config.apiCandidates.singleOrNull() ?: throw CatalogException(CatalogError.NotConfigured)
+            usedRoute.value = host
             return get(apiUrl(host, path, params), strategy)
         }
         val winner = raceHosts(config.apiCandidates.filterNot(failover::isPaused),
             elapsed() + FailoverTiming.SEARCH_LIMIT_MS, elapsed,
             attempt = { host ->
+                usedRoute.value = host
                 try {
                     Result.success(get(apiUrl(host, path, params), strategy))
                 } catch (e: CatalogException) {
@@ -528,7 +539,10 @@ class TmdbCatalogProvider(
                 }
             }
         }
-        if (winner != null) return winner.second.getOrThrow()
+        if (winner != null) {
+            usedRoute.value = winner.first
+            return winner.second.getOrThrow()
+        }
         throw last ?: CatalogException(CatalogError.Unreachable)
     }
 

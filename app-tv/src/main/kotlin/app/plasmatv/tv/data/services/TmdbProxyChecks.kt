@@ -1,6 +1,9 @@
-package app.plasmatv.tv.ui.settings
+package app.plasmatv.tv.data.services
 
 import app.plasmatv.core.model.source.ServerStatus
+import app.plasmatv.tv.data.permitsTmdbProbe
+import app.plasmatv.tv.data.TmdbKind
+import app.plasmatv.tv.di.AppContainer
 import app.plasmatv.core.network.execute
 import app.plasmatv.core.network.FailoverTiming
 import app.plasmatv.core.network.readUtf8Limited
@@ -17,7 +20,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 /**
- * One light probe of one TMDB API host for «Настройки → Прокси TMDB»: the same status vocabulary as
+ * One light probe of one TMDB API host for «Настройки → Источники TMDB»: the same status vocabulary as
  * the JacRed screen ([ServerStatus]). The credential is attached only to the API host being probed,
  * never to an image host.
  */
@@ -53,4 +56,34 @@ object TmdbProxyChecks {
             ServerStatus.Down
         }
     }
+
+    suspend fun probeImage(client: OkHttpClient, base: HttpUrl): ServerStatus {
+        val url = (base.toString().trimEnd('/') + "/w342/pB8BM7pdSp6B6Ih7QZ4DrQ3PmJK.jpg").toHttpUrlOrNull()
+            ?: return ServerStatus.Down
+        val imageClient = tmdbApiClient(client)
+        return try {
+            imageClient.execute(Request.Builder().url(url).head().build(), Dispatchers.IO) { response ->
+                if (response.isSuccessful && response.header("Content-Type")?.startsWith("image/") == true)
+                    ServerStatus.Ok(response.receivedResponseAtMillis - response.sentRequestAtMillis)
+                else ServerStatus.Down
+            }
+        } catch (_: IOException) {
+            ServerStatus.Down
+        }
+    }
+}
+
+/** A probe is a single request to the address in the form, with no fallback to an existing route. */
+internal suspend fun AppContainer.checkTmdbSource(
+    kind: TmdbKind,
+    base: HttpUrl,
+): ServerStatus {
+    val settings = settings.current()
+    if (!settings.permitsTmdbProbe(kind, base)) return ServerStatus.Down
+    if (kind == TmdbKind.DATA) {
+        val credential = tmdbCredentials.effective(settings.tmdbKey)
+        if (credential.isBlank()) return ServerStatus.WrongKey
+        return TmdbProxyChecks.probe(httpClient, base, credential)
+    }
+    return TmdbProxyChecks.probeImage(httpClient, base)
 }

@@ -26,12 +26,11 @@ internal fun tmdbImageCandidates(s: AppSettings): List<HttpUrl> = tmdbConfigFrom
 
 internal fun tmdbImageKnownBases(s: AppSettings): List<HttpUrl> =
     (listOf(TmdbConfig.DEFAULT_IMAGE) + s.serviceManifest?.tmdbImage?.mapNotNull { it.url.toHttpUrlOrNull() }.orEmpty() +
-        listOfNotNull(s.tmdbImageUrl.toHttpUrlOrNull()?.takeIf { it.isHttps },
-            s.tmdbImageHost.toHttpUrlOrNull()?.takeIf { it.isHttps })).distinct()
+        s.tmdbSources.customSources.filter { it.kind == TmdbKind.IMAGE }.map { it.kind.base(it.baseUrl) }).distinct()
 
 internal fun tmdbImageRouting(s: AppSettings): TmdbImageRouting {
     val config = tmdbConfigFrom(s, "")
-    return TmdbImageRouting(config.imageCandidates, tmdbImageKnownBases(s), s.tmdbImageMode == TmdbSourceMode.AUTO)
+    return TmdbImageRouting(config.imageCandidates, tmdbImageKnownBases(s), s.tmdbSources.mode == TmdbSourceMode.AUTO, s.tmdbSources)
 }
 
 internal val AppSettings.tmdbImageBase: String?

@@ -23,7 +23,7 @@ class SettingsPageHeaderTest {
 
     private val pages = listOf(
         "SettingsScreen.kt" to "CatalogSection", "SettingsScreen.kt" to "TorrServerSection",
-        "TmdbProxySection.kt" to "TmdbProxySection",
+        "TmdbSourcesSection.kt" to "TmdbSourcesSection",
         "SearchServersSection.kt" to "SearchServersSection", "SyncSettings.kt" to "SyncSettings",
         "RemoteSection.kt" to "RemoteSection", "InterfaceSection.kt" to "InterfaceSection",
         "AboutSection.kt" to "AboutSection", "PlaybackSection.kt" to "PlaybackSection",

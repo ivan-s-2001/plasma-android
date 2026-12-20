@@ -176,13 +176,19 @@ class AppContainer(context: Context) {
         checkNotNull(tmdbImageRoute.value)
     }
 
+    internal val tmdbImageRoutingState: kotlinx.coroutines.flow.StateFlow<app.plasmatv.tv.data.services.TmdbImageRouting?>
+        get() = tmdbImageRoute
+
     internal suspend fun currentTmdbImageRoute() = tmdbImageRoute.filterNotNull().first()
 
     init {
         appScope.launch {
             settings.settings.map(::tmdbImageRouting).distinctUntilChanged().collect { next ->
-                val seen = tmdbImageRoute.value?.known.orEmpty()
-                tmdbImageRoute.value = next.copy(known = (next.known + seen).distinct())
+                val previous = tmdbImageRoute.value
+                tmdbImageRoute.value = next.copy(
+                    known = (next.known + previous?.known.orEmpty()).distinct(),
+                    generation = (previous?.generation ?: 0) + 1,
+                )
             }
         }
     }
@@ -358,7 +364,7 @@ class AppContainer(context: Context) {
             kotlinx.coroutines.flow.combine(currentProfile.id, onboardingComplete.filterNotNull(),
                 settings.settings.map {
                     // The system launcher does not use Plasma's strict image transport or caches.
-                    val posterBase = it.tmdbImageBase.takeIf { _ -> it.tmdbImageMode == TmdbSourceMode.AUTO }
+                    val posterBase = it.tmdbImageBase.takeIf { _ -> it.tmdbSources.mode == TmdbSourceMode.AUTO }
                     Triple(posterBase, catalogConfiguration(it), it)
                 }.distinctUntilChanged { a, b ->
                     a.first == b.first && a.second == b.second
@@ -425,11 +431,15 @@ class AppContainer(context: Context) {
         },
     )
     val catalogOptions get() = catalogs.options
+    internal fun tmdbDataRoute(s: AppSettings): kotlinx.coroutines.flow.StateFlow<okhttp3.HttpUrl?>? =
+        if (tmdbCredentials.effective(s.tmdbKey).isBlank()) null
+        else (catalogs.raw(MediaId.TMDB, s) as? TmdbCatalogProvider)?.lastRequestedRoute
+
     fun selectedCatalog(s: AppSettings) = catalogs.selected(s.catalogAdapter)
 
     suspend fun catalog() = catalog(settings.current())
     fun catalog(s: AppSettings) = catalogs.catalog(s, s.catalogAdapter)
-    fun catalogConfiguration(s: AppSettings) = "${selectedCatalog(s).id}/${s.language}/${s.tmdbProxyUrl}/${s.tmdbApiMode}/${s.tmdbApiHost}/${s.tmdbImageMode}/${s.tmdbImageHost}/${s.tmdbImageUrl}/${s.serviceManifest?.issued}" to tmdbCredentials.effective(s.tmdbKey)
+    fun catalogConfiguration(s: AppSettings) = "${selectedCatalog(s).id}/${s.language}/${s.tmdbSources}/${s.serviceManifest?.issued}" to tmdbCredentials.effective(s.tmdbKey)
 
     /** Single reset point for all catalog/language-dependent caches on catalog configuration change. */
     internal val catalogCacheReset by lazy {

@@ -1,6 +1,7 @@
 package app.plasmatv.design
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.focusable
@@ -19,9 +20,11 @@ import androidx.compose.ui.*
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.tv.material3.*
 import kotlinx.coroutines.launch
@@ -53,6 +56,7 @@ fun OptionSheet(title: String, onDismiss: () -> Unit, subtitle: String? = null, 
                 /** A `surface3` bottom button where it only leaves the sheet (`settings-sync-server*.html`). */
                 secondaryClose: Boolean = false,
                 alignment: Alignment = Alignment.CenterEnd,
+                compact: Boolean = false,
                 content: @Composable ColumnScope.() -> Unit) {
     val body = remember { FocusRequester() }
     val ownClose = remember { FocusRequester() }
@@ -86,10 +90,11 @@ fun OptionSheet(title: String, onDismiss: () -> Unit, subtitle: String? = null, 
         headerGap = headerGap,
         secondaryClose = secondaryClose,
         alignment = alignment,
+        compact = compact,
         bodyContent = {
             Column(
-                Modifier.weight(1f).fillMaxWidth().focusRequester(body).then(arrowScroll)
-                    .verticalScroll(scroll).padding(PlasmaSpace.x1),
+                Modifier.weight(1f, fill = !compact).fillMaxWidth().focusRequester(body).then(arrowScroll)
+                    .verticalScroll(scroll).padding(if (compact) PlasmaSpace.Zero else PlasmaSpace.x1),
                 verticalArrangement = Arrangement.spacedBy(bodySpacing),
                 content = content,
             )
@@ -205,6 +210,7 @@ private fun OptionSheetFrame(
     headerGap: Dp,
     secondaryClose: Boolean,
     alignment: Alignment = Alignment.CenterEnd,
+    compact: Boolean = false,
     bodyContent: @Composable ColumnScope.() -> Unit,
     focusEffect: @Composable () -> Unit,
 ) {
@@ -216,17 +222,27 @@ private fun OptionSheetFrame(
         LaunchedEffect(slide) {
             if (slide) offset.animateTo(0f, tween(PlasmaMotion.Medium, easing = PlasmaMotion.Easing))
         }
-        Box(Modifier.fillMaxSize().padding(PlasmaSpace.x3), contentAlignment = alignment) {
-            Column(Modifier.width(width).fillMaxHeight()
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        if (compact) SideEffect {
+            window?.setWindowAnimations(0)
+            window?.setDimAmount(0f)
+        }
+        val scrim = if (compact) Modifier.background(PlasmaColors.Bg.copy(alpha = PlasmaScrim.DialogDim)) else Modifier
+        val shape = RoundedCornerShape(PlasmaShape.Lg)
+        val inset = if (compact) PlasmaSpace.Zero else PlasmaSpace.x1
+        Box(Modifier.fillMaxSize().then(scrim).padding(PlasmaSpace.x3), contentAlignment = alignment) {
+            Column(Modifier.width(width).then(if (compact) Modifier else Modifier.fillMaxHeight())
                 .then(if (slide) Modifier.graphicsLayer {
                     translationX = (size.width + PlasmaSpace.x3.toPx()) * offset.value
                     alpha = 1f - offset.value
                 } else Modifier)
-                .background(PlasmaColors.Surface1, RoundedCornerShape(PlasmaShape.Lg))
-                .padding(horizontal = PlasmaSpace.x4, vertical = PlasmaSpace.x6)) {
+                .background(PlasmaColors.Surface1, shape)
+                .then(if (compact) Modifier.border(PlasmaSize.FocusWidth / 2, PlasmaColors.Surface3, shape) else Modifier)
+                .padding(horizontal = if (compact) PlasmaSpace.x5 else PlasmaSpace.x4,
+                    vertical = if (compact) PlasmaSpace.x5 else PlasmaSpace.x6)) {
                 // Title and body share the inner 4 dp inset that keeps the focus ring of the first row unclipped.
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(horizontal = PlasmaSpace.x1))
+                    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(horizontal = inset))
                     headerAction?.invoke()
                 }
                 subtitle?.let {
@@ -243,7 +259,7 @@ private fun OptionSheetFrame(
                         modifier = Modifier.padding(start = PlasmaSpace.x1, end = PlasmaSpace.x1, top = PlasmaSpace.x3))
                 }
                 actions?.let {
-                    Row(Modifier.fillMaxWidth().focusGroup().padding(start = PlasmaSpace.x1, top = bodySpacing),
+                    Row(Modifier.fillMaxWidth().focusGroup().padding(start = inset, top = bodySpacing),
                         horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x2), content = it)
                 }
                 closeLabel?.let { label ->

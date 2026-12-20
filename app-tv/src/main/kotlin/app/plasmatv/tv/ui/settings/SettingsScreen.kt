@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -36,6 +37,7 @@ import app.plasmatv.providers.sync.objectstore.ProviderAuthPhase
 import app.plasmatv.providers.sync.plasmasync.PlasmaSyncAuthState
 import app.plasmatv.tv.R
 import app.plasmatv.tv.data.*
+import app.plasmatv.tv.data.services.checkTmdbSource
 import app.plasmatv.tv.di.AppContainer
 import app.plasmatv.tv.playback.ExternalPlayer
 import app.plasmatv.tv.playback.installedExternalPlayers
@@ -103,7 +105,13 @@ internal sealed interface Probe {
  * "save" step to forget.
  */
 @Composable
-fun SettingsScreen(container: AppContainer, s: AppSettings?, initialSection: String? = null) {
+fun SettingsScreen(
+    container: AppContainer,
+    s: AppSettings?,
+    initialSection: String? = null,
+    checkTmdbSource: suspend (TmdbKind, okhttp3.HttpUrl) -> app.plasmatv.core.model.source.ServerStatus =
+        container::checkTmdbSource,
+) {
     val text = rememberProfileText()
     val opened = Section.entries.firstOrNull { it.name == initialSection }
     var sectionName by rememberSaveable { mutableStateOf((opened ?: Section.PROFILES).name) }
@@ -119,14 +127,15 @@ fun SettingsScreen(container: AppContainer, s: AppSettings?, initialSection: Str
     // «Автовыбор раздачи» is a page of its own under «Воспроизведение»; Back returns to the row that opened it.
     var autoPickNav by rememberSaveable(stateSaver = AutoPickNav.Saver) { mutableStateOf(AutoPickNav()) }
     val autoPickPage = autoPickNav.open && pageSection == Section.PLAYBACK && s != null
-    // «Прокси TMDB» — страница шелла под «Каталог» (владелец 2026-12-20): отдельного раздела нет,
+    // «Источники TMDB» — страница шелла под «Каталог» (владелец 2026-12-20): отдельного раздела нет,
     // пункт живёт внутри настроек выбранного провайдера и виден, только пока провайдер — TMDB.
-    var tmdbProxyNav by rememberSaveable(stateSaver = TmdbProxyNav.Saver) { mutableStateOf(TmdbProxyNav()) }
-    val tmdbProxyPage = tmdbProxyNav.open && pageSection == Section.CATALOG && s != null &&
+    var tmdbSourcesNav by rememberSaveable(stateSaver = TmdbSourcesNav.Saver) { mutableStateOf(TmdbSourcesNav()) }
+    val tmdbSourcesPage = tmdbSourcesNav.open && pageSection == Section.CATALOG && s != null &&
         container.selectedCatalog(s).id == MediaId.TMDB
     // Entry focus: the section asked for, or the one restored after process death.
     val initial = remember { section }
     var error by remember { mutableStateOf<Int?>(null) }
+    var sourceNotice by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
     // Start on the first search page visit and reuse its latest status on subsequent visits.
     val searchRuntime = remember(container, scope) {
@@ -182,7 +191,7 @@ fun SettingsScreen(container: AppContainer, s: AppSettings?, initialSection: Str
                 returnToParamsRow = false
                 paramsOpen = false
                 autoPickNav = autoPickNav.otherSection()
-                tmdbProxyNav = tmdbProxyNav.otherSection()
+                tmdbSourcesNav = tmdbSourcesNav.otherSection()
                 pageSection = section
             }
         }
@@ -227,13 +236,13 @@ fun SettingsScreen(container: AppContainer, s: AppSettings?, initialSection: Str
     // Registered after the handler above, so it wins while the focus is on the page.
     androidx.activity.compose.BackHandler(paramsPage && inDetails) { returnToParamsRow = true; engineParams = false }
     androidx.activity.compose.BackHandler(autoPickPage && inDetails) { autoPickNav = backFromAutoPick(autoPickNav) }
-    androidx.activity.compose.BackHandler(tmdbProxyPage && inDetails) { tmdbProxyNav = backFromTmdbProxy(tmdbProxyNav) }
+    androidx.activity.compose.BackHandler(tmdbSourcesPage && inDetails) { tmdbSourcesNav = backFromTmdbSources(tmdbSourcesNav) }
     val detailsScroll = rememberScrollState()
     LaunchedEffect(autoPickPage) {
         if (autoPickPage) { detailsScroll.scrollTo(0); withFrameNanos { }; runCatching { detailsFocus.requestFocus() } }
     }
-    LaunchedEffect(tmdbProxyPage) {
-        if (tmdbProxyPage) { detailsScroll.scrollTo(0); withFrameNanos { }; runCatching { detailsFocus.requestFocus() } }
+    LaunchedEffect(tmdbSourcesPage) {
+        if (tmdbSourcesPage) { detailsScroll.scrollTo(0); withFrameNanos { }; runCatching { detailsFocus.requestFocus() } }
     }
     LaunchedEffect(paramsPage) {
         if (paramsPage) { detailsScroll.scrollTo(0); withFrameNanos { }; runCatching { paramsFocus.requestFocus() } }
@@ -252,6 +261,7 @@ fun SettingsScreen(container: AppContainer, s: AppSettings?, initialSection: Str
             onSelected = { editProfileId = null; addProfile = false; returningToProfiles = true })
         return
     }
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().padding(start = PlasmaSpace.ContentStart, end = PlasmaSpace.SafeEnd, top = PlasmaSpace.SafeTop)) {
         Text(if (paramsOpen) text(R.string.tv_settings_ts_params) else text(R.string.state_settings), style = MaterialTheme.typography.headlineLarge)
         if (paramsOpen) {
@@ -284,7 +294,7 @@ fun SettingsScreen(container: AppContainer, s: AppSettings?, initialSection: Str
                 val profileCount = profiles.size
                 Section.entries.forEach { item ->
                     val (status, level) = if (item == Section.SYNC) sync
-                        else s?.let { menuStatus(item, it, probe, container.tmdbCredentials, profileCount, menuText::invoke) } ?: (null to null)
+                        else s?.let { menuStatus(item, it, probe, container.selectedCatalog(it).title, profileCount, menuText::invoke) } ?: (null to null)
                     SettingsNavItem(item.icon, menuText(item.title), item == section,
                         onClick = { sectionName = item.name },
                         modifier = Modifier.then(if (item == initial) Modifier.focusRequester(first) else Modifier)
@@ -311,15 +321,16 @@ fun SettingsScreen(container: AppContainer, s: AppSettings?, initialSection: Str
                 }
             }
             // Страница параметров TorrServer и «Поиск раздач» скроллят своя колонка; остальные — detailsScroll.
-            val scrolls = !(pageSection == Section.SEARCH || paramsOpen)
+            val scrolls = !(pageSection == Section.SEARCH || paramsOpen || tmdbSourcesPage)
             // The page bleeds up to the screen edge: rows and the focus frame are not cut by a line under the title (A59-P2 6).
             val titleLine = with(LocalDensity.current) { MaterialTheme.typography.headlineLarge.lineHeight.toDp() }
             val bleed = if (scrolls) PlasmaSpace.SafeTop + titleLine + PlasmaSpace.x6 else PlasmaSpace.Zero
             OverscanFocus(top = bleed) {
             Column(Modifier.weight(1f).fillMaxHeight().onFocusChanged { inDetails = it.hasFocus }
-                .then(if (scrolls) Modifier.scrollOverscan(top = bleed).verticalScroll(detailsScroll) else Modifier)
+                .then(if (scrolls) Modifier.scrollOverscan(top = bleed).verticalScroll(detailsScroll)
+                    else if (tmdbSourcesPage) Modifier.focusGroup() else Modifier)
                 // A nested page starts with its crumb on the line of the section list (settings-engine.html).
-                .padding(top = bleed + if (paramsPage) PlasmaSpace.Zero else PlasmaSpace.x1, bottom = PlasmaSpace.SafeTop),
+                .padding(top = bleed + if (paramsPage || tmdbSourcesPage) PlasmaSpace.Zero else PlasmaSpace.x1, bottom = if (tmdbSourcesPage) PlasmaSpace.x5 else PlasmaSpace.SafeTop),
                 verticalArrangement = Arrangement.spacedBy(PlasmaSpace.x3)) {
                 // The rows' own height until the settings are read: no word in the middle of the column (A59-P1 L6).
                 if (s == null) SkeletonList(rows = 5, rowHeight = PlasmaSize.SettingRow)
@@ -330,11 +341,11 @@ fun SettingsScreen(container: AppContainer, s: AppSettings?, initialSection: Str
                         onAnchorChanged = { profileFocusId = it },
                         returning = returningToProfiles,
                         onReturned = { returningToProfiles = false })
-                    Section.CATALOG -> if (tmdbProxyPage) TmdbProxySection(s, container, detailsFocus, ::save)
+                    Section.CATALOG -> if (tmdbSourcesPage) TmdbSourcesSection(s, container, detailsFocus, checkTmdbSource) { sourceNotice = it }
                         else CatalogSection(s, container, detailsFocus, ::save,
-                            onOpenTmdbProxy = { tmdbProxyNav = tmdbProxyNav.show() },
-                            returnToTmdbProxy = tmdbProxyNav.focusRow,
-                            onReturned = { tmdbProxyNav = tmdbProxyNav.focused() })
+                            onOpenTmdbSources = { tmdbSourcesNav = tmdbSourcesNav.show() },
+                            returnToTmdbSources = tmdbSourcesNav.focusRow,
+                            onReturned = { tmdbSourcesNav = tmdbSourcesNav.focused() })
                     Section.SEARCH -> SearchServersSection(s.searchServers, container, detailsFocus, searchRuntime)
                     Section.TORRSERVER -> if (paramsOpen) {
                         // REV-PQ1 P2-4: закрытие по «Изменить адрес» (onClose) ведёт фокус к строке
@@ -363,6 +374,10 @@ fun SettingsScreen(container: AppContainer, s: AppSettings?, initialSection: Str
             }
             }
         }
+    }
+    sourceNotice?.let { message -> key(message) {
+        Toast(text(message), onTimeout = { sourceNotice = null })
+    } }
     }
 }
 
@@ -415,14 +430,10 @@ internal fun syncMenuStatus(enabled: Boolean, needsSignIn: Boolean, text: (Int) 
  * The short word and dot at the right of a menu row (`settings.html`). «Профили» carry the number of profiles, not a state;
  * a section whose state is not worth a word has none. [text] is the profile-language lookup, so the menu follows the profile.
  */
-internal fun menuStatus(section: Section, s: AppSettings, probe: Probe, credentials: TmdbCredentials, profileCount: Int,
+internal fun menuStatus(section: Section, s: AppSettings, probe: Probe, catalogTitle: String, profileCount: Int,
                         text: (Int) -> String): Pair<String?, StatusLevel?> = when (section) {
     Section.PROFILES -> (if (profileCount > 0) profileCount.toString() else null) to null
-    Section.CATALOG -> when (credentials.source(s.tmdbKey)) {
-        TmdbKeySource.PERSONAL -> text(R.string.settings_status_key_own) to null
-        TmdbKeySource.APP -> text(R.string.settings_status_key_app) to null
-        TmdbKeySource.NONE -> text(R.string.settings_status_key_missing) to StatusLevel.Error
-    }
+    Section.CATALOG -> catalogTitle to null
     Section.SEARCH -> ((s.searchServers.mode as? app.plasmatv.core.model.source.SearchMode.Pinned)?.let { mode ->
         s.searchServers.servers.firstOrNull { it.id == mode.serverId }?.name
     } ?: text(R.string.settings_status_search_auto)) to null
@@ -437,27 +448,27 @@ internal fun menuStatus(section: Section, s: AppSettings, probe: Probe, credenti
     else -> null to null
 }
 
-/** The value of the «Прокси TMDB» row: the pinned mode outweighs the custom proxy word (owner 2026-12-20). */
-internal fun tmdbProxySummary(s: AppSettings, text: (Int) -> String): String = when (s.tmdbApiMode) {
-    app.plasmatv.providers.catalog.tmdb.TmdbSourceMode.DIRECT -> text(R.string.settings_status_tmdb_direct)
-    app.plasmatv.providers.catalog.tmdb.TmdbSourceMode.CHOSEN -> text(R.string.settings_status_tmdb_chosen)
-    app.plasmatv.providers.catalog.tmdb.TmdbSourceMode.AUTO ->
-        if (s.tmdbProxyUrl.isNotBlank()) text(R.string.settings_status_tmdb_proxy_custom) else text(R.string.search_servers_auto)
-}
+internal fun tmdbSourcesSummary(s: AppSettings, text: (Int) -> String): String =
+    text(s.tmdbSources.mode.titleRes)
 
 @Composable
 private fun CatalogSection(s: AppSettings, container: AppContainer, first: FocusRequester,
                             save: (Map<SettingDefinition, String>) -> Unit,
-                            onOpenTmdbProxy: () -> Unit, returnToTmdbProxy: Boolean, onReturned: () -> Unit) {
+                            onOpenTmdbSources: () -> Unit, returnToTmdbSources: Boolean, onReturned: () -> Unit) {
     val text = rememberProfileText()
     val selected = container.selectedCatalog(s)
     var choosing by remember { mutableStateOf(false) }
     val proxyRow = remember { FocusRequester() }
-    LaunchedEffect(returnToTmdbProxy) {
-        if (returnToTmdbProxy) { withFrameNanos { }; runCatching { proxyRow.requestFocus() }; onReturned() }
+    LaunchedEffect(returnToTmdbSources) {
+        if (returnToTmdbSources) { withFrameNanos { }; runCatching { proxyRow.requestFocus() }; onReturned() }
     }
     SettingsPage(text(R.string.settings_section_catalog)) {
-        SettingRow(text(R.string.tv_settings_catalog_source), selected.title, { choosing = true }, Modifier.focusRequester(first), icon = PlasmaIcon.Catalog)
+        SettingRow(text(R.string.tv_settings_catalog_source), null, { choosing = true },
+            Modifier.focusRequester(first), icon = PlasmaIcon.Catalog) {
+            Text(selected.title, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.width(PlasmaSpace.x2))
+            PlasmaIconImage(PlasmaIcon.Chevron)
+        }
         if (choosing) OptionSheet(text(R.string.tv_settings_catalog_source), { choosing = false }) {
             container.catalogOptions.forEach { option ->
                 OptionRow(option.title, null, option.id == selected.id, {
@@ -465,24 +476,29 @@ private fun CatalogSection(s: AppSettings, container: AppContainer, first: Focus
                     choosing = false
                 })
             }
+            if (selected.id == MediaId.TMDB) {
+                val credentials = container.tmdbCredentials
+                when (credentials.source(s.tmdbKey)) {
+                    TmdbKeySource.APP -> StatusCard(StatusLevel.Ok, text(R.string.tv_settings_app_key), text(R.string.tv_settings_app_key_hint))
+                    TmdbKeySource.PERSONAL -> StatusCard(StatusLevel.Ok, text(R.string.tv_settings_own_key), text(R.string.tv_settings_own_key_hint))
+                    TmdbKeySource.NONE -> StatusCard(StatusLevel.Error, text(R.string.tv_settings_no_key), text(R.string.tv_settings_no_key_hint))
+                }
+                SettingField(text(R.string.tv_settings_personal_key), s.tmdbKey, { save(mapOf(SettingKeys.TMDB_KEY to it.trim())) },
+                    icon = PlasmaIcon.SearchKey, secret = true, empty = text(R.string.tv_settings_unused), hint = text(R.string.tv_settings_key_hint))
+                if (s.tmdbKey.isNotBlank() && credentials.hasAppKey) Row {
+                    GhostButton(onClick = { save(mapOf(SettingKeys.TMDB_KEY to "")) }) { Text(text(R.string.tv_settings_use_app_key)) }
+                }
+                Footnote(text(R.string.tv_settings_key_storage))
+            }
         }
         if (selected.id != MediaId.TMDB) return@SettingsPage
-        val credentials = container.tmdbCredentials
-        when (credentials.source(s.tmdbKey)) {
-            TmdbKeySource.APP -> StatusCard(StatusLevel.Ok, text(R.string.tv_settings_app_key), text(R.string.tv_settings_app_key_hint))
-            TmdbKeySource.PERSONAL -> StatusCard(StatusLevel.Ok, text(R.string.tv_settings_own_key), text(R.string.tv_settings_own_key_hint))
-            TmdbKeySource.NONE -> StatusCard(StatusLevel.Error, text(R.string.tv_settings_no_key), text(R.string.tv_settings_no_key_hint))
+        SettingRow(text(R.string.settings_section_tmdb_proxy), null, onOpenTmdbSources,
+            Modifier.focusRequester(proxyRow)) {
+            Text(tmdbSourcesSummary(s, text::invoke), style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.width(PlasmaSpace.x2))
+            PlasmaIconImage(PlasmaIcon.Chevron)
         }
-        SettingField(text(R.string.tv_settings_personal_key), s.tmdbKey, { save(mapOf(SettingKeys.TMDB_KEY to it.trim())) },
-            icon = PlasmaIcon.SearchKey, secret = true, empty = text(R.string.tv_settings_unused), hint = text(R.string.tv_settings_key_hint))
-        if (s.tmdbKey.isNotBlank() && credentials.hasAppKey) Row {
-            GhostButton(onClick = { save(mapOf(SettingKeys.TMDB_KEY to "")) }) { Text(text(R.string.tv_settings_use_app_key)) }
-        }
-        Footnote(text(R.string.tv_settings_key_storage))
-        // The proxy is a provider item, not a top-level section (owner 2026-12-20): its own page with
-        // the crumb «Каталог › Прокси TMDB»; Back returns to this row.
-        SettingRow(text(R.string.settings_section_tmdb_proxy), tmdbProxySummary(s, text::invoke), { onOpenTmdbProxy() },
-            Modifier.focusRequester(proxyRow), icon = PlasmaIcon.Route)
+
     }
 }
 
@@ -592,7 +608,9 @@ internal fun SettingField(label: String, value: String, onValue: (String) -> Uni
                          /** With it the row explains the setting and shows the value on the right. */
                          description: String? = null, validate: (String) -> String? = { null },
                          /** Test seam (REV-Q3B-TAILS P1): the value's real [TextLayoutResult] as the row lays it out. */
-                         onValueLayout: (TextLayoutResult) -> Unit = {}) {
+                         onValueLayout: (TextLayoutResult) -> Unit = {},
+                         displayValue: (String) -> String = { it },
+                         labelAsCaption: Boolean = false) {
     val text = rememberProfileText()
     var editing by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
@@ -603,10 +621,11 @@ internal fun SettingField(label: String, value: String, onValue: (String) -> Uni
     val shown = when {
         value.isEmpty() -> empty ?: text(R.string.search_servers_not_set)
         secret -> if (revealTail) maskSecret(value) else "••••••••"
-        else -> value
+        else -> displayValue(value)
     }
     val edit = { draft = value; problem = null; editing = true }
-    if (description == null) SettingRow(label, shown, edit, modifier, icon)
+    if (description == null) SettingRow(label, shown, edit, modifier, icon, labelAsCaption = labelAsCaption,
+        trailing = if (labelAsCaption) ({}) else null)
     else SettingRow(label, description, edit, modifier, icon) {
         // A server path can be arbitrarily long (REV-Q3B-TAILS P1): one line within its token share,
         // so the title and the description keep their width and the row keeps its normal height.

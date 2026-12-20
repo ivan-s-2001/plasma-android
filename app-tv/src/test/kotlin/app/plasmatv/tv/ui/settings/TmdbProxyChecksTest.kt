@@ -1,6 +1,7 @@
 package app.plasmatv.tv.ui.settings
 
 import app.plasmatv.core.model.source.ServerStatus
+import app.plasmatv.tv.data.services.TmdbProxyChecks
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
@@ -8,6 +9,7 @@ import mockwebserver3.MockWebServer
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -85,4 +87,25 @@ class TmdbProxyChecksTest {
             assertEquals("/3/configuration", request.url.encodedPath)
         } finally { server.close() }
     }
+    @Test fun `image probe sends no key and refuses redirects`() = runBlocking {
+        MockWebServer().use { image ->
+            MockWebServer().use { redirected ->
+                image.start()
+                redirected.start()
+                image.enqueue(MockResponse.Builder().code(302).addHeader("Location", redirected.url("/")).build())
+                image.enqueue(MockResponse.Builder().code(200).addHeader("Content-Type", "image/jpeg").build())
+                val client = OkHttpClient()
+                assertEquals(ServerStatus.Down, TmdbProxyChecks.probeImage(client, image.url("/t/p/")))
+                assertTrue(TmdbProxyChecks.probeImage(client, image.url("/t/p/")) is ServerStatus.Ok)
+                repeat(2) {
+                    val request = checkNotNull(image.takeRequest(5, TimeUnit.SECONDS))
+                    assertEquals("HEAD", request.method)
+                    assertNull(request.url.query)
+                    assertNull(request.headers["Authorization"])
+                }
+                assertEquals(0, redirected.requestCount)
+            }
+        }
+    }
+
 }

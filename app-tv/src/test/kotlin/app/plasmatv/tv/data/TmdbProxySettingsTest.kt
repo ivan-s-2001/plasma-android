@@ -7,9 +7,9 @@ class TmdbProxySettingsTest {
     @Test fun proxyChangesConfigurationKey() {
         val settings = AppSettings("", "", emptyMap(), "", "", "", "")
         val direct = tmdbConfigurationKey(settings, "key")
-        val proxied = tmdbConfigurationKey(settings.copy(tmdbProxyUrl = "https://proxy.example/"), "key")
+        val proxied = tmdbConfigurationKey(settings.copy(tmdbSources = settings.tmdbSources.withLegacyDataUrl("https://proxy.example/")), "key")
         assertNotEquals(direct, proxied)
-        assertEquals(direct, tmdbConfigurationKey(settings.copy(tmdbProxyUrl = ""), "key"))
+        assertEquals(direct, tmdbConfigurationKey(settings.copy(tmdbSources = settings.tmdbSources.withLegacyDataUrl("")), "key"))
     }
 
     @Test fun proxyRecreatesCatalogInstance() {
@@ -24,7 +24,7 @@ class TmdbProxySettingsTest {
             )), cacheScope = { scope })
         val first = adapters.open("tmdb", settings)
         assertSame(first, adapters.open("tmdb", settings))
-        val changed = adapters.open("tmdb", settings.copy(tmdbProxyUrl = "https://proxy.example/"))
+        val changed = adapters.open("tmdb", settings.copy(tmdbSources = settings.tmdbSources.withLegacyDataUrl("https://proxy.example/")))
         assertNotSame(first, changed)
         assertNotSame(first, adapters.open("tmdb", settings))
     }

@@ -15,11 +15,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.*
 import org.junit.Test
 
-/**
- * The settings layer of the source modes (задача 202, владелец 2026-12-20): missing values migrate
- * to AUTO with the custom API URL kept, every mode field changes the configuration key, and the
- * image routing follows the same rules as [TmdbConfig].
- */
 class TmdbModesSettingsTest {
     // The manifest hosts differ from the TMDB defaults, so DIRECT/CHOSEN are observable against AUTO.
     private fun manifest(api: String = "https://api.themoviedb.org/3/", image: String = "https://img-manifest.example/t/p/") =
@@ -28,109 +23,95 @@ class TmdbModesSettingsTest {
 
     private val base = AppSettings("key", "tmdb", emptyMap(), "", "", "", "")
 
-    @Test fun missingModeWordsMigrateToAuto() {
-        assertEquals(TmdbSourceMode.AUTO, tmdbMode(null))
-        assertEquals(TmdbSourceMode.CHOSEN, tmdbMode(JsonPrimitive("nonsense")))
-        assertEquals(TmdbSourceMode.DIRECT, tmdbMode(JsonPrimitive("DIRECT")))
-        assertEquals(TmdbSourceMode.CHOSEN, tmdbMode(JsonPrimitive("chosen")))
-        // An install before the modes has only the proxy URL: AUTO keeps its order, the URL survives.
+    private val data = TmdbCustomSource("own:1", TmdbKind.DATA, "https://custom.example/extra/")
+    private val data2 = TmdbCustomSource("own:2", TmdbKind.DATA, "https://second.example/")
+    private val image = TmdbCustomSource("own:3", TmdbKind.IMAGE, "https://pictures.example/t/p/")
+    private val custom = TmdbSources(customSources = listOf(data, data2, image))
+
+    @Test fun legacyAddressesSurviveInAutoAndIndependentModesAreIgnored() {
         val stamp = Stamp(1L, "fixture")
-        val proxy = "https://legacy.example/extra/"
-        val prefs = preferencesOf(stringPreferencesKey("tmdb.proxyUrl") to proxy)
-        val oldRecord = Event("e1", "g1", Address("settings", "tmdb.proxyUrl"), stamp, stamp,
-            value = JsonPrimitive(proxy))
-        val oldSettings = listOf(
-            readProfileSettings(prefs, emptyList(), null),
-            readProfileSettings(emptyPreferences(), listOf(oldRecord), null),
-        )
-        for (settings in oldSettings) {
-            val legacy = settings.copy(serviceManifest = manifest())
-            assertEquals(TmdbSourceMode.AUTO, legacy.tmdbApiMode)
-            assertEquals(TmdbSourceMode.AUTO, legacy.tmdbImageMode)
-            assertEquals(proxy, legacy.tmdbProxyUrl)
-            assertEquals(listOf("https://legacy.example/extra/3/", "https://api.themoviedb.org/3/"),
-                tmdbConfigFrom(legacy, "key").apiCandidates.map { it.toString() })
+        fun event(key: String, value: String) = Event(key, "g1", Address("settings", key), stamp, stamp,
+            value = JsonPrimitive(value))
+        val prefs = preferencesOf(stringPreferencesKey("tmdb.proxyUrl") to data.baseUrl)
+        val stored = listOf(event("tmdb.proxyUrl", data.baseUrl), event("tmdb.imageUrl", image.baseUrl),
+            event("tmdb.apiMode", "direct"), event("tmdb.imageMode", "chosen"))
+        for (settings in listOf(readProfileSettings(prefs, emptyList(), null),
+            readProfileSettings(emptyPreferences(), stored, null))) {
+            assertEquals(TmdbSourceMode.AUTO, settings.tmdbSources.mode)
+            assertEquals(data.baseUrl, settings.tmdbProxyUrl)
+            assertEquals(listOf(data.kind.base(data.baseUrl), TmdbConfig.DEFAULT_API),
+                tmdbConfigFrom(settings.copy(serviceManifest = manifest()), "key").apiCandidates)
         }
+        assertEquals(image.baseUrl, readProfileSettings(emptyPreferences(), stored, null)
+            .tmdbSources.customSources.single { it.kind == TmdbKind.IMAGE }.baseUrl)
     }
 
-    @Test fun everyModeFieldChangesTheConfigurationKey() {
-        val auto = tmdbConfigurationKey(base.copy(serviceManifest = manifest()), "key")
-        assertNotEquals(auto, tmdbConfigurationKey(base.copy(serviceManifest = manifest(), tmdbApiMode = TmdbSourceMode.DIRECT), "key"))
-        assertNotEquals(auto, tmdbConfigurationKey(base.copy(serviceManifest = manifest(), tmdbImageMode = TmdbSourceMode.DIRECT), "key"))
-        assertNotEquals(auto, tmdbConfigurationKey(base.copy(serviceManifest = manifest(), tmdbApiHost = "https://m.example/3/"), "key"))
-        assertNotEquals(auto, tmdbConfigurationKey(base.copy(serviceManifest = manifest(), tmdbImageHost = "https://m.example/t/p/"), "key"))
-        assertNotEquals(auto, tmdbConfigurationKey(base.copy(serviceManifest = manifest(), tmdbImageUrl = "https://img.example/t/p/"), "key"))
-        assertEquals(auto, tmdbConfigurationKey(base.copy(serviceManifest = manifest()), "key"))
+    @Test fun firstChosenDefaultsToOfficialAndUpdatesOnlyOneKind() {
+        val chosen = custom.withMode(TmdbSourceMode.CHOSEN)
+        assertEquals(TmdbKind.entries.associateWith { it.officialId }, chosen.selectedByKind)
+        val dataSelected = chosen.select(data.kind, data.id)
+        assertEquals(image.kind.officialId, dataSelected.selectedId(image.kind))
+        val both = dataSelected.select(image.kind, image.id)
+        val config = tmdbConfigFrom(base.copy(tmdbSources = both, serviceManifest = manifest()), "key")
+        assertEquals(listOf(data.kind.base(data.baseUrl)), config.apiCandidates)
+        assertEquals(listOf(image.kind.base(image.baseUrl)), config.imageCandidates)
+        assertEquals(both, readTmdbSources(encodeTmdbSources(both), "", ""))
+        assertEquals(both, both.withMode(TmdbSourceMode.AUTO).withMode(TmdbSourceMode.CHOSEN))
     }
 
-    @Test fun configFromSettingsFollowsTheMode() {
-        val withManifest = base.copy(serviceManifest = manifest(),
-            tmdbApiMode = TmdbSourceMode.DIRECT, tmdbImageMode = TmdbSourceMode.DIRECT)
-        val direct = tmdbConfigFrom(withManifest, "key")
-        assertEquals(listOf(TmdbConfig.DEFAULT_API), direct.apiCandidates)
-        assertEquals(listOf(TmdbConfig.DEFAULT_IMAGE), direct.imageCandidates)
-
-        val chosen = tmdbConfigFrom(base.copy(serviceManifest = manifest(),
-            tmdbApiMode = TmdbSourceMode.CHOSEN, tmdbApiHost = "https://chosen.example/3/", tmdbProxyUrl = "https://chosen.example/",
-            tmdbImageMode = TmdbSourceMode.CHOSEN, tmdbImageHost = "https://img.example/t/p/", tmdbImageUrl = "https://img.example/t/p/"), "key")
-        assertEquals(listOf("https://chosen.example/3/"), chosen.apiCandidates.map { it.toString() })
-        assertEquals(listOf("https://img.example/t/p/"), chosen.imageCandidates.map { it.toString() })
-
-        // A broken selection leaves the API unconfigured.
-        val broken = tmdbConfigFrom(base.copy(serviceManifest = manifest(),
-            tmdbApiMode = TmdbSourceMode.CHOSEN, tmdbApiHost = "not a url"), "key")
-        assertTrue(broken.apiCandidates.isEmpty())
+    @Test fun removalRestoresOnlyTheSelectedKindToOfficial() {
+        val both = custom.withMode(TmdbSourceMode.CHOSEN).select(data.kind, data.id).select(image.kind, image.id)
+        val updated = both.remove(data.id)
+        assertEquals(listOf(data2, image), updated.customSources)
+        assertEquals(data.kind.officialId, updated.selectedId(data.kind))
+        assertEquals(image.id, updated.selectedId(image.kind))
+        val config = tmdbConfigFrom(base.copy(tmdbSources = updated, serviceManifest = manifest()), "key")
+        assertEquals(listOf(TmdbConfig.DEFAULT_API), config.apiCandidates)
+        assertEquals(listOf(image.kind.base(image.baseUrl)), config.imageCandidates)
     }
 
-    @Test fun imageRoutingFollowsTheMode() {
-        val withManifest = base.copy(serviceManifest = manifest())
-        // AUTO: no custom URL — the manifest order is unchanged, not the TMDB default.
-        assertEquals(listOf("https://img-manifest.example/t/p/"), tmdbImageCandidates(withManifest).map { it.toString() })
-        assertEquals(withManifest.tmdbImageBase, "https://img-manifest.example/t/p/")
-        // AUTO with a custom URL: it comes first, and the failover stays on.
-        val custom = withManifest.copy(tmdbImageUrl = "https://img.example/t/p/")
-        assertEquals(listOf("https://img.example/t/p/", "https://img-manifest.example/t/p/"), tmdbImageCandidates(custom).map { it.toString() })
-        assertTrue(tmdbImageRouting(custom).failover)
-        // DIRECT: only the TMDB host, no failover — the manifest host is never used.
-        val direct = withManifest.copy(tmdbImageMode = TmdbSourceMode.DIRECT)
-        assertEquals(listOf("https://image.tmdb.org/t/p/"), tmdbImageCandidates(direct).map { it.toString() })
+    @Test fun autoTriesAllCustomSourcesBeforeManifestAndDirectUsesOnlyOfficial() {
+        val auto = base.copy(tmdbSources = custom, serviceManifest = manifest())
+        val config = tmdbConfigFrom(auto, "key")
+        assertEquals(listOf(data.kind.base(data.baseUrl), data2.kind.base(data2.baseUrl), TmdbConfig.DEFAULT_API), config.apiCandidates)
+        assertEquals(listOf(image.kind.base(image.baseUrl), "https://img-manifest.example/t/p/".toHttpUrl()), config.imageCandidates)
+        assertTrue(tmdbImageRouting(auto).failover)
+        assertTrue(tmdbImageKnownBases(auto).containsAll(config.imageCandidates))
+        val direct = auto.copy(tmdbSources = custom.withMode(TmdbSourceMode.DIRECT))
+        assertEquals(listOf(TmdbConfig.DEFAULT_API), tmdbConfigFrom(direct, "key").apiCandidates)
+        assertEquals(listOf(TmdbConfig.DEFAULT_IMAGE), tmdbImageCandidates(direct))
         assertFalse(tmdbImageRouting(direct).failover)
-        // CHOSEN uses one endpoint or stays unconfigured.
-        val chosen = withManifest.copy(tmdbImageMode = TmdbSourceMode.CHOSEN, tmdbImageHost = "https://img.example/t/p/", tmdbImageUrl = "https://img.example/t/p/")
-        assertEquals(listOf("https://img.example/t/p/"), tmdbImageCandidates(chosen).map { it.toString() })
-        assertFalse(tmdbImageRouting(chosen).failover)
-        val broken = withManifest.copy(tmdbImageMode = TmdbSourceMode.CHOSEN, tmdbImageHost = "nope")
-        assertTrue(tmdbImageCandidates(broken).isEmpty())
-        assertNull(broken.tmdbImageBase)
-        // A custom URL on an API host never serves images.
-        val wrongHost = withManifest.copy(tmdbImageUrl = "https://api.themoviedb.org/t/p/")
-        assertEquals(listOf("https://img-manifest.example/t/p/"), tmdbImageCandidates(wrongHost).map { it.toString() })
-        // Known bases cover every host seen, so a stale mirror URL is rewritten, not fetched.
-        val known = tmdbImageKnownBases(custom)
-        assertTrue(known.any { it.toString() == "https://img.example/t/p/" })
-        assertTrue(known.any { it.toString() == "https://img-manifest.example/t/p/" })
     }
 
-    @Test fun strictApiCacheKeysCannotReadAutoOrOtherPinnedEntries() {
-        val direct = base.copy(tmdbApiMode = TmdbSourceMode.DIRECT)
-        val selected = base.copy(tmdbApiMode = TmdbSourceMode.CHOSEN,
-            tmdbProxyUrl = "https://selected.example/", tmdbApiHost = "https://selected.example/3/")
-        assertEquals("", base.tmdbApiCacheSuffix())
-        assertNotEquals(base.tmdbApiCacheSuffix(), direct.tmdbApiCacheSuffix())
+    @Test fun invalidChoicesStayUnconfiguredAndImageHostsNeverReceiveTheKey() {
+        val dataOnImageHost = data.copy(baseUrl = image.baseUrl)
+        val imageOnDataHost = image.copy(baseUrl = "https://api.themoviedb.org/t/p/")
+        val invalid = custom.copy(customSources = listOf(dataOnImageHost, image, imageOnDataHost.copy(id = "wrong")))
+            .withMode(TmdbSourceMode.CHOSEN).select(data.kind, data.id).select(image.kind, "wrong")
+        val settings = base.copy(tmdbSources = invalid, serviceManifest = manifest())
+        assertTrue(tmdbConfigFrom(settings, "key").apiCandidates.isEmpty())
+        assertTrue(tmdbImageCandidates(settings).isEmpty())
+        assertNull(settings.tmdbImageBase)
+        assertFalse(tmdbImageRouting(settings).failover)
+        assertFalse(settings.permitsTmdbProbe(TmdbKind.DATA, image.kind.base(image.baseUrl)))
+        assertFalse(settings.permitsTmdbProbe(TmdbKind.IMAGE, TmdbConfig.DEFAULT_API))
+        assertFalse(settings.permitsTmdbProbe(TmdbKind.DATA, "http://data.example/".toHttpUrl()))
+        assertTrue(settings.permitsTmdbProbe(TmdbKind.DATA, "https://data.example/".toHttpUrl()))
+        assertEquals(TmdbSourceMode.DIRECT, readTmdbSources(JsonPrimitive("bad record"), "", "").mode)
+    }
+
+    @Test fun strictApiCacheKeysCannotReadAutoOrAnotherSelectedEndpoint() {
+        val auto = base.copy(tmdbSources = custom)
+        val direct = auto.copy(tmdbSources = custom.withMode(TmdbSourceMode.DIRECT))
+        val choice = custom.withMode(TmdbSourceMode.CHOSEN)
+        val selected = auto.copy(tmdbSources = choice.select(data.kind, data.id))
+        val other = auto.copy(tmdbSources = choice.select(data2.kind, data2.id))
+        assertEquals("", auto.tmdbApiCacheSuffix())
+        assertNotEquals(auto.tmdbApiCacheSuffix(), direct.tmdbApiCacheSuffix())
         assertNotEquals(direct.tmdbApiCacheSuffix(), selected.tmdbApiCacheSuffix())
-        assertNotEquals(selected.tmdbApiCacheSuffix(), selected.copy(
-            tmdbProxyUrl = "https://new.example/", tmdbApiHost = "https://new.example/3/").tmdbApiCacheSuffix())
-    }
-
-    @Test fun imageFieldsValidateLikeTheProxy() {
-        assertEquals("", cleanTmdbProxy("  "))
-        assertEquals("https://img.example/t/p/", cleanTmdbProxy("https://img.example/t/p/"))
-        assertNull(cleanTmdbProxy("http://img.example/t/p/"))
-        assertNull(cleanTmdbProxy("https://plasma-media.github.io"))
-        assertEquals(SettingScope.SHARED, SettingKeys.TMDB_IMAGE_URL.scope)
-        assertEquals(SettingScope.SHARED, SettingKeys.TMDB_API_MODE.scope)
-        assertTrue(SettingKeys.TMDB_IMAGE_URL in SettingKeys.ALL)
-        assertTrue(SettingKeys.TMDB_API_MODE in SettingKeys.ALL)
-        assertTrue(SettingKeys.TMDB_IMAGE_HOST in SettingKeys.ALL)
+        assertNotEquals(selected.tmdbApiCacheSuffix(), other.tmdbApiCacheSuffix())
+        assertNotEquals(tmdbConfigurationKey(selected, "key"), tmdbConfigurationKey(other, "key"))
+        assertNotEquals(tmdbConfigurationKey(auto, "key"), tmdbConfigurationKey(direct, "key"))
+        assertNotEquals(tmdbConfigurationKey(auto, "key"), tmdbConfigurationKey(base, "key"))
     }
 }

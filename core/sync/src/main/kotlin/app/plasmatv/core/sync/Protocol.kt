@@ -157,7 +157,7 @@ object SharedSchema : Schema {
         "autopick.minSeeders", "autopick.allowHdr", "autopick.subtitles", "reco.useHistory", "reco.resetAt", "ui.language", "playback.nextEpisodeAutoPlay", "ui.posterWatchStatus")
     val settings = profileSettings - setOf("ui.language", "autopick.subtitles", "playback.nextEpisodeAutoPlay", "ui.posterWatchStatus") +
         setOf("ui.reducedMotion", "search.servers", "search.jacred.url", "search.jackett.url", "torrserver.url",
-            "tmdb.proxyUrl", "tmdb.apiMode", "tmdb.imageMode", "tmdb.apiHost", "tmdb.imageHost", "tmdb.imageUrl",
+            "tmdb.proxyUrl", "tmdb.imageUrl", "tmdb.sources",
             "sync.plasma.url", "sync.plasma.name")
 
     override fun supports(event: Event): Boolean {
@@ -171,7 +171,7 @@ object SharedSchema : Schema {
                 field.isEmpty() && source.isEmpty()
             section == DEVICE_SPEED_SECTION -> event.action != "clear" && isDeviceSpeedKey(entity) &&
                 field.isEmpty() && source.isEmpty()
-            section == "settings" && entity == "search.servers" -> field.isEmpty() && source.isEmpty()
+            section == "settings" && entity in setOf("search.servers", "tmdb.sources") -> field.isEmpty() && source.isEmpty()
             section == "settings" -> entity in settings
             else -> section in sections
         }

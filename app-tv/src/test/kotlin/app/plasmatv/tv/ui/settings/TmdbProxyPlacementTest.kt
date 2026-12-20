@@ -3,6 +3,7 @@ package app.plasmatv.tv.ui.settings
 import app.plasmatv.providers.catalog.tmdb.TmdbSourceMode
 import app.plasmatv.tv.R
 import app.plasmatv.tv.data.AppSettings
+import app.plasmatv.tv.data.TmdbSources
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -27,20 +28,20 @@ class TmdbProxyPlacementTest {
     }
 
     @Test fun `the proxy page is nested under the catalog section`() {
-        assertTrue("crumb parent: catalog", "parent = text(R.string.settings_section_catalog)" in source("TmdbProxySection.kt"))
+        assertTrue("crumb parent: catalog", "parent = text(R.string.settings_section_catalog)" in source("TmdbSourcesSection.kt"))
         val screen = source("SettingsScreen.kt")
-        assertTrue("opened from the catalog page", "onOpenTmdbProxy" in screen)
+        assertTrue("opened from the catalog page", "onOpenTmdbSources" in screen)
         assertTrue("only while TMDB is selected", "MediaId.TMDB" in screen)
-        assertTrue("Back returns to the opening row", "returnToTmdbProxy" in screen)
+        assertTrue("Back returns to the opening row", "returnToTmdbSources" in screen)
     }
 
     private val base = AppSettings("key", "tmdb", emptyMap(), "", "", "", "")
 
     @Test fun `the catalog row summarizes the pinned mode`() {
-        fun summary(s: AppSettings): String = tmdbProxySummary(s) { it.toString() }
-        assertEquals(R.string.settings_status_tmdb_direct.toString(), summary(base.copy(tmdbApiMode = TmdbSourceMode.DIRECT)))
-        assertEquals(R.string.settings_status_tmdb_chosen.toString(), summary(base.copy(tmdbApiMode = TmdbSourceMode.CHOSEN)))
-        assertEquals(R.string.settings_status_tmdb_proxy_custom.toString(), summary(base.copy(tmdbProxyUrl = "https://x.example/")))
+        fun summary(s: AppSettings): String = tmdbSourcesSummary(s) { it.toString() }
+        assertEquals(R.string.tmdb_source_direct.toString(), summary(base.copy(tmdbSources = TmdbSources(mode = TmdbSourceMode.DIRECT))))
+        assertEquals(R.string.tmdb_source_chosen.toString(), summary(base.copy(tmdbSources = TmdbSources(mode = TmdbSourceMode.CHOSEN))))
+        assertEquals(R.string.search_servers_auto.toString(), summary(base.copy(tmdbSources = TmdbSources().withLegacyDataUrl("https://x.example/"))))
         assertEquals(R.string.search_servers_auto.toString(), summary(base))
     }
 }

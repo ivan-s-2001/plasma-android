@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.plasmatv.core.model.source.*
@@ -167,13 +168,7 @@ internal fun ColumnScope.SearchServersSection(
             SettingRow("${entry.position + 1}   ${entry.name}", null,
                 { selected = entry.id }, Modifier.focusRequester(focus), height = PlasmaSize.ServerRowHeight, trailing = {
                     if (badge != null) {
-                        Row(Modifier.background(PlasmaColors.PlasmaContainer, RoundedCornerShape(50))
-                            .padding(horizontal = PlasmaSpace.x2, vertical = PlasmaSpace.BadgeVertical),
-                            horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x1),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            if (pinned == entry.id) PlasmaIconImage(PlasmaIcon.Pin, size = PlasmaSize.WatchCheck, tint = PlasmaColors.PlasmaText)
-                            Text(badge, style = MaterialTheme.typography.bodySmall, color = PlasmaColors.PlasmaText)
-                        }
+                        ServerBadge(badge, PlasmaIcon.Pin.takeIf { pinned == entry.id })
                         Spacer(Modifier.width(PlasmaSpace.x2))
                     }
                     Text(entry.type.title() + if (entry.isBuiltin) "" else " · " + text(R.string.search_servers_custom), style = MaterialTheme.typography.bodySmall)
@@ -246,7 +241,20 @@ internal fun ColumnScope.SearchServersSection(
 }
 
 @Composable
-private fun ConfirmSearchAction(title: String, dismiss: () -> Unit, confirm: () -> Unit) {
+internal fun ServerBadge(label: String, icon: PlasmaIcon? = null, active: Boolean = true, invertOnFocus: Boolean = false) {
+    val focused = invertOnFocus && LocalContentColor.current == PlasmaColors.OnFocus
+    val background = if (focused) PlasmaColors.Bg else if (active) PlasmaColors.PlasmaContainer else PlasmaColors.Surface3
+    val foreground = if (focused) PlasmaColors.Focus else if (active) PlasmaColors.PlasmaText else PlasmaColors.TextSecondary
+    Row(Modifier.background(background, (if (invertOnFocus) RoundedCornerShape(PlasmaShape.Xs) else RoundedCornerShape(50)))
+        .padding(horizontal = if (invertOnFocus) PlasmaSpace.x1 else PlasmaSpace.x2, vertical = PlasmaSpace.BadgeVertical),
+        horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x1), verticalAlignment = Alignment.CenterVertically) {
+        icon?.let { PlasmaIconImage(it, size = PlasmaSize.WatchCheck, tint = foreground) }
+        Text(label, style = MaterialTheme.typography.bodySmall, color = foreground, maxLines = 1)
+    }
+}
+
+@Composable
+internal fun ConfirmSearchAction(title: String, dismiss: () -> Unit, confirm: () -> Unit) {
     val text = rememberProfileText()
     OptionSheet(title, dismiss, closeLabel = text(R.string.sync_settings_cancel), focusClose = true) {
         Button(onClick = confirm) { Text(text(R.string.search_servers_confirm)) }

@@ -116,6 +116,7 @@ object PlasmaSize {
     val Progress = 4.dp; val ContinueProgress = 3.dp; val Sheet = 320.dp
     /** Right panel of Settings (servers, providers, engine, pickers): one width, not 350 / 340 / 320 by screen (audit A59). */
     val SettingsSheet = 320.dp
+    val TmdbSourceForm = 448.dp
     // Player (18-design-system.md 8.7)
     val PlayerTopShade = 150.dp; val PlayerBottomShade = 230.dp; val PlayerControl = 44.dp; val PlayerPlay = 56.dp
     val PlayerIcon = 20.dp; val PlayerPlayIcon = 26.dp; val ProgressThumb = 12.dp; val PlayerSheet = 360.dp

@@ -23,12 +23,15 @@ class SharedAddressTest {
     fun `search list and legacy addresses are shared without keys or device state`() {
         val shared = SettingKeys.ALL.filter { it.scope == SettingScope.SHARED }.map { it.name }.toSet()
         assertEquals(setOf("ui.reducedMotion", "search.servers", "search.jacred.url", "search.jackett.url", "torrserver.url", "tmdb.proxyUrl",
-            "tmdb.apiMode", "tmdb.imageMode", "tmdb.apiHost", "tmdb.imageHost", "tmdb.imageUrl", "sync.plasma.url", "sync.plasma.name") +
+            "tmdb.sources", "tmdb.imageUrl", "sync.plasma.url", "sync.plasma.name") +
             SettingKeys.AUTOPICK.map { it.name } + SettingKeys.RECO.map { it.name } + setOf(SettingKeys.LANGUAGE.name, SettingKeys.NEXT_EPISODE_AUTO_PLAY.name, SettingKeys.POSTER_WATCH_STATUS.name), shared)
         assertTrue(SettingKeys.ALL.filter { it.secret }.none { it.scope == SettingScope.SHARED })
         assertEquals(SharedSchema.settings + setOf("ui.language", "autopick.subtitles", "playback.nextEpisodeAutoPlay", "ui.posterWatchStatus"), shared)
         fun event(entity: String) = Event("id", "g", Address("settings", entity), Stamp(1, "d"), Stamp(1, "d"))
         assertTrue(SharedSchema.supports(event("search.servers")))
+        assertTrue(SharedSchema.supports(event("tmdb.sources")))
+        assertFalse(SharedSchema.supports(event("tmdb.sources").copy(address = Address("settings", "tmdb.sources", "mode"))))
+        assertFalse(SharedSchema.supports(event("tmdb.credential")))
         assertFalse(SharedSchema.supports(event("search.jacred.apiKey")))
         assertFalse(SharedSchema.supports(event("search.jackett.apiKey")))
         assertFalse(SharedSchema.supports(event("search.server.00000000-0000-4000-8000-000000000001.apiKey")))

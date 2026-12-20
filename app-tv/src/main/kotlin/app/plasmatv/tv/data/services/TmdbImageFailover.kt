@@ -23,6 +23,8 @@ internal data class TmdbImageRouting(
     val candidates: List<HttpUrl>,
     val known: List<HttpUrl>,
     val failover: Boolean,
+    val sources: app.plasmatv.tv.data.TmdbSources? = null,
+    val generation: Long = 0,
 ) {
     fun baseOf(url: HttpUrl): HttpUrl? =
         (candidates + (if (failover) emptyList() else known) + TmdbConfig.DEFAULT_IMAGE).firstOrNull {
@@ -86,6 +88,9 @@ internal class TmdbImageFailover(
 
     private val mutableStatuses = MutableStateFlow<Map<HttpUrl, ServerStatus>>(emptyMap())
     val statuses = mutableStatuses.asStateFlow()
+    private val usedRoute = MutableStateFlow<Pair<TmdbImageRouting, HttpUrl>?>(null)
+    val lastRequestedRoute = usedRoute.asStateFlow()
+
     private val pausedUntil = java.util.concurrent.ConcurrentHashMap<HttpUrl, Long>()
 
     private fun route(chain: Interceptor.Chain): Response {
@@ -106,6 +111,7 @@ internal class TmdbImageFailover(
             val started = elapsedMs()
             val nextRequest = request.newBuilder().url(nextUrl).removeHeader("Authorization").removeHeader("Cookie")
             if (base != originalBase) nextRequest.removeHeader("If-None-Match").removeHeader("If-Modified-Since")
+            usedRoute.update { previous -> if (routing() === snapshot) snapshot to base else previous }
             val response = try {
                 timed.proceed(nextRequest.build())
             } catch (e: IOException) {

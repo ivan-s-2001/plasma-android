@@ -36,6 +36,7 @@ class TmdbModesTest {
                     apiHosts = listOf(mirror.url("/3/"))), OkHttpClient())
                 val failure = runCatching { provider.collectionIdOf(MediaId.tmdb(MediaType.MOVIE, 1)) }.exceptionOrNull()
                 assertEquals(CatalogError.HttpError(500), (failure as? CatalogException)?.error)
+                assertEquals(direct.url("/3/"), provider.lastRequestedRoute.value)
                 assertEquals(1, direct.requestCount)
                 assertEquals(0, mirror.requestCount)
             }
@@ -50,7 +51,9 @@ class TmdbModesTest {
                 val provider = TmdbCatalogProvider(TmdbConfig(credential,
                     apiMode = TmdbSourceMode.DIRECT, directApiHost = direct.url("/3/"),
                     apiHosts = listOf(mirror.url("/3/"))), OkHttpClient())
+                assertNull(provider.lastRequestedRoute.value)
                 assertEquals(42L, provider.collectionIdOf(MediaId.tmdb(MediaType.MOVIE, 1)))
+                assertEquals(direct.url("/3/"), provider.lastRequestedRoute.value)
                 assertEquals(1, direct.requestCount)
                 assertEquals(0, mirror.requestCount)
             }

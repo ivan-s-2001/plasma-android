@@ -177,14 +177,14 @@ class RecommendationsRepository internal constructor(
         val useHistory: Boolean,
         val resetAt: Long,
         val language: String,
-        val proxyUrl: String,
+        val tmdbSources: app.plasmatv.tv.data.TmdbSources,
         val catalogAdapter: String,
         val keyHash: Int,
         val manifestIssued: java.time.Instant?,
         val sourceScope: String,
     ) {
         val settingsKey: String get() = recoSettingsKey(useHistory, resetAt, language, manifestIssued) + sourceScope
-        val configKey: String get() = "$catalogAdapter|$language|$proxyUrl|$keyHash|$manifestIssued$sourceScope"
+        val configKey: String get() = "$catalogAdapter|$language|$tmdbSources|$keyHash|$manifestIssued$sourceScope"
     }
 
     private class Snapshot(
@@ -206,7 +206,7 @@ class RecommendationsRepository internal constructor(
             latestLanguage = initialSettings.language
             val initialConfig = ConfigSlice(
                 initialSettings.recoUseHistory, initialSettings.recoResetAtMs, initialSettings.language,
-                initialSettings.tmdbProxyUrl, initialSettings.catalogAdapter, initialSettings.tmdbKey.hashCode(),
+                initialSettings.tmdbSources, initialSettings.catalogAdapter, initialSettings.tmdbKey.hashCode(),
                 initialSettings.serviceManifest?.issued, initialSettings.tmdbApiCacheSuffix(),
             )
             latestConfigKey = initialConfig.configKey
@@ -218,7 +218,7 @@ class RecommendationsRepository internal constructor(
             // [kick] re-reads the same state: the follow-up round of the collection stage runs through the same gates as any other.
             val snapshots = combine(historyFlow, favorites,
                 settings.map {
-                    ConfigSlice(it.recoUseHistory, it.recoResetAtMs, it.language, it.tmdbProxyUrl, it.catalogAdapter, it.tmdbKey.hashCode(), it.serviceManifest?.issued, it.tmdbApiCacheSuffix())
+                    ConfigSlice(it.recoUseHistory, it.recoResetAtMs, it.language, it.tmdbSources, it.catalogAdapter, it.tmdbKey.hashCode(), it.serviceManifest?.issued, it.tmdbApiCacheSuffix())
                 }.distinctUntilChanged(), kick) { (progress, watched), favs, cfg, _ ->
                 if (latestConfigKey.isNotEmpty() && latestConfigKey != cfg.configKey) clearCatalogCaches()
                 latestLanguage = cfg.language
