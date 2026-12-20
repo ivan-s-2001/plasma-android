@@ -16,43 +16,53 @@ internal interface EmbeddedWifiLock {
 
 /**
  * System implementation for [EmbeddedEngineService]. The mode choice mirrors Media3 1.11.1
- * `WifiLockManager` (verified in the media3-common AAR of this project): it creates the lock with
- * [WifiManager.WIFI_MODE_FULL_LOW_LATENCY] unconditionally, calls `setReferenceCounted(false)`
- * and guards acquisition by the WAKE_LOCK permission and a null `WifiManager`.
+ * `WifiLockManager` (verified in the media3-common AAR bytecode of this project: javap shows
+ * `WifiManager.createWifiLock(WIFI_MODE_FULL_HIGH_PERF, "ExoPlayer:WifiLockManager")`
+ * unconditionally), then `setReferenceCounted(false)` and guards acquisition by the WAKE_LOCK
+ * permission and a null `WifiManager`.
  *
- * API 28 (minSdk): `WIFI_MODE_FULL_LOW_LATENCY` was added in API 29 and `WIFI_MODE_FULL` was
- * deprecated there as non-functional, so on API 28 devices the low-latency mode value is not
- * defined by the platform; Media3 passes it unconditionally and this lock does the same —
- * best effort on older platforms. API 34: `WIFI_MODE_FULL_HIGH_PERF` is deprecated there and is
- * automatically replaced with low latency, whose lock is only active while the device is
- * connected to an access point, the screen is on and the acquiring app is in the foreground.
+ * API levels (Android reference, WifiManager): `WIFI_MODE_FULL_HIGH_PERF` was added in API 12
+ * and deprecated in API 34, where the platform automatically replaces it with
+ * `WIFI_MODE_FULL_LOW_LATENCY` (active only while the device is connected to an access point,
+ * the screen is on and the acquiring app is in the foreground). `WIFI_MODE_FULL_LOW_LATENCY`
+ * was added only in API 29, so it does not exist at minSdk 28 — high perf is the mode that
+ * works across the whole supported range, exactly as Media3 passes it.
  *
- * https://developer.android.com/reference/android/net/wifi/WifiManager#WIFI_MODE_FULL_LOW_LATENCY
- * https://developer.android.com/reference/android/net/wifi/WifiManager#WIFI_MODE_FULL
  * https://developer.android.com/reference/android/net/wifi/WifiManager#WIFI_MODE_FULL_HIGH_PERF
+ * https://developer.android.com/reference/android/net/wifi/WifiManager#WIFI_MODE_FULL_LOW_LATENCY
  */
 internal class SystemEmbeddedWifiLock(
     private val wifiManager: WifiManager?,
     private val wakeLockGranted: Boolean,
+    private val lockMode: Int = WIFI_LOCK_MODE,
+    private val createWifiLock: (Int) -> WifiManager.WifiLock? = { mode ->
+        wifiManager?.createWifiLock(mode, WIFI_LOCK_TAG)
+    },
 ) : EmbeddedWifiLock {
     private var lock: WifiManager.WifiLock? = null
 
     override fun acquire() {
         if (!wakeLockGranted) return
-        val manager = wifiManager ?: return
-        val held = lock ?: manager.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, TAG)
-            .also { lock = it; it.setReferenceCounted(false) }
+        val held = lock ?: createWifiLock(lockMode)?.also {
+            lock = it
+            it.setReferenceCounted(false)
+        } ?: return
         if (!held.isHeld) held.acquire()
     }
 
     override fun release() {
         lock?.takeIf { it.isHeld }?.release()
     }
-
-    private companion object {
-        const val TAG = "PlasmaEngine:WifiLock"
-    }
 }
+
+/**
+ * `WIFI_MODE_FULL_HIGH_PERF` (3): verified against Media3 1.11.1 bytecode; exists since API 12,
+ * so safe at minSdk 28, and the platform maps it to low latency on API 34+.
+ */
+@Suppress("DEPRECATION")
+internal const val WIFI_LOCK_MODE = WifiManager.WIFI_MODE_FULL_HIGH_PERF
+
+private const val WIFI_LOCK_TAG = "PlasmaEngine:WifiLock"
 
 /** Resolves the system lock for the service: null-safe when Wi-Fi is unavailable on the device. */
 internal fun systemEmbeddedWifiLock(context: Context): SystemEmbeddedWifiLock = SystemEmbeddedWifiLock(
