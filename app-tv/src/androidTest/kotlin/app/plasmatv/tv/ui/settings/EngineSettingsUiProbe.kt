@@ -13,25 +13,30 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import app.plasmatv.core.model.media.MediaId
 import app.plasmatv.core.model.source.InfoHash
+import app.plasmatv.core.model.source.ProviderId
+import app.plasmatv.core.model.source.SourceCandidate
 import app.plasmatv.core.model.source.TorrentLocator
 import app.plasmatv.core.model.torrent.*
 import app.plasmatv.design.PlasmaColors
-import app.plasmatv.design.PlasmaSize
-import app.plasmatv.design.PlasmaSpace
 import app.plasmatv.tv.PlasmaApp
 import app.plasmatv.tv.data.EngineSettings
 import app.plasmatv.tv.data.PlayerBuffer
 import app.plasmatv.tv.data.SettingKeys
+import app.plasmatv.tv.data.history.SourceKey
+import app.plasmatv.tv.playback.PlaybackController
+import app.plasmatv.tv.playback.PlaybackTarget
+import app.plasmatv.tv.remote.ActivePlaybackRegistry
 import app.plasmatv.tv.ui.PlasmaTheme
+import app.plasmatv.tv.ui.files.TorrentSelectionState
 import java.io.File
+import java.time.Instant
 import kotlin.time.Duration
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -39,6 +44,7 @@ import kotlinx.coroutines.runBlocking
  * node after the keys and the stored values, saves screenshots to `files/engine-ui/`. Changes the engine and
  * buffer settings of the installed debug app and resets them to the defaults: a disposable emulator only.
  */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class EngineSettingsUiProbe : Instrumentation() {
     private lateinit var activity: ComponentActivity
     private lateinit var shots: File
@@ -170,25 +176,51 @@ class EngineSettingsUiProbe : Instrumentation() {
         sees("Изменения применятся при следующем запуске раздачи", "note returns to idle")
     }
 
-    /** The longest Russian title of the mockup: the note keeps one line and cuts it. */
+    /**
+     * The longest Russian title of the mockup: the note keeps one line and cuts it. The frame is the real
+     * settings screen, not the page alone: the busy note names the playing title from the active-playback
+     * registry, and the page opens on the chosen cache size with visible focus.
+     */
     private fun longTitle() {
         val title = "Доктор Стрейнджлав, или Как я научился не волноваться и полюбил атомную бомбу"
-        val first = androidx.compose.ui.focus.FocusRequester()
-        runOnMainSync {
-            activity.setContent {
-                PlasmaTheme {
-                    Box(Modifier.fillMaxSize().background(PlasmaColors.Bg)
-                        .padding(start = PlasmaSize.SettingsMenu + PlasmaSpace.ContentStart + PlasmaSpace.x8,
-                            end = PlasmaSpace.SafeEnd, top = PlasmaSpace.SafeTop)) {
-                        val settings by container.settings.settings.collectAsState(initial = null)
-                        settings?.let { EngineParamsPage(it, true, title, first, androidx.compose.foundation.rememberScrollState()) { } }
-                    }
-                }
+        val hash = requireNotNull(InfoHash.parse("c".repeat(40)))
+        val engine = object : TorrentEngine {
+            override suspend fun probe() = "probe"
+            override suspend fun open(locator: TorrentLocator) = object : TorrentSession {
+                override val infoHash = hash
+                override suspend fun awaitMetadata(timeout: Duration): TorrentMetadata = error("unused")
+                override suspend fun prepare(fileId: TorrentFileId): StreamHandle = error("unused")
+                override suspend fun stats(): TorrentStats = error("unused")
+                override suspend fun close() = Unit
             }
         }
-        settle(1_500)
-        sees("«$title»", "long title in the busy note")
-        shot("engine-busy-long-title")
+        val session = runBlocking { container.torrentSessions.open(engine, TorrentLocator.Magnet("magnet:?xt=urn:btih:${hash.hex}", hash)) }
+        // The busy note takes the title from the registry; the controller is registered but never started.
+        val file = TorrentFile(TorrentFileId(1), "long-title.mkv", 1L)
+        val source = SourceCandidate(ProviderId("probe"), "probe", "Проба", emptyList(),
+            TorrentLocator.Magnet("magnet:?xt=urn:btih:${hash.hex}", hash),
+            null, null, null, null, Instant.now(), null, null, emptySet(), null, null,
+            emptyList(), emptyList(), emptySet(), emptySet(), null)
+        val ready = TorrentSelectionState.Ready(
+            TorrentSelectionState.Files(source, TorrentMetadata(hash, "Проба", listOf(file))),
+            file, StreamHandle("file:///long-title.mkv", 1L, "video/x-matroska"))
+        val media = MediaId.parse("tmdb:movie:1")!!
+        val controller = PlaybackController(targetContext, ready, PlaybackTarget(media, "Проба", SourceKey.torrent(hash, file.id)),
+            container.history.forPlayback(), container.subtitleFetcher, container.appScope)
+        val entry = ActivePlaybackRegistry.Entry(controller, media, title, { controller.close() }, { false })
+        runOnMainSync { container.activePlayback.register(entry) }
+        try {
+            show(null)
+            down(3); right(); down(); ok()
+            focus("128 МиБ", "page opens on the chosen cache size")
+            sees("Идёт раздача — изменения применятся после просмотра", "busy note")
+            sees("«$title»", "long title in the busy note")
+            sees("Воспроизведение", "section menu is on screen")
+            shot("engine-busy-long-title")
+        } finally {
+            runOnMainSync { container.activePlayback.unregister(entry); controller.close() }
+            runBlocking { container.torrentSessions.release(session).join() }
+        }
     }
 
     private fun buffer() {
