@@ -411,3 +411,35 @@ catalog, details-desc-focus, details-desc-sheet, details-mark-watched, details-m
 
 K1 без канта слабо читается (подъём 4 dp + масштаб 1.04 на плотной сетке теряется), K3 не добавляет различимого. **Рекомендация: K2** — работает по принципу «фокус на самом объекте», как C1 у компонентов: тот же светлый кант у края. Прогресс «Продолжить» остаётся на постере (кант поверх него, 2 dp). До выбора владельца ни один K-вариант в макеты не применён; решение записано как предложение, `18-design-system.md` §7.3 пока описывает F3b.
 
+## 30. Применено к макетам (отдельный коммит после лаборатории)
+
+Применён **A2** для акцентных элементов и правило «фокус внутри габарита» ко всем макетам; откат — `git revert` одного коммита. Карточки постера **не менялись** (ждут выбора между K0/K1–K3 и T2).
+
+| Что | Результат |
+| --- | --- |
+| Внешнее кольцо акцентной кнопки | было в 12 местах (7 inline + 5 макетов TMDB-источников на CSS): заменено на A2 — заливка `#DDD2FB`, `inset 0 0 0 4px #2B2645` |
+| Масштаб у кнопок, чипов, строк, rail | убран `transform:scale(1.01…1.08)` в 65 элементах (кнопки 1.04, строки 1.02/1.01, rail 1.03, ПИН 1.06, плеер 1.08); оставлен только у карточек постера (подложка F3b) и актёра с кругом (`details-desc-sheet`) |
+| Отступ текста в подложках | горизонтальный padding кнопок-пилюль, строк и чипов поднят до радиуса скругления (inline `padding-left/right` по замеру Firefox); пилюли выровнены **во всех состояниях**, чтобы ширина кнопки не зависела от фокуса. Кнопка 88 px (44 dp): 16/20 → 22 dp; кнопка 64 px (32 dp): → 16 dp |
+| Подпись карточек у края подложки | **не правилась**: 30 нарушений в 16 макетах (отступ 6 dp при радиусе 18 dp); ждёт выбора варианта карточки. Скрипт сообщает их отдельным счётчиком |
+| Кант C1 | все 107 подложек с inset-кантом измерены: кант внутренний, внешних теней и outline нет |
+
+Изменено токенов ([18-design-system.md § 6.2](../design/18-design-system.md#62-токены-фокуса-v2)): добавлены `plasmaFocus` `#DDD2FB`, `plasmaFocusRim` `#2B2645`, `PlateInsetV` 4 dp; `FocusRingGap` и внешнее кольцо отменены; `FocusLift` — только карточка постера; padding кнопки 44 dp-высоты — 22 dp (было 20/16). §6 «Фокус» дополнен абзацем «Фокус внутри габарита», §7.2 (Primary, Secondary — без масштаба).
+
+До/после: [sheet-apply3.png](DESIGN-SYSTEM-V2/apply3/sheet-apply3.png) (карточка фильма, главная, каталог, настройки, диалог фильтров), [crop-details-movie.png](DESIGN-SYSTEM-V2/apply3/crop-details-movie.png) (кнопка героя 1:1), отдельные `apply3/before-*.png`, `after-*.png`.
+
+### Изменённые макеты (97)
+
+catalog, details-desc-focus, details-desc-sheet, details-mark-watched, details-movie, details-series, details-watched-toast, details-watched, dialog-catalog-filters, dialog-clear-history, dialog-history-menu, dialog-reset-reco, dialog-resume, ext-consent, ext-install, favorites, file-select-extras, file-select-map, file-select-tabs, file-select-unknown, file-select, history, home-menu-open, onb-1-language, onb-2-sync, onb-2b-restored, onb-2c-who, onb-3-profile, onb-4-torrent, onb-5-prefs, player-episodes, player-error, player-next, player, profile-delete, profile-edit, profile-manage, profile-pick, profile-pin, profile-rail, reco-catalog-sort-cold, reco-catalog-sort, reco-catalog, releases-empty, releases-fallback, releases-offline, releases-pinned-down, releases-source, releases-switching, releases, search-phone, search, settings-about, settings-autopick, settings-catalog-tmdb-add, settings-catalog-tmdb-chosen, settings-catalog-tmdb-direct, settings-catalog-tmdb, settings-catalog, settings-engine, settings-extensions, settings-interface, settings-player, settings-profiles, settings-reco, settings-search-add, settings-search-own, settings-search-server, settings-search, settings-sync-add, settings-sync-choice, settings-sync-server-connected, settings-sync-server-empty, settings-sync-server-error-http, settings-sync-server-error-limit, settings-sync-server-error-offline, settings-sync-server-error-password, settings-sync-server-error-update, settings-sync-server-password, settings-sync-server-revoke, settings-sync-server-searching, settings-sync-server, settings-sync-signin, settings-sync, settings-torrserver, settings, state-history-empty, state-home-offline, state-releases-error, state-search-empty, state-torrserver-error, sync-indicator-catalog, sync-indicator-details, sync-indicator-menu-open, update-available, update-downloading, watch-auto-fail
+
+## 31. Что проверено и чем
+
+| Что | Чем | Результат |
+| --- | --- | --- |
+| Лаборатория: габарит не меняется в фокусе, текст вне зоны скругления | DOM в плашках кадров `f3i-*` (`getBoundingClientRect` с фокусом и без, Firefox 162) | A1–A3: Δ 0.0 dp, отступ ≥ 12 dp = радиус; K1–K3: подъём 7.4 dp вверх, зазор до подписи ≥ 8.5 dp, до соседа ≥ 13.7 dp; T2/T3 проходят, T0/T1 отвергнуты |
+| Макеты: внешние тени, outline, scale, отступы текста | `python3 docs/design/lab/check-focus-rules.py` (Marionette, 120 страниц, 448 подложек) | 0 нарушений, код 0; 30 подписей карточек у края подложки — отдельный счётчик, ждут решения |
+| Идемпотентность применения | `python3 docs/design/lab/apply-stage3.py` повторно | изменено макетов: 0 |
+| Приватность, ссылки | `python3 tools/check-privacy.py`, `python3 docs/agents/check-links.py` | см. отчёт задачи, код 0 |
+
+**Не проверено:** читаемость A2/K2 с дивана и на ТВ, стоимость слоя подъёма постера (→ A02, не проверено); реальные постеры TMDB; Chrome (только Firefox); эмулятор `tv34` (макеты — HTML). Kotlin не трогался.
+
+**Изменённые файлы:** `docs/design/18-design-system.md`, `docs/design/design/screens/*.html` (97), `docs/design/lab/{focus.html,render.py,apply-stage3.py,check-focus-rules.py,apply3-sheets.py}`, `docs/reviews/DESIGN-SYSTEM-V2.md`, `docs/reviews/DESIGN-SYSTEM-V2/{f3i-*,apply3/*}.png`.
