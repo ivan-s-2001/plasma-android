@@ -443,3 +443,29 @@ catalog, details-desc-focus, details-desc-sheet, details-mark-watched, details-m
 **Не проверено:** читаемость A2/K2 с дивана и на ТВ, стоимость слоя подъёма постера (→ A02, не проверено); реальные постеры TMDB; Chrome (только Firefox); эмулятор `tv34` (макеты — HTML). Kotlin не трогался.
 
 **Изменённые файлы:** `docs/design/18-design-system.md`, `docs/design/design/screens/*.html` (97), `docs/design/lab/{focus.html,render.py,apply-stage3.py,check-focus-rules.py,apply3-sheets.py}`, `docs/reviews/DESIGN-SYSTEM-V2.md`, `docs/reviews/DESIGN-SYSTEM-V2/{f3i-*,apply3/*}.png`.
+
+# Итерация 4: K2 во всех макетах
+
+Дата 2026-12-20. Решение владельца: карточка постера в фокусе — **K2** (подъём + тонкий inset-кант на постере, без подложки, подпись на месте, зазор постер → подпись ≥ 8 dp). **A2 для акцентной кнопки отклонён** («на тёмном фоне не видно, при быстром листании непонятно, что наведён на акцентную кнопку»): вариант решают координатор с владельцем отдельно; акцентные кнопки и чипы в этой итерации не менялись (в макетах и в §6 остаётся A2 как временное состояние).
+
+## 32. Что сделано
+
+| Что | Результат |
+| --- | --- |
+| K2 в макетах | `python3 docs/design/lab/apply-stage4.py` (идемпотентен): 34 карточки в 34 макетах — подложка F3b удалена; постер (у аватаров и актёров — круг) `translateY(-8px)` (4 dp) + `scale(1.04)`, раскрытая 598 × 336 px — 1.025; поверх постера inset-кант `4px #F4F3F8` + `6px rgba(10,10,15,.55)` (2 dp + 1 dp). Подъём 8 px ≥ (масштаб − 1)·H/2 у всех постеров, зазор до подписи не меньше покоя. Отдельный коммит `cea8d78a` — откат `git revert` |
+| 30 подписей у края подложки (16 макетов, 209d) | ушли вместе с подложкой: правило «текст в подложке — отступ ≥ радиуса» к карточке без подложки не применяется; подпись остаётся в габарите карточки, шаг и ширина слота не менялись; `--cards` даёт 0 |
+| Токены и §6/§6.2 | F3b → K2 точечно: удалены `FocusPlateOutset` и «подложка карточки» в описании `focusPlate`; добавлены `PosterFocusRim` (2 dp `focusRim` + 1 dp `bg` 55 %) и `FocusLiftY` 4 dp; `FocusLift` — масштаб постера; `focusPlate`, `onFocusPlate*`, `PlateInsetV` остаются (кнопки, чипы, строки C1) |
+| `check-focus-rules.py` | понимает K2: `scale` допустим у постера с кантом; новые проверки — зазор постер → подпись ≥ 8 dp, до соседней карточки ≥ 8 dp, постер в фокусе не выходит из контейнера с `overflow`, если в покое помещался |
+
+## 33. Проверено
+
+| Что | Чем | Результат |
+| --- | --- | --- |
+| Все макеты | `python3 docs/design/lab/check-focus-rules.py --cards` (Firefox, Marionette, 120 страниц) | 0 нарушений, код 0; 482 подложки C1/A2, 34 постера K2; минимум зазора до подписи 8.5 dp, до соседа 11.7 dp |
+| До/после | Firefox `--screenshot` 1920 × 1080: [home](DESIGN-SYSTEM-V2/apply4/before-home.png) → [after](DESIGN-SYSTEM-V2/apply4/after-home.png), [catalog](DESIGN-SYSTEM-V2/apply4/before-catalog.png) → [after](DESIGN-SYSTEM-V2/apply4/after-catalog.png), [search-results](DESIGN-SYSTEM-V2/apply4/before-search-results.png) → [after](DESIGN-SYSTEM-V2/apply4/after-search-results.png), «Продолжить» ([reco-home-continue](DESIGN-SYSTEM-V2/apply4/before-reco-home-continue.png) → [after](DESIGN-SYSTEM-V2/apply4/after-reco-home-continue.png)) | в фокусе виден светлый кант на постере, подложки нет |
+
+**Замечание (не нарушение правил):** у одиночной карточки 224 × 336 в ряду (`home-row-more-error`, `sync-indicator-home`) постер в фокусе после подъёма и масштаба отстоит от заголовка ряда над ним на ≈ 4.6 dp (в покое ≈ 13 dp); правило «≥ 8 dp» относится к соседним карточкам. Если мало — поднять заголовок или уменьшить подъём у высоких постеров.
+
+**Не проверено:** читаемость K2 с дивана и стоимость слоя подъёма на ТВ (→ A02, не проверено); эмулятор `tv34` (макеты — HTML); Chrome. Kotlin не трогался.
+
+**Изменённые файлы:** `docs/design/18-design-system.md`, `docs/design/design/screens/*.html` (34), `docs/design/lab/{apply-stage4.py,check-focus-rules.py}`, `docs/reviews/DESIGN-SYSTEM-V2.md`, `docs/reviews/DESIGN-SYSTEM-V2/apply4/*.png`.
