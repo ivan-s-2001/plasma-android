@@ -1,0 +1,208 @@
+{
+ "package": "app.plasmatv.proto.nsh",
+ "serial": "<tv-ip>:5555",
+ "activity": "app.plasmatv.proto.nsh/.MainActivity",
+ "baseUrl": "http://<pc-lan-ip>:8765/",
+ "startedAt": "2026-12-20T13:41:25Z",
+ "notAvailable": {
+  "player": "READY player не появился",
+  "leak": "READY details не появился в цикле 1"
+ },
+ "clockOffsetMs": 1055,
+ "precondition": "проверяется перед каждой серией клавиш",
+ "coldStart": [
+  {
+   "label": "cold-1",
+   "clearCache": true,
+   "totalTimeMs": 431,
+   "readyMs": 2012,
+   "launchRefEpochMs": 1797774089880
+  },
+  {
+   "label": "cold-2",
+   "clearCache": true,
+   "totalTimeMs": 405,
+   "readyMs": 1750,
+   "launchRefEpochMs": 1797774095865
+  },
+  {
+   "label": "cold-3",
+   "clearCache": true,
+   "totalTimeMs": 350,
+   "readyMs": 1750,
+   "launchRefEpochMs": 1797774101178
+  },
+  {
+   "label": "cold-4",
+   "clearCache": true,
+   "totalTimeMs": 328,
+   "readyMs": 1688,
+   "launchRefEpochMs": 1797774106920
+  },
+  {
+   "label": "cold-5",
+   "clearCache": true,
+   "totalTimeMs": 370,
+   "readyMs": 1698,
+   "launchRefEpochMs": 1797774112062
+  },
+  {
+   "label": "cold-6",
+   "clearCache": true,
+   "totalTimeMs": 325,
+   "readyMs": 1722,
+   "launchRefEpochMs": 1797774117819
+  },
+  {
+   "label": "cold-7",
+   "clearCache": true,
+   "totalTimeMs": 327,
+   "readyMs": 1653,
+   "launchRefEpochMs": 1797774123507
+  },
+  {
+   "label": "cold-8",
+   "clearCache": true,
+   "totalTimeMs": 323,
+   "readyMs": 1600,
+   "launchRefEpochMs": 1797774128744
+  },
+  {
+   "label": "cold-9",
+   "clearCache": true,
+   "totalTimeMs": 362,
+   "readyMs": 1712,
+   "launchRefEpochMs": 1797774133891
+  },
+  {
+   "label": "cold-10",
+   "clearCache": true,
+   "totalTimeMs": 323,
+   "readyMs": 1744,
+   "launchRefEpochMs": 1797774139651
+  }
+ ],
+ "warmStart": [
+  {
+   "label": "warm-1",
+   "clearCache": false,
+   "totalTimeMs": 349,
+   "readyMs": 1633,
+   "launchRefEpochMs": 1797774143745
+  },
+  {
+   "label": "warm-2",
+   "clearCache": false,
+   "totalTimeMs": 329,
+   "readyMs": 1567,
+   "launchRefEpochMs": 1797774147729
+  },
+  {
+   "label": "warm-3",
+   "clearCache": false,
+   "totalTimeMs": 311,
+   "readyMs": 1588,
+   "launchRefEpochMs": 1797774151610
+  },
+  {
+   "label": "warm-4",
+   "clearCache": false,
+   "totalTimeMs": 334,
+   "readyMs": 1554,
+   "launchRefEpochMs": 1797774155478
+  },
+  {
+   "label": "warm-5",
+   "clearCache": false,
+   "totalTimeMs": 329,
+   "readyMs": 1742,
+   "launchRefEpochMs": 1797774159448
+  },
+  {
+   "label": "warm-6",
+   "clearCache": false,
+   "totalTimeMs": 340,
+   "readyMs": 1580,
+   "launchRefEpochMs": 1797774164007
+  },
+  {
+   "label": "warm-7",
+   "clearCache": false,
+   "totalTimeMs": 332,
+   "readyMs": 1625,
+   "launchRefEpochMs": 1797774167946
+  },
+  {
+   "label": "warm-8",
+   "clearCache": false,
+   "totalTimeMs": 340,
+   "readyMs": 1687,
+   "launchRefEpochMs": 1797774171901
+  },
+  {
+   "label": "warm-9",
+   "clearCache": false,
+   "totalTimeMs": 385,
+   "readyMs": 1748,
+   "launchRefEpochMs": 1797774175867
+  },
+  {
+   "label": "warm-10",
+   "clearCache": false,
+   "totalTimeMs": 322,
+   "readyMs": 1645,
+   "launchRefEpochMs": 1797774180327
+  }
+ ],
+ "memory": {
+  "afterReady": {
+   "totalPssKb": 123309,
+   "processes": {
+    "pid15329": 123309
+   },
+   "pids": [
+    15329
+   ]
+  },
+  "afterScroll": {
+   "totalPssKb": 324927,
+   "processes": {
+    "pid15329": 324927
+   },
+   "pids": [
+    15329
+   ]
+  }
+ },
+ "perfetto": {
+  "scroll": {
+   "file": "results/2026-12-20-tv8-nsh/perfetto-scroll.pbtx",
+   "sizeBytes": 614122
+  }
+ },
+ "scroll": {
+  "frames": {
+   "layers": [
+    "194c6f ActivityRecordInputSink app.plasmatv.proto.nsh/.MainActivity#13388",
+    "ActivityRecord{dd3b34e u0 app.plasmatv.proto.nsh/.MainActivity t1690}#13384",
+    "53179dc app.plasmatv.proto.nsh/app.plasmatv.proto.nsh.MainActivity#13390",
+    "app.plasmatv.proto.nsh/app.plasmatv.proto.nsh.MainActivity#13391"
+   ],
+   "source": "surfaceflinger-latency:app.plasmatv.proto.nsh/app.plasmatv.proto.nsh.MainActivity#13391",
+   "latency": {
+    "frames": 127,
+    "p50Ms": 16.7,
+    "p95Ms": 100.1
+   }
+  },
+  "pairs": 93,
+  "p50Ms": 315,
+  "p95Ms": 365,
+  "keys": 93
+ },
+ "player": {
+  "readyDetailsMs": 188,
+  "readyPlayerMs": null
+ },
+ "leak": {}
+}

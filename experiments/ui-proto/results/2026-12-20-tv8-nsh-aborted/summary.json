@@ -1,0 +1,165 @@
+{
+ "package": "app.plasmatv.proto.nsh",
+ "serial": "<tv-ip>:5555",
+ "activity": "app.plasmatv.proto.nsh/.MainActivity",
+ "baseUrl": "http://<pc-lan-ip>:8765/",
+ "startedAt": "2026-12-20T13:25:36Z",
+ "notAvailable": {},
+ "clockOffsetMs": 1072,
+ "precondition": "ABORTED: screenshot home: приложение app.plasmatv.proto.nsh не в переднем плане",
+ "coldStart": [
+  {
+   "label": "cold-1",
+   "clearCache": true,
+   "totalTimeMs": 964,
+   "readyMs": null,
+   "launchRefEpochMs": 1797773141211
+  },
+  {
+   "label": "cold-2",
+   "clearCache": true,
+   "totalTimeMs": 544,
+   "readyMs": null,
+   "launchRefEpochMs": 1797773176591
+  },
+  {
+   "label": "cold-3",
+   "clearCache": true,
+   "totalTimeMs": 513,
+   "readyMs": null,
+   "launchRefEpochMs": 1797773211146
+  },
+  {
+   "label": "cold-4",
+   "clearCache": true,
+   "totalTimeMs": 569,
+   "readyMs": null,
+   "launchRefEpochMs": 1797773245902
+  },
+  {
+   "label": "cold-5",
+   "clearCache": true,
+   "totalTimeMs": 542,
+   "readyMs": null,
+   "launchRefEpochMs": 1797773280720
+  },
+  {
+   "label": "cold-6",
+   "clearCache": true,
+   "totalTimeMs": 534,
+   "readyMs": null,
+   "launchRefEpochMs": 1797773315560
+  },
+  {
+   "label": "cold-7",
+   "clearCache": true,
+   "totalTimeMs": 535,
+   "readyMs": null,
+   "launchRefEpochMs": 1797773350245
+  },
+  {
+   "label": "cold-8",
+   "clearCache": true,
+   "totalTimeMs": 544,
+   "readyMs": null,
+   "launchRefEpochMs": 1797773385481
+  },
+  {
+   "label": "cold-9",
+   "clearCache": true,
+   "totalTimeMs": 527,
+   "readyMs": null,
+   "launchRefEpochMs": 1797773420490
+  },
+  {
+   "label": "cold-10",
+   "clearCache": true,
+   "totalTimeMs": 531,
+   "readyMs": null,
+   "launchRefEpochMs": 1797773455009
+  }
+ ],
+ "warmStart": [
+  {
+   "label": "warm-1",
+   "clearCache": false,
+   "totalTimeMs": 494,
+   "readyMs": null,
+   "launchRefEpochMs": 1797773488512
+  },
+  {
+   "label": "warm-2",
+   "clearCache": false,
+   "totalTimeMs": 510,
+   "readyMs": null,
+   "launchRefEpochMs": 1797773521707
+  },
+  {
+   "label": "warm-3",
+   "clearCache": false,
+   "totalTimeMs": 499,
+   "readyMs": null,
+   "launchRefEpochMs": 1797773555010
+  },
+  {
+   "label": "warm-4",
+   "clearCache": false,
+   "totalTimeMs": 456,
+   "readyMs": null,
+   "launchRefEpochMs": 1797773588208
+  },
+  {
+   "label": "warm-5",
+   "clearCache": false,
+   "totalTimeMs": 457,
+   "readyMs": null,
+   "launchRefEpochMs": 1797773621423
+  },
+  {
+   "label": "warm-6",
+   "clearCache": false,
+   "totalTimeMs": 446,
+   "readyMs": null,
+   "launchRefEpochMs": 1797773654825
+  },
+  {
+   "label": "warm-7",
+   "clearCache": false,
+   "totalTimeMs": 430,
+   "readyMs": null,
+   "launchRefEpochMs": 1797773688359
+  },
+  {
+   "label": "warm-8",
+   "clearCache": false,
+   "totalTimeMs": 446,
+   "readyMs": null,
+   "launchRefEpochMs": 1797773721595
+  },
+  {
+   "label": "warm-9",
+   "clearCache": false,
+   "totalTimeMs": 439,
+   "readyMs": null,
+   "launchRefEpochMs": 1797773755160
+  },
+  {
+   "label": "warm-10",
+   "clearCache": false,
+   "totalTimeMs": 431,
+   "readyMs": null,
+   "launchRefEpochMs": 1797773788446
+  }
+ ],
+ "memory": {
+  "afterReady": {
+   "totalPssKb": 90091,
+   "processes": {
+    "pid12133": 90091
+   },
+   "pids": [
+    12133
+   ]
+  }
+ }
+}
