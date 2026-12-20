@@ -401,6 +401,10 @@ class PlaybackController internal constructor(
             .setStuckPlayingNotEndingTimeoutMs(Int.MAX_VALUE)
             // Give slow TV hardware decoders (Amlogic/Tegra) extra time to release the surface on background/switch.
             .setDetachSurfaceTimeoutMs(DETACH_SURFACE_TIMEOUT_MS)
+            // Media3 holds a partial wake lock and a Wi-Fi lock while the player is ready/buffering
+            // (owner decision 2026-12-20: Wi-Fi stays awake during preparation and playback; the
+            // preparing phase before the player starts is covered by the engine service lock).
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         configureFrameRateHint(p, _state.value.videoFrameRate)
         val frameRateListener = PlaybackFrameRateListener({ frameRateAuto }) { rate ->

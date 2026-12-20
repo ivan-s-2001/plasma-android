@@ -14,7 +14,7 @@ class EmbeddedServiceSessionsTest {
     @Test fun tokensOwnTheirRoutesAndLastCloseShutsDownEngine() = runTest {
         val foreground = mutableListOf<Boolean>()
         val native = RecordingEngine()
-        val service = EmbeddedServiceSessions(backgroundScope) { foreground += it }
+        val service = EmbeddedServiceSessions(backgroundScope, { foreground += it }, NoWifiLock)
 
         val firstToken = service.open(hash, "magnet", null) { native }
         val secondToken = service.open(hash, "magnet", null) { error("Engine should be reused") }
@@ -47,7 +47,7 @@ class EmbeddedServiceSessionsTest {
 
     @Test fun failedStartupReleasesForegroundAndCanRetry() = runTest {
         val foreground = mutableListOf<Boolean>()
-        val service = EmbeddedServiceSessions(backgroundScope) { foreground += it }
+        val service = EmbeddedServiceSessions(backgroundScope, { foreground += it }, NoWifiLock)
         try {
             service.open(hash, "magnet", null) { error("No engine") }
             fail("Expected startup failure")
@@ -63,7 +63,7 @@ class EmbeddedServiceSessionsTest {
 
     @Test fun sessionStatsReturnsValuesAndNullsWithoutError() = runTest {
         val native = RecordingEngine()
-        val service = EmbeddedServiceSessions(backgroundScope) {}
+        val service = EmbeddedServiceSessions(backgroundScope, {}, NoWifiLock)
         val token = service.open(hash, "magnet", null) { native }
         val session = service.get(token)
         session.awaitMetadata(1.seconds)
@@ -77,6 +77,57 @@ class EmbeddedServiceSessionsTest {
         assertEquals(empty, session.stats())
 
         service.close(token)
+    }
+
+    @Test fun wifiLockHeldFromFirstSessionUntilLastClose() = runTest {
+        val lock = RecordingWifiLock()
+        val native = RecordingEngine()
+        val service = EmbeddedServiceSessions(backgroundScope, {}, lock)
+
+        val first = service.open(hash, "magnet", null) { native }
+        assertEquals(listOf(true), lock.acquired)
+        val second = service.open(hash, "magnet", null) { error("Engine should be reused") }
+        assertEquals(1, lock.acquired.size)
+
+        service.close(first)
+        assertTrue("Lock must survive while another session is active", lock.released.isEmpty())
+        service.close(second)
+        assertEquals(listOf(true), lock.released)
+    }
+
+    @Test fun wifiLockReleasedOnServiceDestroyWithActiveSessions() = runTest {
+        val lock = RecordingWifiLock()
+        val native = RecordingEngine()
+        val service = EmbeddedServiceSessions(backgroundScope, {}, lock)
+        service.open(hash, "magnet", null) { native }
+        assertEquals(listOf(true), lock.acquired)
+        service.destroy()
+        assertEquals(listOf(true), lock.released)
+        assertEquals(1, native.shutdowns)
+    }
+
+    @Test fun wifiLockReleasedWhenStartupFailsAfterAcquire() = runTest {
+        val lock = RecordingWifiLock()
+        val service = EmbeddedServiceSessions(backgroundScope, {}, lock)
+        try {
+            service.open(hash, "magnet", null) { error("No engine") }
+            fail("Expected startup failure")
+        } catch (_: IllegalStateException) {
+        }
+        assertEquals(listOf(true), lock.acquired)
+        assertEquals(listOf(true), lock.released)
+    }
+
+    private object NoWifiLock : EmbeddedWifiLock {
+        override fun acquire() {}
+        override fun release() {}
+    }
+
+    private class RecordingWifiLock : EmbeddedWifiLock {
+        val acquired = mutableListOf<Boolean>()
+        val released = mutableListOf<Boolean>()
+        override fun acquire() { acquired += true }
+        override fun release() { released += true }
     }
 
     private inner class RecordingEngine : NativeEngine {

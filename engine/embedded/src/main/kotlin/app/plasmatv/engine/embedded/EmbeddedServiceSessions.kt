@@ -14,6 +14,7 @@ import kotlinx.coroutines.withContext
 internal class EmbeddedServiceSessions(
     private val scope: CoroutineScope,
     private val foreground: suspend (Boolean) -> Unit,
+    private val wifiLock: EmbeddedWifiLock,
 ) {
     private class Engine(val native: NativeEngine, val backend: EmbeddedBackend)
 
@@ -28,6 +29,9 @@ internal class EmbeddedServiceSessions(
             try {
                 val active = engine ?: run {
                     foreground(true)
+                    // Wi-Fi stays awake from the first session open, including preparation before
+                    // the player starts; released when the last session closes or the service dies.
+                    wifiLock.acquire()
                     val native = create()
                     Engine(native, EmbeddedBackend(native, scope)).also { engine = it }
                 }
@@ -54,6 +58,7 @@ internal class EmbeddedServiceSessions(
         sessions.clear()
         engine?.native?.shutdown()
         engine = null
+        wifiLock.release()
     }
 
     private fun requireSession(token: String?) =
@@ -62,6 +67,7 @@ internal class EmbeddedServiceSessions(
     private suspend fun shutdown() {
         engine?.native?.shutdown()
         engine = null
+        wifiLock.release()
         foreground(false)
     }
 }
