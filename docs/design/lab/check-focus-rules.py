@@ -6,6 +6,7 @@
 (Marionette, без selenium): внешние тени и outline, transform: scale у всего, кроме карточек постера,
 отступы текста у подложек с inset-кантом (кнопки, строки, чипы) и у подложек карточек.
 Круглые кнопки (радиус = полуразмер): горизонтальное правило невыполнимо, проверяются углы значка (svg) внутри круга с запасом 4 dp; глифы «+»/«−» без svg не проверяются (рамка строки текста шире глифа).
+Итерация 4 (K2): постер в фокусе с кантом — зазор до подписи и соседей ≥ 8 dp, постер внутри контейнера с overflow; scale допустим у постера с кантом.
 Запуск из корня репозитория: python3 docs/design/lab/check-focus-rules.py [--only home,catalog] [--cards]
 По умолчанию нарушения подложек карточек (card-text-*) выводятся отдельным счётчиком и не дают код 1:
 выбор варианта карточки (подложка T2 или карточка без подложки K) за владельцем; с --cards дают.
@@ -48,21 +49,23 @@ JS = r"""
 const R=[];
 const px=2;
 const isPlate=el=>{const s=el.getAttribute('style')||'';return /inset:\s*-\d+px/.test(s)&&/#64647A/i.test(s)};
+const isRing=c=>/rgba\(10, 10, 15, 0\.55\)/.test(getComputedStyle(c).boxShadow)&&/rgb\(244, 243, 248\)/.test(getComputedStyle(c).boxShadow);
 const nm=el=>el.tagName.toLowerCase()+' «'+(el.textContent||'').trim().replace(/\s+/g,' ').slice(0,22)+'»';
 const txt=(e,skip)=>{const w=document.createTreeWalker(e,NodeFilter.SHOW_TEXT);let n,rs=[];
   while(n=w.nextNode()){if(!n.textContent.trim())continue;if(skip&&skip(n.parentElement))continue;const pe=n.parentElement;if(pe.scrollWidth>pe.clientWidth+1){rs.push(pe.getBoundingClientRect());continue;}const rg=document.createRange();rg.selectNodeContents(n);rs.push(...rg.getClientRects());}
   e.querySelectorAll('svg').forEach(s=>{if(!skip||!skip(s))rs.push(s.getBoundingClientRect())});return rs;};
-let nFocus=0, nCards=0, minV=99;
+let nFocus=0, nCards=0, minV=99, nK2=0, minK2=99, minN=99;
 for(const el of document.querySelectorAll('body *')){
   if(el instanceof SVGElement) continue;
   const cs=getComputedStyle(el);
   const card=[...el.children].some(isPlate);
+  const k2=[...el.children].some(isRing);
   if(cs.boxShadow&&cs.boxShadow!=='none'){
     const parts=cs.boxShadow.split(/,(?![^(]*\))/).map(s=>s.trim());
     if(parts.some(p=>!/inset/.test(p)&&!/ 0px 0px 0px 0px$/.test(p))) R.push(['shadow',nm(el),cs.boxShadow]);
   }
   if(cs.outlineStyle!=='none'&&parseFloat(cs.outlineWidth)>0) R.push(['outline',nm(el),cs.outline]);
-  if(cs.transform&&cs.transform!=='none'){const m=cs.transform.match(/matrix\(([^)]+)\)/),a=m?+m[1].split(',')[0]:1; if(Math.abs(a-1)>1e-3&&!card&&!(el.tagName==='DIV'&&el.getAttribute('style')&&/border-radius:50%/.test(el.innerHTML.slice(0,200)))) R.push(['scale',nm(el),a]);}
+  if(cs.transform&&cs.transform!=='none'){const m=cs.transform.match(/matrix\(([^)]+)\)/),a=m?+m[1].split(',')[0]:1; if(Math.abs(a-1)>1e-3&&!card&&!k2&&!(el.tagName==='DIV'&&el.getAttribute('style')&&/border-radius:50%/.test(el.innerHTML.slice(0,200)))) R.push(['scale',nm(el),a]);}
   // подложки с текстом: кнопки/строки/чипы с inset-кантом
   const rimOrPill=(/inset/.test(cs.boxShadow)&&/rgb\((244, 243, 248|43, 38, 69)\)/.test(cs.boxShadow))||((el.tagName==='BUTTON'||el.tagName==='A')&&(parseFloat(cs.borderTopLeftRadius)||0)>=el.getBoundingClientRect().height/2-1&&el.getBoundingClientRect().height>0);
   if(rimOrPill){
@@ -75,6 +78,16 @@ for(const el of document.querySelectorAll('body *')){
       if(h<rad-.01) R.push(['text-h',nm(el),'отступ '+h.toFixed(1)+' < R '+rad.toFixed(1)+' dp']);
       else if(v<4-.01) R.push(['text-v',nm(el),'по вертикали '+v.toFixed(1)+' < 4 dp']); });
   }
+  // K2: постер с кантом — зазор до подписи ≥ 8 dp, до соседей ≥ 8 dp, внутри контейнеров с overflow
+  if(k2){
+    nK2++; const pr=el.getBoundingClientRect();
+    const rowEl=el.parentElement; const nx=el.nextElementSibling; const cardEl=(nx&&nx.textContent.trim()&&el.parentElement.children.length<=3)?el.parentElement:el;
+    const par=cardEl.parentElement;
+    if(cardEl!==el){ [...cardEl.children].filter(c=>c!==el).forEach(c=>{ if(!c.textContent.trim()) return; const g=(c.getBoundingClientRect().top-pr.bottom)/px; if(g<8-.05) R.push(['k2-gap-caption',nm(c),'зазор постер → подпись '+g.toFixed(1)+' < 8 dp']); minK2=Math.min(minK2,g); }); }
+    if(par) [...par.children].forEach(sb=>{ if(sb===cardEl) return; const cs2=getComputedStyle(sb); if(cs2.position==='absolute'||cs2.display==='none') return; const r=sb.getBoundingClientRect(); if(!r.width||r.height<100) return; const dx=Math.max(r.left-pr.right,pr.left-r.right)/px, dy=Math.max(r.top-pr.bottom,pr.top-r.bottom)/px, g=Math.max(dx,dy); if(g<8-.05) R.push(['k2-gap-neighbor',nm(sb),'зазор до соседа '+g.toFixed(1)+' < 8 dp']); minN=Math.min(minN,g); });
+    const tf=el.style.transform; el.style.transform='none'; const rr=el.getBoundingClientRect(); el.style.transform=tf;
+    for(let a=el.parentElement;a&&a!==document.body;a=a.parentElement){ const o=getComputedStyle(a); if(o.overflow!=='visible'){ const r=a.getBoundingClientRect(); const out=q=>q.left<r.left-.5||q.right>r.right+.5||q.top<r.top-.5||q.bottom>r.bottom+.5; if(out(pr)&&!out(rr)) R.push(['k2-clip',nm(el),'постер в фокусе выходит за контейнер с overflow (в покое помещался)']); break; } }
+  }
   // карточки с подложкой: подпись внутри подложки (исключая постер = ребёнок с overflow:hidden)
   if(card){
     nCards++; const pl=[...el.children].find(isPlate), pr=pl.getBoundingClientRect(); const rad=parseFloat(getComputedStyle(pl).borderTopLeftRadius)/px/(pr.width/pl.offsetWidth||1);
@@ -86,7 +99,7 @@ for(const el of document.querySelectorAll('body *')){
         else if(v<4-.05) R.push(['card-text-v',nm(c),'по вертикали '+v.toFixed(1)+' < 4 dp']); }); });
   }
 }
-return {R,nFocus,nCards,minV};
+return {R,nFocus,nCards,minV,nK2,minK2,minN};
 """
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -102,7 +115,8 @@ def main():
     ff = FF()
     bad = {}
     cards = {}
-    total_focus = total_cards = 0
+    total_focus = total_cards = total_k2 = 0
+    mink2 = minn = 99
     files = sorted(glob.glob(os.path.join(SCREENS, '*.html')))
     try:
         for p in files:
@@ -111,12 +125,12 @@ def main():
                 continue
             ff.get('file://' + os.path.abspath(p))
             r = ff.js(JS)
-            total_focus += r['nFocus']; total_cards += r['nCards']
+            total_focus += r['nFocus']; total_cards += r['nCards']; total_k2 += r['nK2']; mink2 = min(mink2, r['minK2']); minn = min(minn, r['minN'])
             for kind, el, info in r['R']:
                 (cards if kind.startswith('card-') else bad).setdefault(n, []).append((kind, el, info))
     finally:
         ff.close()
-    print('макетов проверено: %d; подложек (с кантом в фокусе и кнопок-пилюль, любое состояние): %d; карточек с подложкой: %d' % (len([f for f in files if not os.path.basename(f).startswith('phone-')]), total_focus, total_cards))
+    print('макетов проверено: %d; подложек (с кантом в фокусе и кнопок-пилюль, любое состояние): %d; карточек с подложкой: %d; постеров K2 в фокусе: %d (мин. зазор до подписи %.1f dp, до соседа %.1f dp)' % (len([f for f in files if not os.path.basename(f).startswith('phone-')]), total_focus, total_cards, total_k2, mink2, minn))
     for n, l in sorted(bad.items()):
         for k, e, i in l[:6]:
             print('НАРУШЕНИЕ %s: %s %s — %s' % (n, k, e, i))
