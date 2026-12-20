@@ -276,3 +276,75 @@ Firefox (headless, системный), Python 3 + Pillow 13.0.0; Inter из `do
 **Не проверено:** реальные постеры TMDB (те же синтетические), поведение `graphicsLayer.scale` и скруглённой подложки на ТВ, читаемость с дивана, HDR (→ A02, не проверено); перенос на телефон/раскладушку не рисовал (подложка и кант переносятся в CSS как `:focus-visible`, как в разделе 5). Эмулятор и физические ТВ не запускались, Kotlin не менялся. Firefox вместо Chrome (как в итерации 1).
 
 **Изменённые файлы:** `docs/design/lab/focus.html`, `docs/design/lab/render.py`, `docs/reviews/DESIGN-SYSTEM-V2.md`, `docs/reviews/DESIGN-SYSTEM-V2/f3-*.png`, `docs/reviews/DESIGN-SYSTEM-V2/owner-ring-overlaps-caption.png` (скрин владельца, добавлен как исходник).
+
+# Этап 2: перенос выбора владельца в систему и макеты
+
+> **Статус:** отчёт задачи 209c; нормативный текст — [18-design-system.md](../design/18-design-system.md) (разделы 1, 2, 3, 5, 6, 6.2, 7, 8.1), макеты — `docs/design/design/screens/`. Kotlin и физические ТВ не трогались.
+> **Основание:** решение владельца 2026-12-20: палитра P0; фокус карточки F3b; кнопки, чипы, rail, строки — C1; подписи под постерами везде; белая заливка уходит; подложка `#64647A` пока, проверка на ТВ позже.
+> **Обновлено:** 2026-12-20
+
+## 19. Что изменено
+
+| Пункт | Результат |
+| --- | --- |
+| 1. Документ | [18-design-system.md](../design/18-design-system.md): §1 п. 2 (принцип фокуса), §2 цвета (четыре токена фокуса вместо `onFocus`, `onFocusSecondary`, `focus`), §5 (тени у фокуса нет), §6 «Фокус (единый для всех focusable)» переписан, новый [§ 6.2](../design/18-design-system.md#62-токены-фокуса-v2) «токен → значение → где» с пометкой «в коде ещё не реализовано», §7.1–7.4 (rail, кнопки, карточки, чипы), §8.1 (ритм главной), правки по тексту экранов (ReleaseRow, поля, ПИН, аватары, контекстное меню). Шапка: обновлено 2026-12-20, решение 2026-12-20; журналом служит шапка «Решения» и абзац в § 6/6.2 с датой. |
+| 2. Макеты | 111 из 133 файлов; общего CSS у макетов нет (всё inline), поэтому правка скриптом [apply-stage2.py](../design/lab/apply-stage2.py) по 36 найденным шаблонам фокуса + ручная правка CSS пяти макетов TMDB-источников. Список ниже. |
+| 3. Скриншоты | `docs/reviews/DESIGN-SYSTEM-V2/apply/`: `before-*.png`, `after-*.png` (10 экранов) и сводные листы [sheet-apply-1.png](DESIGN-SYSTEM-V2/apply/sheet-apply-1.png) (главная, каталог, поиск, карточка фильма, карточка сериала), [sheet-apply-2.png](DESIGN-SYSTEM-V2/apply/sheet-apply-2.png) (раздачи плеера, настройки, источники TMDB, профили, диалог). Снято [apply-sheets.py](../design/lab/apply-sheets.py): «до» — из `d8673633`, «после» — текущее дерево. |
+| 4. Самое длинное название | [longest-home.png](DESIGN-SYSTEM-V2/apply/longest-home.png), [longest-catalog.png](DESIGN-SYSTEM-V2/apply/longest-catalog.png), скрипт [apply-longest.py](../design/lab/apply-longest.py), результат в плашке кадра. |
+
+### Что сделано в макетах
+
+- **Карточки (F3b):** кольцо 2 dp + тень убраны; подложка `#64647A`, вынос 6 dp (12 px), радиус 36 px, масштаб 1.04 (раскрытая 299 × 168 — 1.025, подложка только вокруг постера), подпись внутри подложки: название `#FFFFFF`, мета `#E6E4EE`; зазор постер → подпись 8 dp. Применено к рядам главной, сетке каталога/поиска/избранного, истории, эпизодам, файлам раздачи, актёрам (круг), аватарам профилей.
+- **Строки, кнопки, чипы, rail, вкладки (C1):** заливка `#64647A` + inset-кант 4 px (2 dp) `#F4F3F8`; текст `#FFFFFF`, второй уровень `#E6E4EE`; теги внутри строки — `#0A0A0F4D` + белый текст. **Акцентные** кнопки (Смотреть, Продолжить, Начать смотреть и все подписи, которые в макетах есть в лаванде) — лаванда сохранена, добавлено кольцо 2 dp `#F4F3F8` с зазором 2 dp цветом `#0A0A0F`. Поля ввода: белая рамка → `#F4F3F8`.
+- **Главная и ряды с названиями:** подписи у всех постеров рядов (название перенесено из постера в подпись, 12 sp/15, до 2 строк), шаг карточек 12 → 18 dp. Ритм: первый заголовок y = 300 → 250 dp (hero не менялся: его низ y ≈ 213 dp), постеры 286…454, подпись до 492, подложка до 498, **второй заголовок y = 520 → 512 dp** — теперь виден целиком (раньше обрезался нижним краем), карточки второго ряда не видны. Раскрытие «Продолжить» в 16:9 после dwell сохранено (раскрытая карточка без подписи).
+- **TMDB-источники** (5 макетов на CSS-классах): `--focus` `#64647A`, `--focus-rim`, `--on-focus`; `.primary.focused` — лаванда + кольцо.
+
+### Изменённые макеты (111)
+
+catalog, details-desc-focus, details-desc-sheet, details-mark-watched, details-movie, details-series, details-watched-toast, details-watched, dialog-catalog-filters, dialog-clear-history, dialog-history-menu, dialog-reset-reco, dialog-resume, ext-consent, ext-install, favorites, file-select-extras, file-select-map, file-select-tabs, file-select-unknown, file-select, history, home-menu-open, home-row-loading-more, home-row-more-error, home, onb-1-language, onb-2-sync, onb-2b-restored, onb-2c-who, onb-3-profile, onb-4-torrent, onb-5-prefs, player-episodes, player-error, player-next, player-releases, player-tracks, player, profile-delete, profile-edit, profile-manage, profile-pick, profile-pin, profile-rail, reco-catalog-sort-cold, reco-catalog-sort, reco-catalog, reco-home-continue, reco-home-row, releases-empty, releases-fallback, releases-offline, releases-pinned-down, releases-source, releases-switching, releases, remote-connected, search-phone, search-results, search-typing, search, settings-about, settings-autopick, settings-catalog-tmdb-add, settings-catalog-tmdb-chosen, settings-catalog-tmdb-direct, settings-catalog-tmdb, settings-catalog, settings-engine, settings-extensions, settings-interface, settings-player, settings-profiles, settings-reco, settings-remote, settings-search-add, settings-search-own, settings-search-server, settings-search, settings-sync-add, settings-sync-choice, settings-sync-server-connected, settings-sync-server-empty, settings-sync-server-error-http, settings-sync-server-error-limit, settings-sync-server-error-offline, settings-sync-server-error-password, settings-sync-server-error-update, settings-sync-server-password, settings-sync-server-revoke, settings-sync-server-searching, settings-sync-server, settings-sync-signin, settings-sync, settings-torrserver, settings, state-history-empty, state-home-offline, state-releases-error, state-search-empty, state-torrserver-error, sync-indicator-catalog, sync-indicator-details, sync-indicator-done, sync-indicator-failed, sync-indicator-home, sync-indicator-menu-open, update-available, update-downloading, watch-auto-fail
+
+Не тронуты (22): brand, index, phone-* (13 — телефонное веб-приложение, не фокус ТВ), player-buffering, player-preparing, player-releases-switching, player-switching, screensaver, state-home-loading, watch-auto. В `state-home-loading` фокусных элементов нет; плитки скелета остаются без полос подписи (замечание ниже).
+
+## 20. Токены (перенос в `Tokens.kt` — отдельная задача)
+
+См. [18-design-system.md § 6.2](../design/18-design-system.md#62-токены-фокуса-v2): `focusPlate` `#64647A`, `focusRim` `#F4F3F8`, `onFocusPlate` `#FFFFFF`, `onFocusPlateSecondary` `#E6E4EE`, `FocusPlateOutset` 6 dp, `FocusRimWidth` 2 dp, `FocusRingGap` 2 dp, `FocusLift` 1.04 (1.025 / 1.035), `PosterCaptionGap` 8 dp, `CaptionLines`/`CaptionHeight` 2 / 30 dp, `CardGap` 18 dp, `RowEdgeH`/`RowEdgeV` 12 / 12 dp. Отменяются: `onFocus`, `onFocusSecondary`, `focus`, тень фокуса, рамка 2 dp с отступом 3 dp.
+
+## 21. Самое длинное название «Первому игроку приготовиться» (проверка в DOM, Firefox, 2026-12-20)
+
+| Где | Результат |
+| --- | --- |
+| Главная (112 dp, 12 sp) | 2 строки без обрезки; подпись внутри подложки, отступ до края подложки ≥ 6.2 dp; зазор подложки до соседа 9.5 dp (≥ 8) |
+| Каталог (116 dp, 15 sp titleM) | **3 строки без обрезки** → показаны 2 строки с «…» по правилу § 4 («Первому игро-ку пригото-…»); подпись и мета внутри подложки, отступ ≥ 6.2 dp; зазор до соседа 12.1 dp |
+
+В каталоге название обрезается — это ограничение действующей спецификации (15 sp в колонке 116 dp), а не новой подложки; решать, нужно ли ужать шрифт или разрешить 3 строки, владельцу.
+
+## 22. Что осталось для реализации в коде
+
+- `:ui:design`: `Tokens.kt` (четыре цвета фокуса, размеры, `FocusLift`, `CardGap`, поля ряда); `Modifier.plasmaFocus` — вместо рамки 2 dp/отступа 3 dp/тени/белой заливки: подложка (`drawBehind`) + `graphicsLayer.scale`, кант inset, внешнее кольцо для акцентных; компоненты `NavRail`, кнопки (`Primary`/`Secondary`/`Ghost`/`Icon`), `FilterChip`/`OptionChip`/`GenreTab`/`SegmentedTabs`, `SettingRow`/`SwitchRow`, `ReleaseRow`, `PosterCard` (подпись и подложка), `GridPosterCard`, `ContinueCard`, карточки актёров и аватары профилей, `TextField`/ячейки ПИН, `MediaRow` (контейнер без clip для подложки, `CardGap` 18 dp), скелет ряда (полосы подписи — в макете не нарисованы).
+- `:app-tv`: главная (ритм: заголовок y = 250, подписи в рядах, пересчёт `FocusManagedViewport`/высоты ряда), каталог, поиск, избранное, история, детали (актёры, серии), выбор раздачи и панели плеера, все страницы настроек, профили и онбординг, диалоги и меню.
+- Проверка на эмуляторе `tv34` по [производительности](../27-ui-performance.md): `graphicsLayer.scale` и подложка на карточках с подписью — не измерялись (→ A02, не проверено).
+- `docs/11-decisions.md`: запись решения 2026-12-20 — не писал (файл принадлежит задаче-владельцу); `docs/10-roadmap.md` — статус задачи реализации тоже.
+
+## 23. Риски
+
+1. **Подложка `#64647A`** — 3.43:1 к фону, но 2.66:1 к покою кнопки/чипа: различие держится на канте (13.9:1); читаемость с дивана не проверена (→ A02, не проверено).
+2. **Выбранный чип в фокусе** (`plasmaContainer` `#2B2645`): в макетах такой пары не было (фокус везде был белым), правило «кольцо вокруг акцента» записано в § 6, но не нарисовано.
+3. **Зазор кольца акцентной кнопки** закрашен `#0A0A0F`; на панелях `surface1` зазор должен быть цветом панели — в макетах диалогов зазор чуть темнее панели.
+4. **Каталог:** самое длинное название — 3 строки до обрезки (§ 21).
+5. **Высота ряда главной** +38 dp: hero по-прежнему занимает y 0…213 dp, запас до заголовка 37 dp; при 4 строках описания (спецификация допускает ≤ 3) места не хватит.
+6. Скелет `state-home-loading`, ряд `sync-indicator-home` (карточки без названий в фикстуре) остались без подписей; `before-profile-pick.png` в первой выгрузке имел сломанный путь логотипа — пересняты после исправления скрипта.
+7. Скрипт перевода эвристический (метки акцентных кнопок берутся из лавандовых кнопок макетов): выборочно просмотрены 10 ключевых экранов и 4 дополнительных (`sync-indicator-home`, `state-home-loading`, `home-row-more-error`, `favorites`); остальные 100 файлов проверены только grep-ом на остатки белых заливок и колец.
+
+## 24. Что проверено и чем
+
+| Что | Чем | Результат |
+| --- | --- | --- |
+| Остатки белого фокуса в макетах | `grep`: `inset:-10px`, `background:#FFFFFF`, `0 16px 48px` по `screens/*.html` | остались только не-фокусные: QR-коды, бегунок прогресса плеера (`player*.html`), `index.html` без фокуса |
+| Кадры 10 экранов до/после | `python3 docs/design/lab/apply-sheets.py`, Firefox headless 1920 × 1080, 2026-12-20, код 0 | 20 PNG + 2 листа |
+| Длинное название | `python3 docs/design/lab/apply-longest.py`, код 0 | § 21 |
+| Приватность | `python3 tools/check-privacy.py` (после `git add`) | 0 находок, код выхода 0, 2026-12-20 |
+| Ссылки | `python3 docs/agents/check-links.py` по двум изменённым `.md` | код выхода 0, 2026-12-20 |
+
+**Не проверено:** реальные постеры TMDB, эмулятор `tv34`, физический ТВ, HDR, читаемость с дивана, стоимость слоя (→ A02, не проверено). Firefox вместо Chrome (как в этапах 1–2).
+
+**Изменённые файлы:** `docs/design/18-design-system.md`, `docs/design/design/screens/*.html` (111), `docs/design/lab/apply-stage2.py`, `apply-sheets.py`, `apply-longest.py`, `docs/reviews/DESIGN-SYSTEM-V2.md`, `docs/reviews/DESIGN-SYSTEM-V2/apply/*.png`.
