@@ -1,0 +1,51 @@
+# Стенд торрентного буфера
+
+Используйте Linux, FFmpeg с libx264, Python 3 с libtorrent, adb и отдельный TorrServer MatriX.152. Для сетевых задержек нужны `unshare`, `ip`, `tc` и разрешённые пользовательские network namespaces. Результаты и фикстура хранятся вне git.
+
+Запустите генератор из корня репозитория в отдельном терминале. Укажите IPv4 своего ПК, доступный с эмулятора. Файл занимает около 2,45 ГБ, длительность 220 с, видеопоток около 89 Мбит/с. Это синтетический 720p H.264 для проверки подачи данных на уровне битрейта ремукса.
+
+```sh
+python3 engine/embedded/bench/seed.py /tmp/plasma-bench --lan-ip "$BENCH_PC_IP"
+```
+
+Трекер отдаёт два TCP-сида. Оба metainfo содержат одинаковый private infohash и различаются адресом announce. `device.torrent` использует алиас хоста `10.0.2.2` для первого сида, `host.torrent` использует loopback ПК. Для запуска с другого устройства передайте доступный с него адрес первого сида через `--device-first-peer` и привяжите его через `--first-bind`. Второй сид должен иметь другой доступный IPv4 через `--lan-ip`. Раздавайте только этот файл и ограничьте доступ к портам 5688–5690 лабораторной сетью.
+
+Для локального прогона проверьте `adb devices` и запустите свободный AVD в отдельном терминале. В примере ниже `BENCH_SERIAL=emulator-5578`.
+
+```sh
+"$ANDROID_HOME/emulator/emulator" -avd tv34 -no-window -no-audio -no-snapshot \
+    -gpu swiftshader_indirect -port 5578
+```
+
+```sh
+./gradlew :app-tv:assembleDebug :app-tv:assembleDebugAndroidTest
+adb -s "$BENCH_SERIAL" install -r app-tv/build/outputs/apk/debug/app-tv-debug.apk
+adb -s "$BENCH_SERIAL" install -r app-tv/build/outputs/apk/androidTest/debug/app-tv-debug-androidTest.apk
+for profile in SOFT BALANCED FAST; do
+    for cache in 128 256 512; do
+        bash engine/embedded/bench/run.sh "$BENCH_SERIAL" /tmp/plasma-bench \
+            "/tmp/plasma-results/lan/$profile-$cache" "$profile" "$cache"
+    done
+done
+```
+
+Для TorrServer запустите отдельный экземпляр с пустым каталогом настроек и выполните следующее. Адрес `127.0.0.1:58090` с точки зрения Android доступен через `adb reverse`. Для LAN между разными устройствами вместо reverse привяжите HTTP-сервер к лабораторному адресу ПК и передайте этот адрес в `run.sh`.
+
+```sh
+TorrServer-linux-amd64 --ip 127.0.0.1 --port 58090 --path /tmp/plasma-bench-ts \
+    --torrentaddr 127.0.0.1:5720
+```
+
+```sh
+adb -s "$BENCH_SERIAL" reverse tcp:58090 tcp:58090
+for cache in 256 512; do
+    bash engine/embedded/bench/torrserver-cache.sh 58090 "$cache"
+    bash engine/embedded/bench/run.sh "$BENCH_SERIAL" /tmp/plasma-bench \
+        "/tmp/plasma-results/lan/torrserver-$cache" BALANCED "$cache" http://127.0.0.1:58090/
+done
+adb -s "$BENCH_SERIAL" reverse --remove tcp:58090
+```
+
+Для серии с плохой сетью остановите генератор в его терминале и запустите его с флагом `--netem 60ms 1%`, сохранив каталог фикстуры. Повторите оба цикла с другим каталогом результатов. Для контроля накладных расходов посредника повторите Balanced/256 с `--netem 0ms 0%`. В этом режиме TCP от клиентов проксируется через Unix-сокеты в изолированный namespace, а `tc netem` применяется к внутреннему TCP обоих сидов в обе стороны. TCP-клиент и сид видят отдельные участки соединения. HTTP-трекер и поток Media3 в шейпинг не входят.
+
+Проба использует реальные адаптеры, `PlayerLoadControl`, HTTP-источник и Media3 без видимой поверхности. Один запуск даёт ряд с интервалом около 1 с. `start_ms` отсчитывается от создания/запуска плеера до первого READY, `open_ms` измеряет открытие/подготовку движка отдельно. `rebuffers` считает переходы в BUFFERING после первого READY. Общее число HTTP-байтов позволяет вычислить скорость между соседними точками. `peer_Bps` — статистика движка, `buffer_ms` — буфер Media3 впереди текущей позиции, `preloaded_bytes` — метрика самого движка, смысл которой различается между адаптерами. После плеера проба делает три запроса по 1 МиБ с HTTP 206: дальний Range, его повтор и Range с начала файла. Строка `range` содержит смещение, время до первого байта, полное время и число байтов. `BENCH_SECONDS` задаёт продолжительность воспроизведения в пробе, по умолчанию 30 с.
