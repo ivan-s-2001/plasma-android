@@ -7,6 +7,7 @@ import app.plasmatv.core.model.media.MediaDetails
 import app.plasmatv.core.model.media.MediaId
 import app.plasmatv.core.model.media.MediaSummary
 import app.plasmatv.core.model.media.MediaType
+import app.plasmatv.providers.catalog.tmdb.TmdbSourceMode
 import app.plasmatv.tv.data.AppSettings
 import app.plasmatv.tv.data.FavoriteEntry
 import app.plasmatv.tv.data.history.ProgressEntity
@@ -34,7 +35,14 @@ import org.junit.Test
 class WatchNextWiringTest {
 
     @Test
-    fun `language switch wiring does not serve old language cached airing when new load fails`() = runTest {
+    fun `language switch wiring does not serve old language cached airing when new load fails`() =
+        checkOldAiringIsExcluded(language = "en", mode = TmdbSourceMode.AUTO)
+
+    @Test
+    fun `direct mode does not use cached airing from auto when direct load fails`() =
+        checkOldAiringIsExcluded(language = "ru", mode = TmdbSourceMode.DIRECT)
+
+    private fun checkOldAiringIsExcluded(language: String, mode: TmdbSourceMode) = runTest {
         val seriesId = MediaId.tmdb(MediaType.SERIES, 42)
         val today = LocalDate.of(2026, 12, 15)
         val store = MemoryRecoStore()
@@ -53,11 +61,11 @@ class WatchNextWiringTest {
         val watcher = watchNextUpdatesFor(
             config = AppSettings(
                 tmdbKey = "k", catalogAdapter = MediaId.TMDB, searchEndpoints = emptyMap(), lastSearchAdapter = "",
-                torrServerUrl = "", torrServerUser = "", torrServerPassword = "", language = "en",
+                torrServerUrl = "", torrServerUser = "", torrServerPassword = "", language = language, tmdbApiMode = mode,
             ),
             airingCache = airingCache,
             isCurrent = { true },
-            loadFreshAiring = { throw IOException("EN network down") },
+            loadFreshAiring = { throw IOException("network down") },
             loadDescription = { null },
             today = { today },
         )
@@ -70,7 +78,7 @@ class WatchNextWiringTest {
         }
         runCurrent()
 
-        assertTrue("RU airing must not be published under the EN config", updates.last().news.isEmpty())
+        assertTrue("The current settings must exclude the previous cached airing", updates.last().news.isEmpty())
         assertEquals(setOf(seriesId.key), updates.last().preserve)
     }
 
