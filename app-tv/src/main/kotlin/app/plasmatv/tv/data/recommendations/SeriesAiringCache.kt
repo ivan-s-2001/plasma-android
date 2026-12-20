@@ -50,8 +50,8 @@ class SeriesAiringCache internal constructor(
     suspend fun get(series: MediaId, load: suspend () -> MediaDetails): SeriesAiring = get(series, true, load = load)
 
     /** The stored copy of any age, without a request. */
-    suspend fun peek(series: MediaId, expectedLanguage: String? = null): SeriesAiring? =
-        stored(series)?.takeIf { expectedLanguage == null || it.third == expectedLanguage }?.first
+    suspend fun peek(series: MediaId, expectedLanguage: String? = null, sourceScope: String = ""): SeriesAiring? =
+        stored(key(series, sourceScope), series)?.takeIf { expectedLanguage == null || it.third == expectedLanguage }?.first
 
     /** Drops all cached airing entries so a configuration/language change leaves no stale-language copies. */
     suspend fun clear() {
@@ -64,17 +64,18 @@ class SeriesAiringCache internal constructor(
         allowStale: Boolean,
         expectedLanguage: String? = null,
         isCurrent: (() -> Boolean)? = null,
+        sourceScope: String = "",
         load: suspend () -> MediaDetails,
     ): SeriesAiring {
         val startedGen = configGeneration()
         val startedLang = expectedLanguage ?: language()
         fun stillCurrent(): Boolean = isCurrent?.invoke() ?: (configGeneration() == startedGen)
-        stored(series)?.takeIf { fresh(it.second, it.third, startedLang) && stillCurrent() }?.let { return it.first }
+        val key = key(series, sourceScope)
+        stored(key, series)?.takeIf { fresh(it.second, it.third, startedLang) && stillCurrent() }?.let { return it.first }
         return refreshLocks.getOrPut(series) { Mutex() }.withLock {
             if (!stillCurrent()) throw CancellationException("Configuration changed")
-            val key = "$PREFIX${series.key}"
             // Another reader may have refreshed it while this one waited.
-            val cached = stored(series)
+            val cached = stored(key, series)
             if (cached != null && fresh(cached.second, cached.third, startedLang)) return@withLock cached.first
             val now = clock()
             try {
@@ -94,8 +95,10 @@ class SeriesAiringCache internal constructor(
     private fun fresh(storedAt: Long, storedLanguage: String?, currentLanguage: String?) =
         clock() - storedAt < TTL_MS && (currentLanguage == null || storedLanguage == currentLanguage)
 
-    private suspend fun stored(series: MediaId) =
-        store.get("$PREFIX${series.key}")?.let { (text, at) -> decode(text, series)?.let { (a, lang) -> Triple(a, at, lang) } }
+    private fun key(series: MediaId, sourceScope: String) = "$PREFIX${series.key}$sourceScope"
+
+    private suspend fun stored(key: String, series: MediaId) =
+        store.get(key)?.let { (text, at) -> decode(text, series)?.let { (a, lang) -> Triple(a, at, lang) } }
 
     private fun encode(a: SeriesAiring, lang: String?) = StoredAiring(StoredTitle.of(a.summary), a.seasons.map { StoredSeason(it.number, it.episodeCount) },
         a.lastAired?.let { StoredEpisode(it.ref.season, it.ref.episode, it.name, it.airDate?.toString()) }, lang)

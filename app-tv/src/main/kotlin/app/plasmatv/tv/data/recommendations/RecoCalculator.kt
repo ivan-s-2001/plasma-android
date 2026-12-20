@@ -38,6 +38,7 @@ internal class RecoCalculator(
     private val language: String = "ru",
     private val isCurrentGeneration: () -> Boolean = { true },
     private val manifestIssued: java.time.Instant? = null,
+    private val sourceScope: String = "",
 ) {
     suspend fun compute(
         inputs: RecoInputs,
@@ -97,7 +98,7 @@ internal class RecoCalculator(
         return RecoOutcome.Computed(StoredReco.of(recommendations, ALGORITHM_VERSION, now, signature, genres), MAX_REQUESTS - budget.get().coerceAtLeast(0))
     }
 
-    private fun relatedKey(id: MediaId) = "$RELATED_PREFIX${id.key}:$language" + (manifestIssued?.let { ":$it" } ?: "")
+    private fun relatedKey(id: MediaId) = "$RELATED_PREFIX${id.key}:$language" + (manifestIssued?.let { ":$it" } ?: "") + sourceScope
 
     companion object {
         const val ALGORITHM_VERSION = 1

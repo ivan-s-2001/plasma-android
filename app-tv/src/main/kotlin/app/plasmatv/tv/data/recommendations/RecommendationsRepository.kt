@@ -2,6 +2,7 @@ package app.plasmatv.tv.data.recommendations
 
 import app.plasmatv.tv.data.currentArtwork
 import app.plasmatv.tv.data.tmdbImageBase
+import app.plasmatv.tv.data.tmdbApiCacheSuffix
 
 import app.plasmatv.core.catalog.BackgroundCatalogLoad
 import app.plasmatv.core.model.media.Catalog
@@ -180,9 +181,10 @@ class RecommendationsRepository internal constructor(
         val catalogAdapter: String,
         val keyHash: Int,
         val manifestIssued: java.time.Instant?,
+        val sourceScope: String,
     ) {
-        val settingsKey: String get() = recoSettingsKey(useHistory, resetAt, language, manifestIssued)
-        val configKey: String get() = "$catalogAdapter|$language|$proxyUrl|$keyHash|$manifestIssued"
+        val settingsKey: String get() = recoSettingsKey(useHistory, resetAt, language, manifestIssued) + sourceScope
+        val configKey: String get() = "$catalogAdapter|$language|$proxyUrl|$keyHash|$manifestIssued$sourceScope"
     }
 
     private class Snapshot(
@@ -192,6 +194,7 @@ class RecommendationsRepository internal constructor(
         val settingsKey: String,
         val language: String,
         val configKey: String,
+        val sourceScope: String,
         val manifestIssued: java.time.Instant?,
         val favoriteGenres: Map<MediaId, List<String>>,
     )
@@ -204,7 +207,7 @@ class RecommendationsRepository internal constructor(
             val initialConfig = ConfigSlice(
                 initialSettings.recoUseHistory, initialSettings.recoResetAtMs, initialSettings.language,
                 initialSettings.tmdbProxyUrl, initialSettings.catalogAdapter, initialSettings.tmdbKey.hashCode(),
-                initialSettings.serviceManifest?.issued,
+                initialSettings.serviceManifest?.issued, initialSettings.tmdbApiCacheSuffix(),
             )
             latestConfigKey = initialConfig.configKey
             if (initialSettings.recoUseHistory && stored?.signature?.substringAfter('#') == initialConfig.settingsKey) {
@@ -215,7 +218,7 @@ class RecommendationsRepository internal constructor(
             // [kick] re-reads the same state: the follow-up round of the collection stage runs through the same gates as any other.
             val snapshots = combine(historyFlow, favorites,
                 settings.map {
-                    ConfigSlice(it.recoUseHistory, it.recoResetAtMs, it.language, it.tmdbProxyUrl, it.catalogAdapter, it.tmdbKey.hashCode(), it.serviceManifest?.issued)
+                    ConfigSlice(it.recoUseHistory, it.recoResetAtMs, it.language, it.tmdbProxyUrl, it.catalogAdapter, it.tmdbKey.hashCode(), it.serviceManifest?.issued, it.tmdbApiCacheSuffix())
                 }.distinctUntilChanged(), kick) { (progress, watched), favs, cfg, _ ->
                 if (latestConfigKey.isNotEmpty() && latestConfigKey != cfg.configKey) clearCatalogCaches()
                 latestLanguage = cfg.language
@@ -224,10 +227,11 @@ class RecommendationsRepository internal constructor(
                 Snapshot(
                     inputs = inputs,
                     useHistory = cfg.useHistory,
-                    signature = signature(inputs, cfg.useHistory, cfg.resetAt, cfg.language, cfg.manifestIssued),
+                    signature = signature(inputs, cfg.useHistory, cfg.resetAt, cfg.language, cfg.manifestIssued) + cfg.sourceScope,
                     settingsKey = cfg.settingsKey,
                     language = cfg.language,
                     configKey = cfg.configKey,
+                    sourceScope = cfg.sourceScope,
                     manifestIssued = cfg.manifestIssued,
                     favoriteGenres = favs.associate { it.summary.id to it.summary.genres },
                 )
@@ -255,7 +259,9 @@ class RecommendationsRepository internal constructor(
         // поэтому ожидание завершается; пересчёт выполняется один раз, уже по свежей истории.
         if (lastRunMs == 0L && catchingUp.first()) catchingUp.first { !it }
         val now = clock()
-        val previous = stored
+        val previous = stored?.takeIf {
+            snapshot.sourceScope.isEmpty() || it.signature.substringAfter('#') == snapshot.settingsKey
+        }
         val upToDate = previous != null && previous.signature == snapshot.signature && now - previous.computedAtMs < STALE_MS
         if (!upToDate) {
             // A setting is an explicit action and applies at once; history changes wait for the interval.
@@ -283,6 +289,7 @@ class RecommendationsRepository internal constructor(
             language = snapshot.language,
             isCurrentGeneration = ::isCurrentGeneration,
             manifestIssued = snapshot.manifestIssued,
+            sourceScope = snapshot.sourceScope,
         )
         val outcome = try {
             calculator.compute(snapshot.inputs, snapshot.favoriteGenres + known.mapValues { it.value.genres }, previous, LocalDate.now(),
