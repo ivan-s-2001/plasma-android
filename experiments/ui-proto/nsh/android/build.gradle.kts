@@ -1,7 +1,7 @@
 // Standalone-сборка прототипа nsh: версия AGP скопирована из корневого
 // gradle/libs.versions.toml (9.5.1). Kotlin-поддержка встроенная в AGP 9
 // (как в веб-прототипе experiments/ui-proto/web/android).
-// nsh-рантайм — готовый AAR из GitHub Release v0.10.1 (URL и SHA-256 — в README
+// nsh-рантайм — готовый AAR из GitHub Release v0.10.0 (URL и SHA-256 — в README
 // прототипа; файл в libs/ не коммитится, см. .gitignore).
 plugins {
     id("com.android.application") version "9.5.1"
@@ -16,10 +16,12 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
-        // TV владельца — armeabi-v7a (CONTRACT §4); эмулятор tv36x64 — x86_64
-        // (nsh не поддерживает 32-битный x86: tv34 непригоден, см. README).
+        // TV-релиз: только armeabi-v7a (задача 207: «только armeabi-v7a достаточно
+        // для ТВ»); смоук на эмуляторе передаёт -Pproto.abi=x86_64 (вариант той же
+        // release-сборки). nsh-рантайм — release-AAR из GitHub Release (не nsh-dev).
         ndk {
-            abiFilters += listOf("armeabi-v7a", "x86_64")
+            val protoAbi = providers.gradleProperty("proto.abi").orNull
+            abiFilters += listOf(protoAbi ?: "armeabi-v7a")
         }
     }
 

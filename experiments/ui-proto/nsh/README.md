@@ -100,6 +100,8 @@ cd experiments/ui-proto/nsh
 
 # 3. APK (корневой обёртка, standalone-проект вне корневого settings):
 ./gradlew -p experiments/ui-proto/nsh/android assembleDebug
+./gradlew -p experiments/ui-proto/nsh/android assembleRelease   # ТВ-релиз, armeabi-v7a
+./gradlew -p experiments/ui-proto/nsh/android assembleRelease -Pproto.abi=x86_64  # смоук-вариант
 
 # 4. Фикстура + сервер:
 cd experiments/ui-proto && python3 fixture/gen.py && python3 fixture/serve.py
@@ -112,8 +114,34 @@ python3 measure/measure.py --serial emulator-XXXX \
     --runs 1 --warm-runs 1 --out results/<дата>-<avd>-nsh-smoke
 ```
 
-ABI: `armeabi-v7a` (ТВ владельца) + `x86_64` (эмулятор `tv36x64`). 32-битный x86
-nsh не поддерживает — `tv34` (x86) для nsh непригоден, поэтому смоук на `tv36x64`.
+ABI: дефолт сборки — `armeabi-v7a` (ТВ владельца, задача 207: «только
+armeabi-v7a достаточно для ТВ»); смоук на эмуляторе `tv36x64` передаёт
+`-Pproto.abi=x86_64` (вариант той же release-сборки). 32-битный x86 nsh не
+поддерживает — `tv34` (x86) для nsh непригоден, поэтому смоук на `tv36x64`.
+
+## Release-сборка (для честного сравнения на ТВ)
+
+Debug-сборка — 95 МБ, `application-debuggable`. Release-сборка (задача 207,
+2026-12-20): профиль `release`, без `application-debuggable`, подпись
+debug-кейystore `~/.android/debug.keystore` через `signingConfigs.debug`
+(пароль нигде не печатается и не записывается; проверка — `apksigner verify
+--print-certs` → `CN=Android Debug`).
+
+| Вариант | APK | Размер | SHA-256 |
+| --- | --- | --- | --- |
+| ТВ (`armeabi-v7a`, дефолт) | `android/build/outputs/apk/release/ui-proto-nsh-release.apk` | 40 015 268 байт (≈38 МБ) | `351b3d650a1c3f44ed6029b45829e77031e5c7b133b0d28f89f79ae5cc8d9757` |
+| Смоук (`x86_64`, `-Pproto.abi`) | тот же путь (пересборка) | 61 907 495 байт (≈59 МБ) | `4d67000edf071a40a400673c3e7059e7b07b3d391c6a9dc42540158392002898` |
+
+Подтверждения (`aapt2 dump badging`, build-tools 37.0.0): в выводе TV-варианта
+нет строки `application-debuggable`; `native-code: 'armeabi-v7a'` (единственная
+ABI). `unzip -l` → `lib/armeabi-v7a/libnsh.so` — единственная нативная библиотека;
+`readelf -S` → 0 секций `.symtab`/`.debug_*` (стрипнутый release-артефакт).
+
+Rust-профиль: прототип не компилирует Rust — рантайм берётся из GitHub Release
+nsh v0.10.0 (`nsh-embed-android.zip`, SHA-256 выше), тот же класс артефактов,
+что пинит NTV (`ext/ntv-player` — их libmpv AAR из релиза). JS-бандл —
+`nsh build --release` (QuickJS-байткод). Оптимизация/стримп нативного кода —
+свойства релиз-артефакта nsh, не прототипа.
 
 ## Отклонения от контракта (все — физика nsh или ограничения стенда)
 
@@ -199,6 +227,9 @@ cd experiments/ui-proto/nsh
 
 ## Результаты
 
-Смоук-прогон: [../results/2026-12-20-tv36x64-nsh-smoke/](../results/2026-12-20-tv36x64-nsh-smoke/)
+Смоук-прогон (debug-сборка): [../results/2026-12-20-tv36x64-nsh-smoke/](../results/2026-12-20-tv36x64-nsh-smoke/)
 (отчёт — [docs/reviews/NSH-PROTO.md](../../../docs/reviews/NSH-PROTO.md)).
-APK (armeabi-v7a + x86_64) — в `android/build/outputs/apk/debug/` (вне git, см. .gitignore).
+Смоук-прогон (release-сборка, x86_64-вариант):
+[../results/2026-12-20-tv36x64-nsh-release-smoke/](../results/2026-12-20-tv36x64-nsh-release-smoke/)
+— exit 0, 2м0,9с; числа рядом с debug — в отчёте.
+APK — в `android/build/outputs/apk/{debug,release}/` (вне git, см. .gitignore).
