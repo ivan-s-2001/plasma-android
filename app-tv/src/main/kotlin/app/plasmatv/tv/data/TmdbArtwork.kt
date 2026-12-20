@@ -14,44 +14,33 @@ internal fun tmdbImagePath(value: String?): String? {
     if (value == null) return null
     val url = value.toHttpUrlOrNull() ?: return value
     val tail = url.encodedPath.substringAfterLast("/t/p/", "")
-    return if (tail.contains('/')) "/" + tail.substringAfter('/') else null
+    if (tail.contains('/')) return "/" + tail.substringAfter('/')
+    // Custom bases may use any prefix; Plasma appends a size and a single filename.
+    return url.encodedPathSegments.takeLast(2).takeIf { it.size == 2 && it[0] in tmdbSizes }
+        ?.let { "/" + it[1] }
 }
 
-/**
- * The image hosts of the settings in mode order (owner 2026-12-20), the same rules as [TmdbConfig]:
- * AUTO puts the custom address first and never an API host; DIRECT and CHOSEN keep one HTTPS host.
- */
-internal fun tmdbImageCandidates(s: AppSettings): List<HttpUrl> {
-    val manifest = s.serviceManifest?.tmdbImage?.mapNotNull { it.url.toHttpUrlOrNull() }.orEmpty()
-    val apiHostNames = s.serviceManifest?.tmdbApi?.mapNotNull { it.url.toHttpUrlOrNull()?.host }.orEmpty().toSet() + TmdbConfig.DEFAULT_API.host
-    val custom = s.tmdbImageUrl.toHttpUrlOrNull()?.takeIf { it.isHttps && it.host !in apiHostNames }
-    return when (s.tmdbImageMode) {
-        TmdbSourceMode.DIRECT -> listOf(TmdbConfig.DEFAULT_IMAGE)
-        TmdbSourceMode.CHOSEN -> s.tmdbImageHost.toHttpUrlOrNull()?.takeIf { it.isHttps }?.let { listOf(it) }
-            ?: autoImageCandidates(custom, manifest)
-        TmdbSourceMode.AUTO -> autoImageCandidates(custom, manifest)
-    }.distinct()
-}
+private val tmdbSizes = setOf("w342", "w1280", "w300", "w500")
 
-private fun autoImageCandidates(custom: HttpUrl?, manifest: List<HttpUrl>): List<HttpUrl> =
-    (listOfNotNull(custom) + manifest).ifEmpty { listOf(TmdbConfig.DEFAULT_IMAGE) }
+internal fun tmdbImageCandidates(s: AppSettings): List<HttpUrl> = tmdbConfigFrom(s, "").imageCandidates
 
-/** Every TMDB image base seen so far, so a stale URL of another mode is rewritten, not fetched from its host. */
 internal fun tmdbImageKnownBases(s: AppSettings): List<HttpUrl> =
     (listOf(TmdbConfig.DEFAULT_IMAGE) + s.serviceManifest?.tmdbImage?.mapNotNull { it.url.toHttpUrlOrNull() }.orEmpty() +
         listOfNotNull(s.tmdbImageUrl.toHttpUrlOrNull()?.takeIf { it.isHttps },
             s.tmdbImageHost.toHttpUrlOrNull()?.takeIf { it.isHttps })).distinct()
 
-internal fun tmdbImageRouting(s: AppSettings): TmdbImageRouting =
-    TmdbImageRouting(tmdbImageCandidates(s), tmdbImageKnownBases(s), s.tmdbImageMode == TmdbSourceMode.AUTO)
+internal fun tmdbImageRouting(s: AppSettings): TmdbImageRouting {
+    val config = tmdbConfigFrom(s, "")
+    return TmdbImageRouting(config.imageCandidates, tmdbImageKnownBases(s), s.tmdbImageMode == TmdbSourceMode.AUTO)
+}
 
-/** The base display artwork is built with, in mode order; empty only when no base exists at all. */
-internal val AppSettings.tmdbImageBase: String
-    get() = tmdbImageCandidates(this).firstOrNull()?.toString().orEmpty()
+internal val AppSettings.tmdbImageBase: String?
+    get() = tmdbImageCandidates(this).firstOrNull()?.toString()
 
-internal fun tmdbImageUrl(value: String?, imageBase: String, size: String): String? {
+internal fun tmdbImageUrl(value: String?, imageBase: String?, size: String): String? {
     val path = tmdbImagePath(value) ?: return null
-    val base = imageBase.toHttpUrlOrNull()?.takeIf { it.isHttps }?.toString() ?: "https://image.tmdb.org/t/p/"
+    if (imageBase == null) return null
+    val base = imageBase.toHttpUrlOrNull()?.takeIf { it.isHttps }?.toString() ?: TmdbConfig.DEFAULT_IMAGE.toString()
     return base.trimEnd('/') + "/" + size + path
 }
 
@@ -59,5 +48,5 @@ internal fun tmdbImageUrl(value: String?, imageBase: String, size: String): Stri
 internal fun MediaSummary.storedArtwork(): MediaSummary = if (id.namespace != MediaId.TMDB) this else
     copy(artwork = Artwork(tmdbImagePath(artwork.posterUrl), tmdbImagePath(artwork.backdropUrl)))
 
-internal fun MediaSummary.currentArtwork(imageBase: String): MediaSummary = if (id.namespace != MediaId.TMDB) this else
+internal fun MediaSummary.currentArtwork(imageBase: String?): MediaSummary = if (id.namespace != MediaId.TMDB) this else
     copy(artwork = Artwork(tmdbImageUrl(artwork.posterUrl, imageBase, "w342"), tmdbImageUrl(artwork.backdropUrl, imageBase, "w1280")))

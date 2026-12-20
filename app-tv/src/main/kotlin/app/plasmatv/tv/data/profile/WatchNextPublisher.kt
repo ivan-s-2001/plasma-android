@@ -33,7 +33,7 @@ internal class WatchNextPublisher(
 
     suspend fun publish(
         rows: List<ContinueEntry>,
-        imageBase: String = "",
+        imageBase: String? = "",
         news: List<app.plasmatv.tv.ui.favorites.NewEpisode> = emptyList(),
         preserve: Set<String> = emptySet(),
         descriptions: Map<MediaId, MediaSummary> = emptyMap(),
@@ -77,8 +77,14 @@ internal class WatchNextPublisher(
             posters.keys.retainAll(items.keys)
             val operations = ArrayList<ContentProviderOperation>()
             for ((key, id) in existing) {
-                if (key !in items && key !in preserved) operations += ContentProviderOperation
-                    .newDelete(ContentUris.withAppendedId(Programs.CONTENT_URI, id.id)).build()
+                if (key in items) continue
+                val uri = ContentUris.withAppendedId(Programs.CONTENT_URI, id.id)
+                if (key !in preserved) {
+                    operations += ContentProviderOperation.newDelete(uri).build()
+                } else if (imageBase == null && id.poster != null && MediaId.parse(key)?.namespace == MediaId.TMDB) {
+                    operations += ContentProviderOperation.newUpdate(uri)
+                        .withValue(Programs.COLUMN_POSTER_ART_URI, null).build()
+                }
             }
             for ((key, item) in items) {
                 val intent = Intent(Intent.ACTION_VIEW, Uri.Builder().scheme("plasma").authority("title")
@@ -115,6 +121,6 @@ internal class WatchNextPublisher(
 }
 
 /** Resolved for every publication, including an offline fallback from the previous configuration. */
-internal fun watchNextPoster(summary: MediaSummary?, imageBase: String, legacyPoster: String? = null, id: MediaId? = summary?.id): String? =
+internal fun watchNextPoster(summary: MediaSummary?, imageBase: String?, legacyPoster: String? = null, id: MediaId? = summary?.id): String? =
     if (summary != null) summary.currentArtwork(imageBase).artwork.posterUrl
     else if (id?.namespace == MediaId.TMDB) tmdbImageUrl(legacyPoster, imageBase, "w342") else legacyPoster

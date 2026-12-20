@@ -7,11 +7,11 @@ import app.plasmatv.core.model.media.MediaSummary
  * not change is not touched at all (a long row would otherwise be parsed again for every page of every row).
  * Not thread-safe: one collector calls it.
  */
-class RowArtwork(private val map: (MediaSummary, proxy: String) -> MediaSummary) {
-    private class Mapped(val source: List<MediaSummary>, val proxy: String, val result: List<MediaSummary>)
+class RowArtwork(private val map: (MediaSummary, proxy: String?) -> MediaSummary) {
+    private class Mapped(val source: List<MediaSummary>, val proxy: String?, val result: List<MediaSummary>)
     private val rows = HashMap<String, Mapped>()
 
-    fun of(sectionId: String, items: List<MediaSummary>, proxy: String): List<MediaSummary> {
+    fun of(sectionId: String, items: List<MediaSummary>, proxy: String?): List<MediaSummary> {
         val before = rows[sectionId]?.takeIf { it.proxy == proxy }
         if (before != null && before.source === items) return before.result
         val kept = if (before != null && before.source.size <= items.size && before.source.indices.all { before.source[it] === items[it] }) before else null

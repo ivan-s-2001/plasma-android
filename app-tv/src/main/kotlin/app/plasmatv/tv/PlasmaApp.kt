@@ -8,6 +8,7 @@ import coil3.disk.DiskCache
 import coil3.disk.directory
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import app.plasmatv.tv.data.services.TmdbImageCachePolicy
 import app.plasmatv.tv.di.AppContainer
 
 class PlasmaApp : Application(), SingletonImageLoader.Factory {
@@ -27,7 +28,10 @@ class PlasmaApp : Application(), SingletonImageLoader.Factory {
     /** Bounded image caches: posters are decoded at display size by Coil. */
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
-            .components { add(OkHttpNetworkFetcherFactory(callFactory = { container.tmdbImages })) }
+            .components {
+                add(TmdbImageCachePolicy(container::currentTmdbImageRoute))
+                add(OkHttpNetworkFetcherFactory(callFactory = { container.tmdbImages }))
+            }
             .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.15).build() }
             .diskCache {
                 DiskCache.Builder()

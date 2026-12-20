@@ -7,6 +7,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import java.io.IOException
 import org.junit.Test
 
 class TmdbImageFailoverTest {
@@ -66,6 +68,37 @@ class TmdbImageFailoverTest {
                 assertEquals(0, stale.requestCount)
                 val actual = checkNotNull(chosen.takeRequest(5, TimeUnit.SECONDS))
                 assertEquals("/t/p/w342/poster.jpg", actual.url.encodedPath)
+            }
+        }
+    }
+
+    @Test fun `invalid choice cannot fetch a retired mirror through the generic client`() {
+        MockWebServer().use { retired ->
+            retired.start()
+            val fetch = TmdbImageFailover(OkHttpClient()) { routing(emptyList(), emptyList(), false) }
+            val request = Request.Builder().url(retired.url("/legacy/t/p/w342/poster.jpg")).build()
+            assertThrows(IOException::class.java) { fetch.newCall(request).execute().close() }
+            assertEquals(0, retired.requestCount)
+        }
+    }
+
+    @Test fun `strict artwork does not follow redirects or carry credentials`() {
+        MockWebServer().use { chosen ->
+            MockWebServer().use { mirror ->
+                chosen.start()
+                mirror.start()
+                chosen.enqueue(MockResponse.Builder().code(302)
+                    .addHeader("Location", mirror.url("/t/p/w342/poster.jpg").toString()).build())
+                val base = chosen.url("/custom/")
+                val fetch = TmdbImageFailover(OkHttpClient()) { routing(listOf(base), listOf(base), false) }
+                val request = Request.Builder().url(chosen.url("/custom/w342/poster.jpg?api_key=fixture"))
+                    .header("Authorization", "Bearer fixture").header("Cookie", "test=fixture").build()
+                fetch.newCall(request).execute().use { assertEquals(302, it.code) }
+                val actual = checkNotNull(chosen.takeRequest(5, TimeUnit.SECONDS))
+                assertNull(actual.url.query)
+                assertNull(actual.headers["Authorization"])
+                assertNull(actual.headers["Cookie"])
+                assertEquals(0, mirror.requestCount)
             }
         }
     }

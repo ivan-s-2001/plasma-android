@@ -66,6 +66,7 @@ internal fun ColumnScope.TmdbProxySection(
     val manifest = container.serviceManifests.snapshot.collectAsState().value?.manifest
     val credential = container.tmdbCredentials.effective(s.tmdbKey)
     val config = tmdbConfigFrom(s, credential)
+    val choices = tmdbConfigFrom(s.copy(tmdbApiMode = TmdbSourceMode.AUTO, tmdbImageMode = TmdbSourceMode.AUTO), "")
     val userProxyBase = config.customApiBase
     val imageStatuses by container.tmdbImages.statuses.collectAsState()
 
@@ -75,7 +76,13 @@ internal fun ColumnScope.TmdbProxySection(
         checks = checks + (host.toString() to ServerStatus.Checking)
         scope.launch {
             try {
-                checks = checks + (host.toString() to TmdbProxyChecks.probe(container.httpClient, host, credential))
+                val current = container.settings.current()
+                val active = tmdbConfigFrom(current, container.tmdbCredentials.effective(current.tmdbKey))
+                if (host in active.apiCandidates) {
+                    checks = checks + (host.toString() to TmdbProxyChecks.probe(container.httpClient, host, active.credential))
+                } else {
+                    checks = checks - host.toString()
+                }
             } finally { checking = false }
         }
     }
@@ -87,7 +94,13 @@ internal fun ColumnScope.TmdbProxySection(
             try {
                 for (host in config.apiCandidates) {
                     checks = checks + (host.toString() to ServerStatus.Checking)
-                    checks = checks + (host.toString() to TmdbProxyChecks.probe(container.httpClient, host, credential))
+                    val current = container.settings.current()
+                    val active = tmdbConfigFrom(current, container.tmdbCredentials.effective(current.tmdbKey))
+                    if (host !in active.apiCandidates) {
+                        checks = checks - host.toString()
+                        break
+                    }
+                    checks = checks + (host.toString() to TmdbProxyChecks.probe(container.httpClient, host, active.credential))
                 }
             } finally { checking = false }
         }
@@ -207,7 +220,7 @@ internal fun ColumnScope.TmdbProxySection(
     // --- Шиты: выбор кандидата, проверка и закрепление ---
     if (pickingApi) OptionSheet(text(R.string.tmdb_source_pick), { pickingApi = false },
         closeLabel = text(R.string.settings_cancel), width = PlasmaSize.SettingsSheet) {
-        config.apiCandidates.forEach { host ->
+        choices.apiCandidates.forEach { host ->
             OptionRow(host.host, null, host.toString() == s.tmdbApiHost, {
                 chooseApi(host); pickingApi = false
             })
@@ -215,7 +228,7 @@ internal fun ColumnScope.TmdbProxySection(
     }
     if (pickingImage) OptionSheet(text(R.string.tmdb_source_pick), { pickingImage = false },
         closeLabel = text(R.string.settings_cancel), width = PlasmaSize.SettingsSheet) {
-        config.imageCandidates.forEach { host ->
+        choices.imageCandidates.forEach { host ->
             OptionRow(host.host, null, host.toString() == s.tmdbImageHost, {
                 chooseImage(host); pickingImage = false
             })

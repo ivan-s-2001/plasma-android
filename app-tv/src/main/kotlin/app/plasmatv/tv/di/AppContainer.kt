@@ -21,6 +21,7 @@ import app.plasmatv.core.model.torrent.TorrentEngineError
 import app.plasmatv.core.model.torrent.TorrentEngineException
 import app.plasmatv.providers.catalog.tmdb.TmdbCatalogProvider
 import app.plasmatv.providers.catalog.tmdb.TmdbConfig
+import app.plasmatv.providers.catalog.tmdb.TmdbSourceMode
 import app.plasmatv.tv.data.tmdbImageRouting
 import app.plasmatv.core.torrentsearch.DefaultSearchCoordinator
 import app.plasmatv.core.torrentsearch.SearchEndpoint
@@ -35,6 +36,7 @@ import app.plasmatv.engine.torrserver.TorrServerSettingsClient
 import app.plasmatv.tv.data.AppSettings
 import app.plasmatv.tv.data.jacredServers
 import app.plasmatv.tv.data.tmdbImageBase
+import app.plasmatv.tv.data.tmdbApiCacheSuffix
 import app.plasmatv.tv.data.FRESH_READ_WINDOW_MS
 import app.plasmatv.tv.data.FreshReadCache
 import app.plasmatv.tv.data.SecretStore
@@ -146,12 +148,6 @@ class AppContainer(context: Context) {
         io = ioDispatcher,
     )
 
-    /** Image routing of the current settings (owner 2026-12-20); the settings flow below keeps it current. */
-    internal val tmdbImageRoute = kotlinx.coroutines.flow.MutableStateFlow(
-        app.plasmatv.tv.data.services.TmdbImageRouting(listOf(TmdbConfig.DEFAULT_IMAGE), listOf(TmdbConfig.DEFAULT_IMAGE), true))
-
-    internal val tmdbImages = app.plasmatv.tv.data.services.TmdbImageFailover(httpClient) { tmdbImageRoute.value }
-
     /** The signed pair bundled into the APK assets, or null when this build carries none. */
     private fun bundledServiceManifest(): Pair<ByteArray, ByteArray>? {
         val assets = applicationContext.assets
@@ -175,10 +171,19 @@ class AppContainer(context: Context) {
         serviceManifests = serviceManifests.snapshot.map { it?.manifest }.onStart { serviceManifests.awaitLocal() },
         builtinSearchServers = ::builtinSearchServers)
 
+    private val tmdbImageRoute = kotlinx.coroutines.flow.MutableStateFlow<app.plasmatv.tv.data.services.TmdbImageRouting?>(null)
+    internal val tmdbImages = app.plasmatv.tv.data.services.TmdbImageFailover(httpClient) {
+        checkNotNull(tmdbImageRoute.value)
+    }
+
+    internal suspend fun currentTmdbImageRoute() = tmdbImageRoute.filterNotNull().first()
+
     init {
         appScope.launch {
-            settings.settings.map(::tmdbImageRouting).distinctUntilChanged()
-                .collect { tmdbImageRoute.value = it }
+            settings.settings.map(::tmdbImageRouting).distinctUntilChanged().collect { next ->
+                val seen = tmdbImageRoute.value?.known.orEmpty()
+                tmdbImageRoute.value = next.copy(known = (next.known + seen).distinct())
+            }
         }
     }
 
@@ -351,7 +356,11 @@ class AppContainer(context: Context) {
             val publisher = WatchNextPublisher(context.applicationContext)
             val activeWatchNextConfig = java.util.concurrent.atomic.AtomicReference<Pair<ProfileId?, Pair<String, String>>?>(null)
             kotlinx.coroutines.flow.combine(currentProfile.id, onboardingComplete.filterNotNull(),
-                settings.settings.map { Triple(it.tmdbImageBase, catalogConfiguration(it), it) }.distinctUntilChanged { a, b ->
+                settings.settings.map {
+                    // The system launcher does not use Plasma's strict image transport or caches.
+                    val posterBase = it.tmdbImageBase.takeIf { _ -> it.tmdbImageMode == TmdbSourceMode.AUTO }
+                    Triple(posterBase, catalogConfiguration(it), it)
+                }.distinctUntilChanged { a, b ->
                     a.first == b.first && a.second == b.second
                 }) { id, ready, (proxy, cfg, cfgSettings) ->
                 Pair(id.takeIf { ready == true }, Triple(proxy, cfg, cfgSettings))
@@ -397,7 +406,7 @@ class AppContainer(context: Context) {
     }
     /** What a stored answer depends on besides the section: adapter, catalog language and region (TMDB: [TmdbConfig.DEFAULT_REGION]). */
     internal fun homePageCache(s: AppSettings) = app.plasmatv.tv.data.home.HomePageCache(catalogStore,
-        "${selectedCatalog(s).id}/${s.language}/${TmdbConfig.DEFAULT_REGION}")
+        "${selectedCatalog(s).id}/${s.language}/${TmdbConfig.DEFAULT_REGION}${s.tmdbApiCacheSuffix()}")
 
     private val catalogs = CatalogAdapters(
         listOf(CatalogRegistration<AppSettings>(AdapterInfo(MediaId.TMDB, "TMDB"),
@@ -408,7 +417,7 @@ class AppContainer(context: Context) {
                 if (credential.isBlank()) throw CatalogException(CatalogError.NotConfigured)
                 TmdbCatalogProvider(app.plasmatv.tv.data.tmdbConfigFrom(s, credential),
                     httpClient, ioDispatcher,
-                    genreStore = app.plasmatv.tv.data.home.RoomGenreStore(catalogStore, "genres:${s.language}"))
+                    genreStore = app.plasmatv.tv.data.home.RoomGenreStore(catalogStore, "genres:${s.language}${s.tmdbApiCacheSuffix()}"))
             })),
         cacheScope = { if (currentProfile.id.value != null) profileWork().scope else appScope },
         checkConfig = { s ->

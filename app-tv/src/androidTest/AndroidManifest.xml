@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <instrumentation android:name="app.plasmatv.tv.playback.CodecProbe" android:targetPackage="app.plasmatv.tv.debug" />
     <instrumentation android:name="app.plasmatv.tv.playback.WatchNextProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.data.services.TmdbImageCacheProbe" android:targetPackage="app.plasmatv.tv.debug" />
     <instrumentation android:name="app.plasmatv.tv.playback.WatchNextReviewProbe" android:targetPackage="app.plasmatv.tv.debug" />
     <instrumentation android:name="app.plasmatv.tv.playback.SoftwareVideoProbe" android:targetPackage="app.plasmatv.tv.debug" />
     <instrumentation android:name="app.plasmatv.tv.playback.ExternalPlayerProbe" android:targetPackage="app.plasmatv.tv.debug" />

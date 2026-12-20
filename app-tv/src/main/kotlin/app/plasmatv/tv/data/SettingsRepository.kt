@@ -1,6 +1,8 @@
 package app.plasmatv.tv.data
 
 import android.content.Context
+import app.plasmatv.providers.catalog.tmdb.TmdbSourceMode
+import app.plasmatv.providers.catalog.tmdb.TmdbConfig
 import androidx.annotation.StringRes
 import androidx.room.withTransaction
 import app.plasmatv.core.model.profile.ProfileId
@@ -254,8 +256,8 @@ data class AppSettings(
     val searchServers: SearchServerSettings = SearchServerSettings(),
     val tmdbProxyUrl: String = "",
     /** Source modes per kind (owner 2026-12-20): AUTO keeps the previous order, DIRECT and CHOSEN do not fail over. */
-    val tmdbApiMode: app.plasmatv.providers.catalog.tmdb.TmdbSourceMode = app.plasmatv.providers.catalog.tmdb.TmdbSourceMode.AUTO,
-    val tmdbImageMode: app.plasmatv.providers.catalog.tmdb.TmdbSourceMode = app.plasmatv.providers.catalog.tmdb.TmdbSourceMode.AUTO,
+    val tmdbApiMode: TmdbSourceMode = TmdbSourceMode.AUTO,
+    val tmdbImageMode: TmdbSourceMode = TmdbSourceMode.AUTO,
     /** The chosen host per kind; used only while the matching mode is CHOSEN. */
     val tmdbApiHost: String = "",
     val tmdbImageHost: String = "",
@@ -350,7 +352,7 @@ internal fun cleanTmdbProxy(raw: String): String? {
         ?.let { sharedAddress(value) }
 }
 
-/** The stored words of [app.plasmatv.providers.catalog.tmdb.TmdbSourceMode]; missing values migrate to AUTO. */
+/** The stored words of [TmdbSourceMode]; missing values migrate to AUTO. */
 internal val TMDB_MODE_VALUES = setOf("auto", "direct", "chosen")
 
 /** What leaves the device for a server address: no user info, query or fragment. */
@@ -451,7 +453,7 @@ class SettingsRepository(
         /** The full local address (with its credentials) is used while it matches the shared, stripped one. */
         fun address(def: SettingDefinition): String {
             val local = plain(def)
-            val remote = sharedValues[def.name]?.jsonPrimitive?.contentOrNull ?: return local
+            val remote = (sharedValues[def.name] as? JsonPrimitive)?.contentOrNull ?: return local
             return if (local.isNotEmpty() && sharedAddress(local) == remote) local else remote
         }
         val passwordKey = stringPreferencesKey(SettingKeys.TORRSERVER_PASSWORD.name)
@@ -614,19 +616,30 @@ internal fun tmdbConfigurationKey(settings: AppSettings, credential: String) =
     listOf(credential, settings.language, settings.tmdbProxyUrl, settings.tmdbApiMode, settings.tmdbApiHost,
         settings.tmdbImageMode, settings.tmdbImageHost, settings.tmdbImageUrl, settings.serviceManifest)
 
-/** A missing or damaged mode word falls back to AUTO: installs before the modes keep their previous order. */
-internal fun tmdbMode(value: JsonElement?): app.plasmatv.providers.catalog.tmdb.TmdbSourceMode =
-    (value as? JsonPrimitive)?.contentOrNull?.lowercase()?.let { word ->
-        runCatching { app.plasmatv.providers.catalog.tmdb.TmdbSourceMode.valueOf(word.uppercase()) }.getOrNull()
-    } ?: app.plasmatv.providers.catalog.tmdb.TmdbSourceMode.AUTO
+/** Old installs have no mode. A present but invalid mode cannot enable failover. */
+internal fun tmdbMode(value: JsonElement?): TmdbSourceMode = when {
+    value == null -> TmdbSourceMode.AUTO
+    else -> when ((value as? JsonPrimitive)?.contentOrNull?.lowercase()) {
+        "auto" -> TmdbSourceMode.AUTO
+        "direct" -> TmdbSourceMode.DIRECT
+        else -> TmdbSourceMode.CHOSEN
+    }
+}
 
 /** The provider config of the current settings: modes, chosen hosts and the custom image URL travel together. */
-internal fun tmdbConfigFrom(s: AppSettings, credential: String): app.plasmatv.providers.catalog.tmdb.TmdbConfig =
-    app.plasmatv.providers.catalog.tmdb.TmdbConfig(credential, language = s.language, proxyUrl = s.tmdbProxyUrl,
+internal fun tmdbConfigFrom(s: AppSettings, credential: String): TmdbConfig =
+    TmdbConfig(credential, language = s.language, proxyUrl = s.tmdbProxyUrl,
         apiHosts = s.serviceManifest?.tmdbApi?.mapNotNull { it.url.toHttpUrlOrNull() }.orEmpty(),
         imageHosts = s.serviceManifest?.tmdbImage?.mapNotNull { it.url.toHttpUrlOrNull() }.orEmpty(),
         apiMode = s.tmdbApiMode, imageMode = s.tmdbImageMode, imageUrl = s.tmdbImageUrl,
         chosenApiHost = s.tmdbApiHost, chosenImageHost = s.tmdbImageHost)
+
+/** AUTO retains the 1.1.0 persisted cache keys. Strict API results are scoped to the pinned route. */
+internal fun AppSettings.tmdbApiCacheSuffix(): String =
+    when (tmdbApiMode) {
+        TmdbSourceMode.AUTO -> ""
+        else -> "/${tmdbApiMode.name}/${tmdbConfigFrom(this, "").apiCandidates.singleOrNull()?.toString().orEmpty()}"
+    }
 
 internal fun sharedSettingsValues(records: List<Event>, id: ProfileId?): Map<String, JsonElement?> {
     val common = records.filter { it.address.section == "settings" && it.profileSection() == null && it.action == "put" }
@@ -653,7 +666,7 @@ internal fun readProfileSettings(
     fun secret(def: SettingDefinition) = prefs[stringPreferencesKey(def.name)]?.let(decrypt).orEmpty()
     fun address(def: SettingDefinition): String {
         val local = plain(def)
-        val remote = sharedValues[def.name]?.jsonPrimitive?.contentOrNull ?: return local
+        val remote = (sharedValues[def.name] as? JsonPrimitive)?.contentOrNull ?: return local
         return if (local.isNotEmpty() && sharedAddress(local) == remote) local else remote
     }
     val plasmaUrl = cleanPlasmaSyncAddress(

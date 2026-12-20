@@ -2,6 +2,9 @@ package app.plasmatv.tv.data.services
 
 import app.plasmatv.core.model.source.ServerStatus
 import app.plasmatv.core.network.FailoverTiming
+import app.plasmatv.providers.catalog.tmdb.TmdbConfig
+import coil3.intercept.Interceptor as CoilInterceptor
+import coil3.request.CachePolicy
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,17 +12,53 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import okhttp3.Call
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Interceptor
 import okhttp3.Response
 
-/** The image routing of one settings state: ordered candidates, every base ever seen, and whether failover is allowed. */
+/** Ordered image endpoints and bases recognized by this settings snapshot. */
 internal data class TmdbImageRouting(
     val candidates: List<HttpUrl>,
     val known: List<HttpUrl>,
     val failover: Boolean,
-)
+) {
+    fun baseOf(url: HttpUrl): HttpUrl? =
+        (candidates + (if (failover) emptyList() else known) + TmdbConfig.DEFAULT_IMAGE).firstOrNull {
+            url.scheme == it.scheme && url.host == it.host && url.port == it.port &&
+                url.encodedPath.startsWith(it.imagePrefix)
+        } ?: if (!failover && "/t/p/" in url.encodedPath) {
+            // A legacy URL can come from a previous manifest unavailable in this process.
+            url.newBuilder().encodedPath(url.encodedPath.substringBeforeLast("/t/p/") + "/t/p/")
+                .query(null).fragment(null).build()
+        } else null
+
+    fun bypassCache(url: HttpUrl): Boolean = !failover && baseOf(url) != null
+}
+
+/** Coil looks in its caches before creating an OkHttp call. AUTO keeps its previous cache policy. */
+internal class TmdbImageCachePolicy(
+    private val routing: suspend () -> TmdbImageRouting,
+) : CoilInterceptor {
+    override suspend fun intercept(chain: CoilInterceptor.Chain): coil3.request.ImageResult {
+        val data = chain.request.data
+        val url = when (data) {
+            is String -> data.toHttpUrlOrNull()
+            is android.net.Uri -> data.toString().toHttpUrlOrNull()
+            is coil3.Uri -> data.toString().toHttpUrlOrNull()
+            else -> null
+        }
+        if (url == null || !routing().bypassCache(url)) return chain.proceed()
+        val request = chain.request.newBuilder()
+            .memoryCachePolicy(CachePolicy.DISABLED)
+            .diskCachePolicy(CachePolicy.DISABLED)
+            .build()
+        return chain.withRequest(request).proceed()
+    }
+}
+
+private val HttpUrl.imagePrefix: String get() = encodedPath.trimEnd('/') + "/"
 
 /**
  * Routes Coil's TMDB images across the verified image bases. Other artwork uses its original URL.
@@ -33,11 +72,17 @@ internal class TmdbImageFailover(
 ) : Call.Factory {
     private val tmdbClient = client.newBuilder().followRedirects(false)
         .callTimeout(FailoverTiming.SEARCH_LIMIT_MS, TimeUnit.MILLISECONDS)
-        .addInterceptor(::route).build()
+        .apply { interceptors().add(0, Interceptor(::route)) }
+        .build()
 
-    override fun newCall(request: Request): Call =
-        (if (matches(request.url, DEFAULT_BASE) || routing().known.any { matches(request.url, it) }) tmdbClient else client)
-            .newCall(request)
+    override fun newCall(request: Request): Call {
+        val snapshot = routing()
+        return if (snapshot.baseOf(request.url) != null) {
+            tmdbClient.newCall(request)
+        } else {
+            client.newCall(request)
+        }
+    }
 
     private val mutableStatuses = MutableStateFlow<Map<HttpUrl, ServerStatus>>(emptyMap())
     val statuses = mutableStatuses.asStateFlow()
@@ -45,21 +90,19 @@ internal class TmdbImageFailover(
 
     private fun route(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        val bases = routing().candidates
+        val snapshot = routing()
+        val bases = snapshot.candidates
         val url = request.url
-        val originalBase = bases.firstOrNull { matches(url, it) }
-            ?: routing().known.firstOrNull { matches(url, it) }
-            ?: DEFAULT_BASE.takeIf { matches(url, it) }
-            ?: throw IOException("TMDB image source changed")
-        val path = url.encodedPath.removePrefix(prefix(originalBase))
-        val eligible = if (routing().failover) bases.filterNot { FailoverTiming.isPaused(pausedUntil[it], elapsedMs()) } else bases
+        val originalBase = snapshot.baseOf(url) ?: throw IOException("TMDB image source changed")
+        val path = url.encodedPath.removePrefix(originalBase.imagePrefix)
+        val eligible = if (snapshot.failover) bases.filterNot { FailoverTiming.isPaused(pausedUntil[it], elapsedMs()) } else bases
         val timed = chain.withConnectTimeout(FailoverTiming.HOST_LIMIT_MS.toInt(), TimeUnit.MILLISECONDS)
             .withReadTimeout(FailoverTiming.HOST_LIMIT_MS.toInt(), TimeUnit.MILLISECONDS)
         val deadline = elapsedMs() + FailoverTiming.SEARCH_LIMIT_MS
         var last: IOException? = null
         for ((index, base) in eligible.withIndex()) {
             if (chain.call().isCanceled() || elapsedMs() >= deadline) break
-            val nextUrl = base.newBuilder().encodedPath(prefix(base) + path).build()
+            val nextUrl = base.newBuilder().encodedPath(base.imagePrefix + path).query(null).fragment(null).build()
             val started = elapsedMs()
             val nextRequest = request.newBuilder().url(nextUrl).removeHeader("Authorization").removeHeader("Cookie")
             if (base != originalBase) nextRequest.removeHeader("If-None-Match").removeHeader("If-Modified-Since")
@@ -95,13 +138,4 @@ internal class TmdbImageFailover(
     }
 
     private fun elapsedMs() = TimeUnit.NANOSECONDS.toMillis(System.nanoTime())
-    private fun prefix(base: HttpUrl) = base.encodedPath.trimEnd('/') + "/"
-
-    private fun matches(url: HttpUrl, base: HttpUrl): Boolean =
-        url.scheme == base.scheme && url.host == base.host && url.port == base.port &&
-            url.encodedPath.startsWith(prefix(base))
-
-    private companion object {
-        val DEFAULT_BASE = app.plasmatv.providers.catalog.tmdb.TmdbConfig.DEFAULT_IMAGE
-    }
 }
