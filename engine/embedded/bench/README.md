@@ -21,11 +21,9 @@ python3 engine/embedded/bench/seed.py /tmp/plasma-bench --lan-ip "$BENCH_PC_IP"
 ./gradlew :app-tv:assembleDebug :app-tv:assembleDebugAndroidTest
 adb -s "$BENCH_SERIAL" install -r app-tv/build/outputs/apk/debug/app-tv-debug.apk
 adb -s "$BENCH_SERIAL" install -r app-tv/build/outputs/apk/androidTest/debug/app-tv-debug-androidTest.apk
-for profile in SOFT BALANCED FAST; do
-    for cache in 128 256 512; do
-        bash engine/embedded/bench/run.sh "$BENCH_SERIAL" /tmp/plasma-bench \
-            "/tmp/plasma-results/lan/$profile-$cache" "$profile" "$cache"
-    done
+for cache in 128 256 512; do
+    bash engine/embedded/bench/run.sh "$BENCH_SERIAL" /tmp/plasma-bench \
+        "/tmp/plasma-results/lan/$cache" "$cache"
 done
 ```
 
@@ -41,14 +39,14 @@ adb -s "$BENCH_SERIAL" reverse tcp:58090 tcp:58090
 for cache in 256 512; do
     bash engine/embedded/bench/torrserver-cache.sh 58090 "$cache"
     bash engine/embedded/bench/run.sh "$BENCH_SERIAL" /tmp/plasma-bench \
-        "/tmp/plasma-results/lan/torrserver-$cache" BALANCED "$cache" http://127.0.0.1:58090/
+        "/tmp/plasma-results/lan/torrserver-$cache" "$cache" http://127.0.0.1:58090/
 done
 adb -s "$BENCH_SERIAL" reverse --remove tcp:58090
 ```
 
-Для серии с плохой сетью остановите генератор в его терминале и запустите его с флагом `--netem 60ms 1%`, сохранив каталог фикстуры. Повторите оба цикла с другим каталогом результатов. Для контроля накладных расходов посредника повторите Balanced/256 с `--netem 0ms 0%`. В этом режиме TCP от клиентов проксируется через Unix-сокеты в изолированный namespace, а `tc netem` применяется к внутреннему TCP обоих сидов в обе стороны. TCP-клиент и сид видят отдельные участки соединения. HTTP-трекер и поток Media3 в шейпинг не входят.
+Для серии с плохой сетью остановите генератор в его терминале и запустите его с флагом `--netem 60ms 1%`, сохранив каталог фикстуры. Повторите оба цикла с другим каталогом результатов. Для контроля накладных расходов посредника повторите 256 с `--netem 0ms 0%`. В этом режиме TCP от клиентов проксируется через Unix-сокеты в изолированный namespace, а `tc netem` применяется к внутреннему TCP обоих сидов в обе стороны. TCP-клиент и сид видят отдельные участки соединения. HTTP-трекер и поток Media3 в шейпинг не входят.
 
-Проба использует реальные адаптеры, `PlayerLoadControl`, HTTP-источник и Media3 без видимой поверхности. Один запуск даёт ряд с интервалом около 1 с. `start_ms` отсчитывается от создания/запуска плеера до первого READY, `open_ms` измеряет открытие/подготовку движка отдельно. `rebuffers` считает переходы в BUFFERING после первого READY, `stall_ms` суммирует их длительность в окне наблюдения. Общее число HTTP-байтов позволяет вычислить скорость между соседними точками. `peer_Bps` — статистика движка, `buffer_ms` — буфер Media3 впереди текущей позиции, `preloaded_bytes` — метрика самого движка, смысл которой различается между адаптерами. В середине окна `pss_kib` показывает PSS процесса пробы. `BENCH_SECONDS` задаёт продолжительность окна, по умолчанию 30 с.
+Проба использует реальные адаптеры, `PlayerLoadControl`, HTTP-источник и Media3 без видимой поверхности. Один запуск даёт ряд с интервалом около 1 с. `engine_version` — версия встроенного движка (`NuvioEngine.version`), с которой прошёл прогон. `start_ms` отсчитывается от создания/запуска плеера до первого READY, `open_ms` измеряет открытие/подготовку движка отдельно. `rebuffers` считает переходы в BUFFERING после первого READY, `stall_ms` суммирует их длительность в окне наблюдения. Общее число HTTP-байтов позволяет вычислить скорость между соседними точками. `peer_Bps` — статистика движка, `buffer_ms` — буфер Media3 впереди текущей позиции, `preloaded_bytes` — метрика самого движка, смысл которой различается между адаптерами. В середине окна `pss_kib` показывает PSS процесса пробы. `BENCH_SECONDS` задаёт продолжительность окна, по умолчанию 30 с.
 
 Для перемотки после этого окна передайте `BENCH_SEEK_MS=170000`. Целевая позиция должна лежать во второй половине файла. Строка `seek` содержит позицию в миллисекундах, задержку до первого переданного байта из запроса во второй половине файла и задержку до возобновления воспроизведения. После освобождения плеера проба делает три запроса по 1 МиБ с HTTP 206: дальний Range, его повтор и Range с начала файла. Строка `range` содержит смещение, время до первого байта, полное время и число байтов.
 

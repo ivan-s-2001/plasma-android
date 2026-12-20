@@ -86,7 +86,7 @@ class TorrentBufferingProbe : Instrumentation() {
                     portMapping = false,
                     memoryCacheMiB = args.getString("cacheMiB", "256").toInt(),
                 )
-            }
+            }.also { Log.i(TAG, "engine_version=${it.probe()}") }
         }
         val started = now()
         val session = engine.open(TorrentLocator.TorrentFile(SecretUrl("http://localhost/buffering.torrent"), metainfo.infoHash))
