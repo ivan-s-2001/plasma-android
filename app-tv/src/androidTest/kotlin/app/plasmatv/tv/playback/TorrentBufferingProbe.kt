@@ -26,7 +26,7 @@ import app.plasmatv.core.model.torrent.TorrentFileId
 import app.plasmatv.core.model.torrent.TorrentSession
 import app.plasmatv.engine.embedded.EmbeddedEngineOptions
 import app.plasmatv.engine.embedded.EmbeddedTorrentEngine
-import app.plasmatv.engine.embedded.EmbeddedTorrentProfile
+
 import app.plasmatv.engine.torrserver.TorrServerConfig
 import app.plasmatv.engine.torrserver.TorrServerEngine
 import app.plasmatv.tv.data.PlayerBuffer
@@ -85,7 +85,6 @@ class TorrentBufferingProbe : Instrumentation() {
                     port = 5700,
                     portMapping = false,
                     memoryCacheMiB = args.getString("cacheMiB", "256").toInt(),
-                    profile = EmbeddedTorrentProfile.valueOf(args.getString("profile", "BALANCED")),
                 )
             }
         }

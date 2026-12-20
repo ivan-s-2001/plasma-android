@@ -170,8 +170,8 @@
     <string name="torrent_engine_port">Порт BitTorrent</string>
     <string name="torrent_engine_mapping">Проброс порта UPnP / NAT-PMP</string>
     <string name="engine_params">Параметры движка</string>
-    <string name="engine_params_summary_upload">Кеш %1$d МиБ · %2$s · отдача без лимита</string>
-    <string name="engine_params_summary_no_upload">Кеш %1$d МиБ · %2$s · отдача выключена</string>
+    <string name="engine_params_summary_upload">Кеш %1$d МиБ · отдача без лимита</string>
+    <string name="engine_params_summary_no_upload">Кеш %1$d МиБ · отдача выключена</string>
     <string name="engine_notice_idle">Изменения применятся при следующем запуске раздачи</string>
     <string name="engine_notice_idle_detail">Сохраняются сразу, только на этом телевизоре</string>
     <string name="engine_notice_busy">Идёт раздача — изменения применятся после просмотра</string>
@@ -182,8 +182,6 @@
     <string name="engine_cache_size">Объём кеша в памяти</string>
     <string name="engine_cache_size_detail">Только оперативная память — флеш-память ТВ не изнашивается</string>
     <string name="engine_cache_mib">%1$d МиБ</string>
-    <string name="engine_profile">Профиль раздачи</string>
-    <string name="engine_profile_detail">Soft — меньше соединений и нагрузки · Fast — быстрый старт</string>
     <string name="engine_upload">Отдача</string>
     <string name="engine_upload_on">Включена, без лимита скорости</string>
     <string name="engine_upload_off">Выключена</string>

@@ -49,12 +49,12 @@ class EmbeddedEngineClientTest {
 
     @Test fun everyOpenReadsTheCurrentOptions() = runTest {
         val rpc = Rpc().apply { openResult.complete("session") }
-        var options = EmbeddedEngineOptions(51413, true, 128, EmbeddedTorrentProfile.SOFT, upload = false)
+        var options = EmbeddedEngineOptions(51413, true, 128, upload = false)
         val engine = EmbeddedEngineClient(rpc, TorrentFileFetcher { error("Unused fetcher") }) { options }
         engine.open(locator)
-        options = EmbeddedEngineOptions(1, false, 512, EmbeddedTorrentProfile.FAST, upload = true)
+        options = EmbeddedEngineOptions(1, false, 512, upload = true)
         engine.open(locator)
-        assertEquals(listOf(EmbeddedEngineOptions(51413, true, 128, EmbeddedTorrentProfile.SOFT, false), options), rpc.openedWith)
+        assertEquals(listOf(EmbeddedEngineOptions(51413, true, 128, false), options), rpc.openedWith)
     }
 
     @Test fun rpcErrorsRetainTheirContractAndEngine() = runTest {

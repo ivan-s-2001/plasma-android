@@ -1,17 +1,15 @@
 package app.plasmatv.engine.embedded
 
-/** libtorrent connection presets of nuvio-engine (35 / 120 / 200 connections). */
-enum class EmbeddedTorrentProfile { SOFT, BALANCED, FAST }
-
 /**
  * Device settings of the built-in engine (decision 2026-12-07). The service reads them only when it
  * creates the native engine: a running engine keeps its values until its last session is closed.
+ * The torrent profile is not a setting: the engine always runs the fixed Balanced configuration
+ * (owner decision 2026-12-20).
  */
 data class EmbeddedEngineOptions(
     val port: Int,
     val portMapping: Boolean,
     val memoryCacheMiB: Int = DEFAULT_MEMORY_MIB,
-    val profile: EmbeddedTorrentProfile = EmbeddedTorrentProfile.BALANCED,
     /** Off, or on without a speed limit. */
     val upload: Boolean = true,
 ) {
