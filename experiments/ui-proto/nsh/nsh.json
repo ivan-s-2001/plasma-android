@@ -1,0 +1,10 @@
+{
+  "name": "Plasma Proto NSH",
+  "id": "app.plasmatv.proto.nsh",
+  "version": "0.1.0",
+  "build": 1,
+  "capabilities": {
+    "network": { "hosts": ["*"] },
+    "host": ["proto.log"]
+  }
+}
