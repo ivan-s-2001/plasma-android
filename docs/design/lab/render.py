@@ -2,7 +2,8 @@
 """Снимает PNG 1920×1080 всех сцен лабораторий и собирает сводные листы.
 
 Запуск: python3 docs/design/lab/render.py [--f3|--v1] [каталог вывода]
---v1 — только итерация 1 (F0…F9, палитры), --f3 — только итерация 2 (F3a…F3d, префикс f3-); без флага — всё.
+--v1 — только итерация 1 (F0…F9, палитры), --f3 — только итерация 2 (F3a…F3d, префикс f3-),
+--i3 — только итерация 3 (акцентные A1…A3, подпись T0…T3, карточки без подложки K0…K3; префиксы f3i-, f3i-card-); без флага — всё.
 По умолчанию вывод — docs/reviews/DESIGN-SYSTEM-V2/. Нужны Pillow и firefox в PATH
 (google-chrome на машине отсутствует; команда §9 с Chrome даёт тот же размер кадра).
 """
@@ -12,8 +13,10 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]
 FLAGS = [a for a in sys.argv[1:] if a.startswith('--')]
-DO_V1 = '--f3' not in FLAGS
-DO_F3 = '--v1' not in FLAGS
+ONLY = [f for f in FLAGS if f in ('--v1', '--f3', '--i3')]
+DO_V1 = not ONLY or '--v1' in ONLY
+DO_F3 = not ONLY or '--f3' in ONLY
+DO_I3 = not ONLY or '--i3' in ONLY
 OUT = ARGS[0] if ARGS else os.path.join(HERE, '..', '..', 'reviews', 'DESIGN-SYSTEM-V2')
 os.makedirs(OUT, exist_ok=True)
 
@@ -80,4 +83,17 @@ if DO_F3:
     grid([f3[(k, 1)] for k in V], LB, 'f3-sheet-rows.png', cols=2, crop=(48, 232, 1380, 706), scale=0.75, right=True)
     grid([f3[(k, 3)] for k in V], LB, 'f3-sheet-grids.png', cols=2, crop=(48, 232, 1700, 880), scale=0.5, right=True)
     grid(comp, ['компоненты 1', 'компоненты 2'], 'f3-sheet-components.png', cols=1, scale=0.75)
+if DO_I3:
+    A = {k: shot('focus.html', 'i3=%d' % k, 'f3i-A%d.png' % k) for k in (1, 2, 3)}
+    cmpp = shot('focus.html', 'i3=cmp', 'f3i-compare.png')
+    txt = shot('focus.html', 'i3=t', 'f3i-text.png')
+    PN = ['1-row', '2-grid', '3-continue']
+    K = {}
+    for k in range(4):
+        for i, nm in enumerate(PN, 1):
+            K[(k, i)] = shot('focus.html', 'i3k=%d&s=%d' % (k, i), 'f3i-card-K%d-%s.png' % (k, nm))
+    grid([A[1], A[2], A[3], cmpp], ['A1', 'A2', 'A3', 'сравнение'], 'f3i-sheet-accent.png', cols=2, right=True)
+    LK = ['K%d' % k for k in range(4)]
+    for i, nm in enumerate(PN, 1):
+        grid([K[(k, i)] for k in range(4)], LK, 'f3i-card-sheet-%s.png' % nm, cols=2, right=True)
 print('ok', OUT)

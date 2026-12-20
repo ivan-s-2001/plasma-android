@@ -165,6 +165,69 @@ svg{width:30px;height:30px;flex:none;fill:currentColor}
 .cl p{margin:0 0 6px;font-size:19px;line-height:25px;color:var(--t3)}
 .cnum{position:absolute;left:60px;top:910px;width:1800px;font-size:18px;line-height:24px;color:var(--t2)}
 .cnum div{margin-bottom:4px}
+
+/* =====================================================================================
+   ИТЕРАЦИЯ 3 (2026-12-20): фокус не выходит за габарит элемента. 1 dp = 2 px. Сцены: focus.html?i3=1&s=N
+   Правило: индикатор рисуется ВНУТРИ границ (заливка, inset-кант, смена тона); ни ring, ни spread, ни scale у кнопок/чипов/строк.
+   Исключение одно: карточка постера F3b (масштаб 1.04 и подложка +6 dp — место зарезервировано расчётом итерации 2).
+   Текст в подложке: по горизонтали от края ≥ радиус скругления, по вертикали ≥ PlateInsetV (4 dp).
+   ===================================================================================== */
+.i3{--u:2px}
+.i3 .hd{top:14px;left:60px;width:1800px}
+.i3 .hd h1{font-size:34px;line-height:42px}
+.i3 .hd p{font-size:20px;line-height:26px;margin:2px 0 0;color:var(--t2)}
+.i3 .tags{flex-wrap:wrap;margin-top:8px}
+.i3 .tag{font-size:19px;line-height:26px}
+.i3 .g{display:flex;flex-wrap:wrap;align-items:center}
+.hero{position:absolute;left:60px;width:1800px;border-radius:24px;overflow:hidden;background:linear-gradient(90deg,#0A0A0F 0%,#0A0A0F 35%,#1d1830 100%)}
+.cell{position:static}
+.cabs{position:absolute}
+.cell .lab,.cabs .lab{position:static;margin:0 0 10px;font-size:19px;line-height:24px}
+.bt{display:inline-flex;align-items:center;gap:16px;height:88px;padding:0 44px;border-radius:44px;background:var(--s3);font-size:28px;line-height:36px;font-weight:600;color:var(--t1);margin:0 20px 0 0;white-space:nowrap;position:relative}
+.bt.sm{height:64px;padding:0 32px;border-radius:32px;font-size:26px;gap:12px}
+.bt.sm svg{width:28px;height:28px}
+.bt svg{width:32px;height:32px}
+.chp{display:inline-flex;align-items:center;height:48px;padding:0 24px;border-radius:24px;background:var(--s3);font-size:24px;line-height:32px;font-weight:600;color:var(--t1);margin:0 12px 0 0;position:relative}
+.i3 .bt.acc,.i3 .chp.acc{background:var(--acc);color:var(--onacc)}
+/* C1: неакцентные в фокусе — одинаково во всех вариантах */
+.i3 .f.bt:not(.acc),.i3 .f.chp:not(.acc){background:#64647A;color:#fff;box-shadow:inset 0 0 0 4px #F4F3F8}
+/* A0: как в этапе 2 — внешнее кольцо с зазором (для сравнения, НАРУШАЕТ правило) */
+.va0 .f.bt.acc,.va0 .f.chp.acc{box-shadow:0 0 0 4px var(--bg),0 0 0 8px #F4F3F8}
+/* A1: светлый кант 2 dp у края + тёмная линия 2 dp внутри, лаванда та же */
+.va1 .f.bt.acc,.va1 .f.chp.acc{box-shadow:inset 0 0 0 4px #F4F3F8,inset 0 0 0 8px #0A0A0F}
+/* A2: лаванда светлеет на шаг + тёмный кант 2 dp внутри */
+.va2 .f.bt.acc,.va2 .f.chp.acc{background:#DDD2FB;color:#0A0A0F;box-shadow:inset 0 0 0 4px #2B2645}
+/* A3: инверсия — off-white заливка, лавандово-тёмный текст и кант 2 dp */
+.va3 .f.bt.acc,.va3 .f.chp.acc{background:#F4F3F8;color:#4D3F9E;box-shadow:inset 0 0 0 4px #4D3F9E}
+.cmp4{position:absolute;top:150px;width:440px}
+.cmp4 h2{margin:0 0 4px;font-size:28px;line-height:34px;font-weight:600}
+.cmp4 h2 em{font-style:normal;color:var(--acc)}
+.cmp4 p{margin:0 0 14px;font-size:18px;line-height:24px;color:var(--t3);min-height:72px}
+.cmp4 .lab{position:static;font-size:18px;line-height:22px;margin:16px 0 8px}
+.ctab{position:absolute;left:60px;width:1800px;font-size:18px;line-height:24px;color:var(--t2)}
+.ctab div{margin-bottom:3px}
+.ctab b{color:var(--t1)}
+/* подложки с текстом: T1…T3 */
+.tt .k .pl{border-radius:calc(var(--pr)*var(--u))}
+.tt .k .ct,.tt .k .mt{padding:0 calc(var(--ci)*var(--u))}
+
+/* ---- ИТЕРАЦИЯ 3: карточка постера БЕЗ подложки (K1…K3). Подъём делает только постер; слот и подпись не двигаются. ---- */
+.kk{position:relative;flex:none;transition:none}
+.kk .pp{position:relative;border-radius:calc(12*var(--u));overflow:hidden;background:#1A1A23 center/cover no-repeat;transform-origin:50% 50%}
+.kk.f .pp{transform:translateY(calc(var(--ky)*var(--u)*-1)) scale(var(--ks));z-index:3}
+.kk .ct{margin-top:calc(8*var(--u));height:calc(30*var(--u));overflow:hidden;font-size:calc(12*var(--u));line-height:calc(15*var(--u));font-weight:600;color:var(--t2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.kk .ct1{height:calc(15*var(--u));-webkit-line-clamp:1}
+.kk .mt{margin-top:calc(2*var(--u));height:calc(14*var(--u));overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:calc(11*var(--u));line-height:calc(14*var(--u));color:var(--t3);font-weight:500}
+.kk.f .ct{color:#fff}.kk.f .mt{color:#E6E4EE}
+.kk .pr{position:absolute;left:0;right:0;bottom:0;background:#2F2F3B;z-index:1}
+.kk .pr b{display:block;height:100%;background:var(--acc)}
+.kk .sc{position:absolute;left:0;right:0;bottom:0;height:62%;background:linear-gradient(0deg,rgba(10,10,15,.92),rgba(10,10,15,0))}
+.kk .tx{position:absolute;left:calc(10*var(--u));right:calc(10*var(--u));z-index:1}
+.kk .tx strong{display:block;font-weight:700;color:var(--t1)}
+.kk .tx span{display:block;color:var(--t2);font-weight:500}
+/* K2: + inset-кант только на постере (2 dp off-white + 1 dp тёмная линия внутри); K3: + плотная тень 3 dp под постером (внутри зазора 8 dp, без размытия) */
+.kv2 .kk.f .pp::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 calc(2*var(--u)) #F4F3F8,inset 0 0 0 calc(3*var(--u)) rgba(10,10,15,.55);z-index:2}
+.kv3 .kk.f .pp{box-shadow:0 calc(3*var(--u)) 0 rgba(0,0,0,.6)}
 </style>
 </head>
 <body>
@@ -243,7 +306,7 @@ function stage(i){
 const q = new URLSearchParams(location.search);
 const only = q.get('v');
 const app = document.getElementById('app');
-if (q.get('f3') !== null) { /* рисует блок «Итерация 2» ниже */ }
+if (q.get('f3') !== null || q.get('i3') !== null || q.get('i3k') !== null) { /* рисуют блоки «Итерация 2/3» ниже */ }
 else if (only !== null) { document.body.classList.add('only'); app.innerHTML = stage(+only); }
 else {
   app.innerHTML = V.map((_,i)=>stage(i)).join('');
@@ -420,6 +483,8 @@ function check(root){
   if(f3!==null){
     document.body.classList.add('only');
     app.innerHTML = f3==='comp' ? compScene(+(q.get('s')||1)) : f3scene(f3, +(q.get('s')||1));
+  } else if(q.get('i3')!==null||q.get('i3k')!==null){
+    /* блок «Итерация 3» ниже */
   } else if(only===null){
     let h=''; const links=[];
     all.forEach(k=>[1,2,3,4].forEach(s=>{h+=f3scene(k,s); links.push('<a href="#f3'+k+s+'">'+F3[k].n+'.'+s+'</a>');}));
@@ -430,6 +495,220 @@ function check(root){
   const run=()=>document.querySelectorAll('.stage.f3').forEach(check);
   run(); window.addEventListener('load',run);
   (document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{run();});
+})();
+</script>
+
+<script>
+// ===== ИТЕРАЦИЯ 3 · фокус внутри габарита; текст не заходит в скругление. dp = 2 px. =====
+const lumC=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4));return .2126*c[0]+.7152*c[1]+.0722*c[2];};
+const cr=(a,b)=>{const x=lumC(a),y=lumC(b),hi=Math.max(x,y),lo=Math.min(x,y);return (hi+.05)/(lo+.05);};
+const AV={
+ 0:{n:'A0',t:'как в этапе 2: внешнее кольцо с зазором 2 dp',bad:1,fill:'#C7B6F7',txt:'#0A0A0F',rim:'#F4F3F8',
+    d:'Лаванда + зазор 2 dp + кольцо 2 dp снаружи. Нарушает новое правило: +4 dp с каждой стороны — «все отступы идут нахрен». Только для сравнения.'},
+ 1:{n:'A1',t:'светлый кант + тёмная линия внутри, лаванда та же',fill:'#C7B6F7',txt:'#0A0A0F',rim:'#0A0A0F',rim2:'#F4F3F8',
+    d:'Заливка остаётся лавандой. Внутри у самого края: кант 2 dp off-white, под ним 2 dp тёмная линия (на лаванде один светлый кант не читается: 1.6:1). Итого 4 dp внутри.'},
+ 2:{n:'A2',t:'лаванда светлеет на шаг + тёмный кант 2 dp',fill:'#DDD2FB',txt:'#0A0A0F',rim:'#2B2645',
+    d:'Заливка #C7B6F7 → #DDD2FB (светлее на шаг), внутри кант 2 dp #2B2645, текст тот же. Логика C1 «кант по краю», только кант тёмный, потому что заливка светлая.'},
+ 3:{n:'A3',t:'инверсия: off-white заливка, лавандовый тёмный текст и кант',fill:'#F4F3F8',txt:'#4D3F9E',rim:'#4D3F9E',
+    d:'Заливка off-white #F4F3F8, текст и кант 2 dp #4D3F9E (тёмная лаванда). Самая заметная, но возвращает «белую плиту», от которой владелец отказался в этапе 2.'}
+};
+const RESTACC='#C7B6F7', RESTBTN='#24242F', BGC='#0A0A0F';
+function heroPart(){
+  const p=IC2.play, l=(t)=>'<div class="lab">'+t+'</div>';
+  return {
+   hero:'<div class="cell" id="c-h1">'+l('Кнопки героя (88 dp): фокус на основной')+'<div class="g"><div class="bt acc f">'+p+'Продолжить · 1:12:40</div><div class="bt">Найти раздачи</div><div class="bt" style="padding:0 28px">'+IC2.heart+'</div></div></div>',
+   hero2:'<div class="cell" id="c-h2">'+l('фокус на вторичной')+'<div class="g"><div class="bt acc">'+p+'Продолжить · 1:12:40</div><div class="bt f">Найти раздачи</div><div class="bt" style="padding:0 28px">'+IC2.heart+'</div></div></div>',
+   sm:'<div class="cell" id="c-s1">'+l('Кнопки диалога/карточки (64 dp): основная в фокусе')+'<div class="g"><div class="bt sm acc f">'+p+'Смотреть</div><div class="bt sm">Отмена</div></div></div>',
+   sm2:'<div class="cell" id="c-s2">'+l('вторичная в фокусе')+'<div class="g"><div class="bt sm acc">'+p+'Смотреть</div><div class="bt sm f">Отмена</div></div></div>',
+   ch:'<div class="cell" id="c-c1">'+l('Чипы: выбран «Все», фокус на выбранном')+'<div class="g"><div class="chp acc f">Все</div><div class="chp">Боевик</div><div class="chp">Комедия</div></div></div>',
+   ch2:'<div class="cell" id="c-c2">'+l('фокус на невыбранном «Боевик»')+'<div class="g"><div class="chp acc">Все</div><div class="chp f">Боевик</div><div class="chp">Комедия</div></div></div>'
+  };
+}
+function i3head(v,s,sub){
+  return '<div class="hd"><h1><em>'+(v.n||'')+'</em> '+(v.t?'· '+v.t:'')+' <span style="font-size:22px;color:var(--t3);font-weight:500">'+sub+'</span></h1>'+(v.d?'<p>'+v.d+'</p>':'')+'<div class="tags"><span class="tag" id="chk">DOM-проверка…</span></div></div>';
+}
+function contrastLine(v){
+  const rest=RESTACC, f=v.fill;
+  return 'Контраст WCAG (расчёт): заливка покой → фокус '+cr(rest,f).toFixed(2)+':1'+
+   ' · кант к заливке фокуса '+cr(v.rim,f).toFixed(2)+':1'+(v.rim2?' (светлый кант к тёмной линии '+cr(v.rim2,v.rim).toFixed(2)+':1, к лаванде '+cr(v.rim2,f).toFixed(2)+':1)':'')+
+   ' · текст к заливке '+cr(v.txt,f).toFixed(2)+':1 · фокус к соседней кнопке в покое (#24242F) '+cr(f,RESTBTN).toFixed(2)+':1 · к фону '+cr(f,BGC).toFixed(2)+':1';
+}
+function i3scene(k,s){
+  const v=AV[k], H=heroPart();
+  let h='<section class="stage i3 va'+k+'" id="i3a'+k+'">'+i3head(v,s,'— кнопки и чипы акцентные: фокус внутри габарита');
+  h+='<div class="hero" style="top:178px;height:300px"></div>'+
+     '<div class="cabs" style="left:96px;top:198px;width:1100px">'+H.hero+'<div style="height:22px"></div>'+H.hero2+'</div>'+
+     '<div class="cabs" style="left:1180px;top:198px;width:660px">'+H.sm+'<div style="height:22px"></div>'+H.sm2+'</div>';
+  h+='<div class="cabs" style="left:96px;top:520px;width:800px">'+H.ch+'<div style="height:22px"></div>'+H.ch2+'</div>';
+  h+='<div class="cabs" style="left:1000px;top:520px;width:860px"><div class="lab">Покой (без фокуса): те же элементы</div><div class="g"><div class="bt acc">'+IC2.play+'Продолжить · 1:12:40</div><div class="bt">Найти раздачи</div></div><div style="height:22px"></div><div class="g"><div class="chp acc">Все</div><div class="chp">Боевик</div><div class="chp">Комедия</div></div></div>';
+  h+='<div class="ctab" style="top:760px"><div>'+contrastLine(v)+'</div><div style="color:var(--t3)">Размеры в dp: кнопка героя 88 × (текст + 44 + 44), радиус 44; кнопка 64, радиус 32, отступ 32; чип 48 → в dp 24, радиус 12, отступ 12. Отступ текста по горизонтали = радиус (правило), по вертикали ≥ 4 dp.</div></div>';
+  return h+'</section>';
+}
+function i3compare(){
+  let h='<section class="stage i3" id="i3cmp"><div class="hd"><h1><em>Акцентные в фокусе</em> · варианты рядом <span style="font-size:22px;color:var(--t3);font-weight:500">— слева направо A0 (прежний, с кольцом) A1 A2 A3</span></h1>'+
+    '<p>Один и тот же элемент: слева покой, справа фокус; пунктир — габарит в покое. У A0 кольцо уходит за пунктир, у A1–A3 — нет.</p><div class="tags"><span class="tag" id="chk">DOM-проверка…</span></div></div>';
+  [0,1,2,3].forEach(k=>{
+    const v=AV[k];
+    h+='<div class="cmp4 va'+k+'" style="left:'+(60+k*450)+'px"><h2><em>'+v.n+'</em> '+(v.bad?'· с кольцом':'')+'</h2><p>'+v.t+'</p>'+
+     '<div class="lab">Кнопка героя: покой | фокус</div><div style="display:flex;gap:16px;align-items:center"><div class="bt acc" style="margin:0;padding:0 32px;font-size:22px;height:64px;border-radius:32px">'+IC2.play+'Смотреть</div><div class="bt acc f chk-fp" style="margin:0;padding:0 32px;font-size:22px;height:64px;border-radius:32px">'+IC2.play+'Смотреть</div></div>'+
+     '<div class="lab">Кнопка 64 dp: покой | фокус</div><div style="display:flex;gap:30px;align-items:center"><div class="bt sm acc" style="margin:0">Смотреть</div><div class="bt sm acc f chk-fp" style="margin:0">Смотреть</div></div>'+
+     '<div class="lab">Чип выбранный: покой | фокус</div><div style="display:flex;gap:30px;align-items:center"><div class="chp acc" style="margin:0">Все</div><div class="chp acc f chk-fp" style="margin:0">Все</div></div>'+
+     '<div class="lab">Чип невыбранный: покой | фокус (C1)</div><div style="display:flex;gap:30px;align-items:center"><div class="chp" style="margin:0">Боевик</div><div class="chp f chk-fp" style="margin:0">Боевик</div></div>'+
+     '<div class="lab">Рядом с соседями (кнопки героя в фокусе на первой)</div><div style="display:flex;gap:12px;align-items:center"><div class="bt acc f chk-fp" style="margin:0;padding:0 32px;font-size:22px;height:64px;border-radius:32px">Смотреть</div><div class="bt" style="margin:0;padding:0 32px;font-size:22px;height:64px;border-radius:32px">Найти</div></div></div>';
+  });
+  h+='<div class="ctab" style="top:830px">'+[0,1,2,3].map(k=>'<div><b>'+AV[k].n+'.</b> '+contrastLine(AV[k])+'</div>').join('')+'</div>';
+  return h+'</section>';
+}
+// T1…T3: подложка карточки и подпись; радиус подложки R, отступ подписи ci (dp). Отступ текста от края подложки = p + ci.
+const TV={
+ 1:{n:'T1',t:'концентрическая подложка R 18, подпись внутри на 12 dp',pr:18,ci:12,p:6,bad:1,d:'Радиус подложки = радиус постера 12 + вынос 6 = 18; чтобы текст не входил в зону скругления, подпись сужается на 12 dp с каждой стороны постера (отступ от края подложки 18). Не годится: «Первому игроку приготовиться» не помещается в 88 dp и обрезается до «игроку…».'},
+ 2:{n:'T2',t:'подложка R 12, подпись внутри на 6 dp',pr:12,ci:6,p:6,d:'Радиус подложки 12 (как у постера, подложка не «круглее» постера), подпись сужена на 6 dp с каждой стороны (отступ от края подложки 12 = радиус).'},
+ 3:{n:'T3',t:'подложка R 10, подпись внутри на 4 dp',pr:10,ci:4,p:6,d:'Радиус подложки 10, подпись сужена на 4 dp (отступ от края подложки 10 = радиус). Минимальное сужение подписи, подложка чуть «квадратнее» постера.'},
+ 0:{n:'T0',t:'этап 2 (для сравнения): R 18, подпись у края постера',pr:18,ci:0,p:6,bad:1,d:'Подпись у края постера = 6 dp от края подложки при радиусе 18: «год почти на границе закруглённого выделения».'}
+};
+function tscene(s){
+  const ks=[0,1,2,3], base=F3.b;
+  let h='<section class="stage f3 i3 tt" id="i3t"><div class="hd"><h1><em>Подпись внутри подложки</em> · T0 T1 T2 T3 <span style="font-size:22px;color:var(--t3);font-weight:500">— самое длинное название «Первому игроку приготовиться» + мета</span></h1><p>Правило: от края подложки до текста по горизонтали ≥ радиус скругления подложки, по вертикали ≥ 4 dp. Карточка 112 × 168 dp (главная), зазор постер → подпись 8 dp, F3b: подложка +6 dp, масштаб 1.04.</p><div class="tags"><span class="tag" id="chk">DOM-проверка…</span></div></div>';
+  ks.forEach((k,i)=>{
+    const t=TV[k], v=Object.assign({},base,{p:t.p});
+    const items=[{key:'light',title:'Первому игроку приготовиться',meta:'2018 · TMDB 7.6',f:1}];
+    h+='<div class="tcol" style="position:absolute;left:'+(60+i*450)+'px;top:170px;width:430px"><div style="font-size:26px;font-weight:600;line-height:32px"><em style="font-style:normal;color:var(--acc)">'+t.n+'</em> · R '+t.pr+', подпись '+t.ci+'</div>'+
+     '<div style="font-size:17px;line-height:22px;color:var(--t3);margin:4px 0 10px;min-height:88px">'+t.d+'</div>'+
+     '<div style="position:relative;padding:22px 28px;background:rgba(255,255,255,.035);height:480px;'+stageVars(v)+'--pr:'+t.pr+';--ci:'+t.ci+'"><div id="tk'+k+'" class="tk" data-bad="'+(t.bad?1:0)+'" data-r="'+t.pr+'" style="display:flex;gap:36px;align-items:flex-start;height:100%">'+
+       kc(items[0],v)+'</div></div></div>';
+  });
+  h+='<div class="ctab" style="top:810px"><div>Крупно 1:1 — «Итерация 3» делает те же замеры по DOM (отступ текста до края подложки, dp) и сводит их в таблицу отчёта. Подпись в покое смещена на ту же величину, чтобы карточка не прыгала при фокусе.</div></div>';
+  return h+'</section>';
+}
+function check3(root){
+  const el=root.querySelector('#chk'); if(!el) return;
+  const bad=[]; let nEl=0, maxd=0;
+  // 1) габарит: с фокусом и без — тот же getBoundingClientRect; внешних теней нет
+  let nA0=0;
+  root.querySelectorAll('.f.bt,.f.chp,.f.mi,.f.row,.chk-fp').forEach(e=>{
+    if(e.closest('.va0')){nA0++;return;}
+    nEl++; const r1=e.getBoundingClientRect(), had=e.classList.contains('f'); e.classList.remove('f');
+    const r0=e.getBoundingClientRect(); if(had) e.classList.add('f');
+    const d=Math.max(Math.abs(r0.left-r1.left),Math.abs(r0.right-r1.right),Math.abs(r0.top-r1.top),Math.abs(r0.bottom-r1.bottom));
+    const sh=getComputedStyle(e).boxShadow, outer=sh!=='none'&&sh.split(/,(?![^(]*\))/).some(p=>!/inset/.test(p));
+    const tr=getComputedStyle(e).transform; maxd=Math.max(maxd,d);
+    if(d>0.5||outer||tr!=='none') bad.push((e.textContent||'').trim().slice(0,14)+(d>0.5?' габарит Δ'+(d/2).toFixed(1)+' dp':'')+(outer?' внешняя тень':'')+(tr!=='none'?' transform':''));
+  });
+  // 2) текст внутри подложки
+  let minH=99, minHrel=99, minV=99, nT=0; const tb=[];
+  const txtRects=(e,sel)=>{ const w=document.createTreeWalker(e,NodeFilter.SHOW_TEXT); let n, rects=[];
+    while(n=w.nextNode()){ if(!n.textContent.trim())continue; const rg=document.createRange(); rg.selectNodeContents(n); rects.push(...rg.getClientRects()); } return rects; };
+  root.querySelectorAll('.bt,.chp').forEach(e=>{
+    if(e.closest('.va0')) return;
+    const r=e.getBoundingClientRect(), R=parseFloat(getComputedStyle(e).borderTopLeftRadius)/2;
+    const rects=txtRects(e); e.querySelectorAll('svg').forEach(s=>rects.push(s.getBoundingClientRect()));
+    const circle=Math.abs(r.width-r.height)<2;   // круг с иконкой: радиус = полуразмер, горизонтальное правило невыполнимо — проверка по углам иконки
+    rects.forEach(t=>{ nT++; const v=Math.min(t.top-r.top,r.bottom-t.bottom)/2;
+      if(circle){ const cx=(r.left+r.right)/2, cy=(r.top+r.bottom)/2; const d=Math.hypot(Math.max(Math.abs(t.left-cx),Math.abs(t.right-cx)),Math.max(Math.abs(t.top-cy),Math.abs(t.bottom-cy)))/2;
+        if(d>R-4+.01) tb.push('значок: угол в '+(R-d).toFixed(1)+' dp от края круга'); return; }
+      const hh=Math.min(t.left-r.left,r.right-t.right)/2; minH=Math.min(minH,hh); minHrel=Math.min(minHrel,hh-R); minV=Math.min(minV,v);
+      if(hh<R-.01||v<4-.01) tb.push((e.textContent||'').trim().slice(0,12)+' H '+hh.toFixed(1)+' < R '+R); });
+  });
+  // 3) подпись в подложке карточки (T-сцена)
+  root.querySelectorAll('.tk').forEach(tk=>{
+    const R=+tk.dataset.r, k=tk.querySelector('.k.f'); if(!k) return;
+    if(tk.dataset.bad==='1'){ nA0++; return; }
+    const pl=k.querySelector('.pl').getBoundingClientRect(), sc=+k.style.getPropertyValue('--s')||1.04;
+    k.querySelectorAll('.ct,.mt').forEach(c=>{ txtRects(c).forEach(t=>{
+        nT++; const hh=Math.min(t.left-pl.left,pl.right-t.right)/2/sc, v=(pl.bottom-t.bottom)/2/sc; minH=Math.min(minH,hh); minHrel=Math.min(minHrel,hh-R); minV=Math.min(minV,v);
+        if(hh<R-.05||v<4-.05) tb.push('подпись H '+hh.toFixed(1)+' < R '+R+' / V '+v.toFixed(1)); }); });
+  });
+  const ok=!bad.length&&!tb.length;
+  el.className='tag '+(ok?'ok':'bad');
+  el.textContent=(nA0?'Отвергнутые варианты (A0, T0, T1) исключены из проверки: '+nA0+' · ':'')+'DOM: габарит в фокусе не меняется (проверено '+nEl+', макс. Δ '+(maxd/2).toFixed(1)+' dp), внешних теней/transform нет '+(bad.length?'✗ '+bad.slice(0,3).join('; '):'✓')+
+    ' · текст: отступ по горизонтали ≥ радиуса '+(tb.length?'✗ '+tb.slice(0,3).join('; '):'✓')+(nT?' (мин. '+minH.toFixed(1)+' dp, запас над радиусом '+minHrel.toFixed(1)+'; по вертикали мин. '+minV.toFixed(1)+' dp)':'');
+}
+(function(){
+  const i3=q.get('i3'); if(i3===null) return;
+  document.body.classList.add('only');
+  const s=+(q.get('s')||1);
+  app.innerHTML = i3==='cmp' ? i3compare() : i3==='t' ? tscene() : i3scene(+i3,s);
+  const run=()=>document.querySelectorAll('.stage.i3').forEach(check3);
+  run(); window.addEventListener('load',run); (document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(run);
+})();
+</script>
+
+<script>
+// ===== ИТЕРАЦИЯ 3 · карточка постера без подложки. Подъём 4 dp + масштаб 1.04 (≤ 1.06). dp = 2 px. =====
+const KV={
+ 0:{n:'K0',t:'сейчас (F3b): подложка +6 dp, масштаб 1.04',d:'Для сравнения: серая подложка вокруг постера и подписи (замечание владельца: хочется убрать).'},
+ 1:{n:'K1',t:'подъём постера 4 dp + масштаб 1.04, подпись ярче',d:'Только постер: сдвиг вверх на 4 dp и масштаб 1.04 от центра; нижний край постера уходит вверх на 0.6 dp, зазор до подписи 8 → 8.6 dp. Подпись не двигается: белая вместо серой (толщина шрифта не меняется — иначе меняется перенос строк).'},
+ 2:{n:'K2',t:'подъём + тонкий inset-кант на постере',d:'К K1 добавлен кант внутри постера: 2 dp off-white у края + 1 dp тёмная линия под ним (на светлом постере светлый кант не виден, тёмная линия держит контур). Кант не съедает зазор постер → подпись.'},
+ 3:{n:'K3',t:'подъём + плотная тень 3 dp под постером',d:'К K1 добавлена тень «0 3 dp 0 #000 60 %» без размытия: целиком в зазоре 8 dp, на подпись не наезжает. На фоне #0A0A0F тень почти не видна (1.2:1) — вариант для сравнения.'}
+};
+const KS=1.04, KY=4;
+function kkc(o,w,h,v){
+  let inner='';
+  if(o.big){ inner+='<div class="sc"></div><div class="tx" style="bottom:'+DP(o.progH+8)+'"><strong style="font-size:'+DP(o.big)+';line-height:'+DP(o.big+4)+'">'+o.title+'</strong><span style="font-size:'+DP(11)+';line-height:'+DP(14)+'">'+o.sub+'</span></div>'; }
+  if(o.prog!==undefined) inner+='<div class="pr" style="height:'+DP(o.progH||3)+'"><b style="width:'+o.prog+'%"></b></div>';
+  const cap=o.nocap?'':'<div class="ct'+(o.cap1?' ct1':'')+'">'+o.title+'</div>'+(o.meta?'<div class="mt">'+o.meta+'</div>':'');
+  return '<div class="kk'+(o.f?' f':'')+'" style="width:'+DP(w)+';'+(o.big?'--ks:1.025':'')+'"><div class="pp" style="height:'+DP(h)+';background-image:url('+P[o.key]+')">'+inner+'</div>'+cap+'</div>';
+}
+// резерв под подъём: сверху ky+(h/2)*(ks-1)=4+3.4 ≈ 8 dp, по бокам w/2*(ks-1)=2.2 dp (из зазора 18 dp ≥ 8 dp до соседа остаётся 13.6)
+function kline(items,w,h,left,top,G,pad,extra){ return '<div class="kline" style="position:absolute;left:'+left+'px;top:'+top+'px;display:flex;gap:'+DP(G)+';align-items:flex-start;padding:'+DP(pad)+' '+DP(8)+';background:rgba(255,255,255,.035);'+(extra||'')+'">'+items.map(o=>kkc(o,o.w||w,o.h||h)).join('')+'</div>'; }
+function kscene(k,part){
+  const t=KV[k], nm=['ряд главной и крайние постеры','сетка каталога','«Продолжить» с прогрессом'][part-1];
+  let h='<section class="stage i3 kv'+k+'" id="i3k'+k+part+'" style="--ks:'+KS+';--ky:'+KY+';'+(k===0?stageVars(F3.b):'')+'"><div class="hd"><h1><em>'+t.n+'</em> · '+t.t+' <span style="font-size:22px;color:var(--t3);font-weight:500">— '+nm+'</span></h1><p>'+t.d+'</p><div class="tags"><span class="tag" id="chk">DOM-проверка…</span></div></div>';
+  const LAB=(y,x)=>'<div class="rowlab" style="left:60px;top:'+y+'px">'+x+'</div>';
+  const strip=[['light','Светлый'],['dark','Тёмный'],['color','Пёстрый'],['lav','Лавандовый']];
+  const T=[['fx1','Дюна: Часть вторая','2024 · TMDB 8.4'],['light','Первому игроку приготовиться','2018 · TMDB 7.6'],['color','Бегущий по лезвию 2049','2017 · TMDB 7.5'],['dark','Интерстеллар','2014 · TMDB 8.4'],['fx3','Начало','2010 · TMDB 8.4'],['lav','Одиссея','2026 · TMDB 7.1']];
+  const cells=T.map((x,i)=>({key:x[0],title:x[1],meta:x[2],w:116,h:174,f:i===1}));
+  const big={key:'fx2',title:'Начало',f:1,w:299,h:168,prog:48,progH:4,big:14,sub:'На 1:12:40 · ещё 1 ч 41 мин',nocap:1};
+  const cc=(tt,m,key,pr,f)=>({key:key,title:tt,meta:m,w:216,h:122,prog:pr,progH:3,f:f,cap1:1});
+  if(part===1){
+    h+=LAB(184,'Ряд главной; фокус на самом длинном названии (светлый постер, 35 % просмотра)');
+    if(k===0){ h+=rowc('r1',F3.b,R5,48,206,0,0,CAP);
+      strip.forEach((x,i)=>{ h+=rowc('r'+(i+2),F3.b,[{key:x[0],title:x[1],f:1,cap1:1,w:84,h:126}],48+i*300,700,84,126,15); }); }
+    else { h+=kline(R5.map(o=>Object.assign({},o)),112,168,48,206,18,10);
+      strip.forEach((x,i)=>{ h+=kline([{key:x[0],title:x[1],f:1,cap1:1,w:84,h:126}],84,126,48+i*300,700,18,10); }); }
+    h+=LAB(672,'Светлый · тёмный · пёстрый · лавандовый постер в фокусе (по одному)');
+  } else if(part===2){
+    h+=LAB(184,'Каталог: 6 колонок 116 × 174, зазор 18, видно полтора ряда; фокус на второй');
+    if(k===0){ const g2=geo(F3.b,116,174,CAP+2+14), lp=Math.ceil(g2.eh/4)*4, vp=Math.ceil(g2.ev/4)*4;
+      h+='<div class="gridc" id="r1" style="left:48px;top:206px;width:'+DP(6*116+5*18+2*lp)+';height:840px;padding:'+DP(vp)+' '+DP(lp)+';grid-template-columns:repeat(6,'+DP(116)+');column-gap:'+DP(18)+';row-gap:'+DP(24)+';align-content:start">'+cells.concat(T.slice().reverse().map(x=>({key:x[0],title:x[1],meta:x[2],w:116,h:174}))).map(o=>kc(o,F3.b)).join('')+'</div>'; }
+    else h+='<div class="kline" style="position:absolute;left:48px;top:206px;display:grid;grid-template-columns:repeat(6,'+DP(116)+');column-gap:'+DP(18)+';row-gap:'+DP(24)+';padding:'+DP(10)+' '+DP(8)+';background:rgba(255,255,255,.035);height:840px;overflow:hidden;align-content:start">'+cells.concat(T.slice().reverse().map(x=>({key:x[0],title:x[1],meta:x[2],w:116,h:174}))).map(o=>kkc(o,116,174)).join('')+'</div>';
+  } else {
+    h+=LAB(184,'«Продолжить»: раскрытая 299 × 168 в фокусе, прогресс 4 dp');
+    const items2=[cc('Бегущий по лезвию 2049','S1 · ещё 41 мин','color',62),cc('Одиссея','S2 · Е4 · ещё 12 мин','lav',80,1),cc('Марсианин','Ещё 1 ч 05 мин','fx4',24)];
+    if(k===0){ h+=rowc('r1',F3.b,[big,{key:'fx1',title:'Дюна',prog:20,nocap:1},{key:'dark',title:'Интерстеллар',prog:70,nocap:1}],48,206,299,168,0);
+      h+=LAB(640,'ContinueCard 216 × 122: подпись в 1 строку + мета; фокус на второй'); h+=rowc('r2',F3.b,items2,48,668,216,122,31); }
+    else { h+=kline([big,{key:'fx1',title:'Дюна',prog:20,nocap:1,w:112,h:168},{key:'dark',title:'Интерстеллар',prog:70,nocap:1,w:112,h:168}],299,168,48,206,18,10);
+      h+=LAB(640,'ContinueCard 216 × 122: подпись в 1 строку + мета; фокус на второй'); h+=kline(items2,216,122,48,668,18,10); }
+  }
+  return h+'</section>';
+}
+function checkK(root){
+  const el=root.querySelector('#chk'); if(!el||!root.classList.contains('kv0')&&!root.querySelector('.kk')) return;
+  if(root.classList.contains('kv0')){ el.className='tag'; el.textContent='Эталон K0 (F3b): подложка выступает на 6 dp и масштаб 1.04 — единственное исключение правила; замеры подложки — в итерации 2'; return; }
+  let minGap=99, minNb=99, up=0, side=0, capMoved=0, lines=0, n=0, ovCap=false, ovNb=false;
+  root.querySelectorAll('.kline').forEach(line=>{
+    line.querySelectorAll('.kk.f').forEach(k=>{
+      n++; const pp=k.querySelector('.pp'), ct=k.querySelector('.ct');
+      const rf=pp.getBoundingClientRect(); const st=pp.style.transform; pp.classList.add('nofocus');
+      const tf=getComputedStyle(pp).transform; pp.style.transform='none'; const r0=pp.getBoundingClientRect(); pp.style.transform=st; pp.classList.remove('nofocus');
+      up=Math.max(up,(r0.top-rf.top)/2); side=Math.max(side,(r0.left-rf.left)/2,(rf.right-r0.right)/2);
+      if(ct){ const c=ct.getBoundingClientRect(); const g=(c.top-rf.bottom)/2; minGap=Math.min(minGap,g); if(g<8-.01) ovCap=true; }
+      line.querySelectorAll('.kk:not(.f) .pp').forEach(o=>{ const r=o.getBoundingClientRect(); if(!(r.top<rf.bottom&&r.bottom>rf.top)) return; const dx=Math.max(r.left-rf.right,rf.left-r.right,0); minNb=Math.min(minNb,dx/2); if(dx<8*2-.01) ovNb=true; });
+      if(!ct) return;
+      const lh=parseFloat(getComputedStyle(ct).lineHeight); const cl=ct.cloneNode(true); cl.style.cssText='position:absolute;visibility:hidden;height:auto;display:block;-webkit-line-clamp:unset;width:'+ct.offsetWidth+'px'; ct.parentNode.appendChild(cl); lines=Math.max(lines,Math.round(cl.offsetHeight/lh)); cl.remove();
+    });
+    const lr=line.getBoundingClientRect(); line.querySelectorAll('.kk.f .pp').forEach(p=>{ const r=p.getBoundingClientRect(); if(r.top<lr.top-.5||r.left<lr.left-.5||r.right>lr.right+.5) ovCap=true; });
+  });
+  const ok=!ovCap&&!ovNb;
+  el.className='tag '+(ok?'ok':'bad');
+  el.textContent='DOM: подъём вверх '+up.toFixed(1)+' dp, вбок '+side.toFixed(1)+' dp (резерв: сверху 8 dp; по бокам — из зазора 18 dp, остаётся ≥ 8) · зазор постер → подпись в фокусе ≥ '+(minGap<99?minGap.toFixed(1):'—')+' dp (норма ≥ 8) · до соседнего постера ≥ '+(minNb<99?minNb.toFixed(1):'—')+' dp (норма ≥ 8) · подпись '+lines+' стр. · в пределах строки '+(ok?'✓':'✗');
+}
+(function(){
+  const kk=q.get('i3k'); if(kk===null) return;
+  document.body.classList.add('only');
+  app.innerHTML=kscene(+kk,+(q.get('s')||1));
+  const run=()=>document.querySelectorAll('.stage').forEach(checkK);
+  run(); window.addEventListener('load',run); (document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(run);
 })();
 </script>
 </body>
