@@ -1,0 +1,82 @@
+{
+ "package": "app.plasmatv.proto.nsh",
+ "serial": "emulator-5554",
+ "activity": "app.plasmatv.proto.nsh/.MainActivity",
+ "baseUrl": "http://10.0.2.2:8765/",
+ "startedAt": "2026-12-20T12:46:48Z",
+ "notAvailable": {
+  "player": "READY player не появился",
+  "leak": "READY details не появился в цикле 1"
+ },
+ "clockOffsetMs": -250,
+ "precondition": "проверяется перед каждой серией клавиш",
+ "coldStart": [
+  {
+   "label": "cold-1",
+   "clearCache": true,
+   "totalTimeMs": 204,
+   "readyMs": 1306,
+   "launchRefEpochMs": 1797770811676
+  }
+ ],
+ "warmStart": [
+  {
+   "label": "warm-1",
+   "clearCache": false,
+   "totalTimeMs": 183,
+   "readyMs": 1379,
+   "launchRefEpochMs": 1797770815162
+  }
+ ],
+ "memory": {
+  "afterReady": {
+   "totalPssKb": 135108,
+   "processes": {
+    "pid2476": 135108
+   },
+   "pids": [
+    2476
+   ]
+  },
+  "afterScroll": {
+   "totalPssKb": 174112,
+   "processes": {
+    "pid2476": 174112
+   },
+   "pids": [
+    2476
+   ]
+  }
+ },
+ "perfetto": {
+  "scroll": {
+   "file": "experiments/ui-proto/results/2026-12-20-tv36x64-nsh-smoke/perfetto-scroll.pbtx",
+   "sizeBytes": 331924
+  }
+ },
+ "scroll": {
+  "frames": {
+   "layers": [
+    "586827b ActivityRecordInputSink app.plasmatv.proto.nsh/.MainActivity#110",
+    "ActivityRecord{204028056 u0 app.plasmatv.proto.nsh/.MainActivity#105",
+    "c3e5e36 app.plasmatv.proto.nsh/app.plasmatv.proto.nsh.MainActivity#106",
+    "app.plasmatv.proto.nsh/app.plasmatv.proto.nsh.MainActivity#107"
+   ],
+   "source": "surfaceflinger-latency:app.plasmatv.proto.nsh/app.plasmatv.proto.nsh.MainActivity#107",
+   "latency": {
+    "frames": 111,
+    "p50Ms": 17.1,
+    "p95Ms": 50.2
+   }
+  },
+  "pairs": 93,
+  "p50Ms": 124,
+  "p95Ms": 141,
+  "keys": 93
+ },
+ "player": {
+  "readyDetailsMs": 57,
+  "readyPlayerMs": null
+ },
+ "leak": {}
+}

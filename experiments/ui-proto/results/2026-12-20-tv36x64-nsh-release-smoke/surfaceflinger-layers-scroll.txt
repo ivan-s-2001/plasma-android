@@ -1,0 +1,71 @@
+RequestedLayerState{Wallpaper BBQ wrapper#63 parentId=62}
+RequestedLayerState{com.android.systemui.wallpapers.ImageWallpaper#62 parentId=61}
+RequestedLayerState{WindowedMagnification:0:31#3 parentId=47}
+RequestedLayerState{HideDisplayCutout:0:14#4 parentId=3}
+RequestedLayerState{OneHanded:0:14#5 parentId=4}
+RequestedLayerState{AppZoomOut:0:0#6 parentId=5}
+RequestedLayerState{Leaf:0:0#7 parentId=6}
+RequestedLayerState{Leaf:1:1#8 parentId=5 z=1}
+RequestedLayerState{AppZoomOut:2:14#9 parentId=5 z=2}
+RequestedLayerState{DefaultTaskDisplayArea#10 parentId=9}
+RequestedLayerState{Leaf:3:12#11 parentId=9 z=1}
+RequestedLayerState{ImePlaceholder:13:14#12 parentId=9 z=2}
+RequestedLayerState{ImeContainer#13 parentId=107 relativeParentId=108 z=1}
+RequestedLayerState{OneHanded:15:15#14 parentId=3 z=1}
+RequestedLayerState{Leaf:15:15#15 parentId=14}
+RequestedLayerState{HideDisplayCutout:16:16#16 parentId=3 z=2}
+RequestedLayerState{OneHanded:16:16#17 parentId=16}
+RequestedLayerState{AppZoomOut:16:16#18 parentId=17}
+RequestedLayerState{Leaf:16:16#19 parentId=18}
+RequestedLayerState{OneHanded:17:17#20 parentId=3 z=3}
+RequestedLayerState{Leaf:17:17#21 parentId=20}
+RequestedLayerState{HideDisplayCutout:18:23#22 parentId=3 z=4}
+RequestedLayerState{OneHanded:18:23#23 parentId=22}
+RequestedLayerState{AppZoomOut:18:18#24 parentId=23}
+RequestedLayerState{Leaf:18:18#25 parentId=24}
+RequestedLayerState{Leaf:19:19#26 parentId=23 z=1}
+RequestedLayerState{AppZoomOut:20:21#27 parentId=23 z=2}
+RequestedLayerState{Leaf:20:21#28 parentId=27}
+RequestedLayerState{Leaf:22:22#29 parentId=23 z=3}
+RequestedLayerState{AppZoomOut:23:23#30 parentId=23 z=4}
+RequestedLayerState{Leaf:23:23#31 parentId=30}
+RequestedLayerState{Leaf:24:25#32 parentId=3 z=5}
+RequestedLayerState{HideDisplayCutout:26:31#33 parentId=3 z=6}
+RequestedLayerState{OneHanded:26:31#34 parentId=33}
+RequestedLayerState{AppZoomOut:26:31#35 parentId=34}
+RequestedLayerState{Leaf:26:31#36 parentId=35}
+RequestedLayerState{HideDisplayCutout:32:35#37 parentId=47 z=1}
+RequestedLayerState{OneHanded:32:32#38 parentId=37}
+RequestedLayerState{AppZoomOut:32:32#39 parentId=38}
+RequestedLayerState{Leaf:32:32#40 parentId=39}
+RequestedLayerState{AppZoomOut:33:33#41 parentId=37 z=1}
+RequestedLayerState{Leaf:33:33#42 parentId=41}
+RequestedLayerState{OneHanded:34:35#43 parentId=37 z=2}
+RequestedLayerState{AppZoomOut:34:35#44 parentId=43}
+RequestedLayerState{Leaf:34:35#45 parentId=44}
+RequestedLayerState{Leaf:36:36#46 parentId=47 z=2}
+RequestedLayerState{Display 0 name="Built-in Screen"#47}
+RequestedLayerState{Display Overlays#48 parentId=47 z=2147483647}
+RequestedLayerState{Input Overlays#49 parentId=47 z=2147483646}
+RequestedLayerState{Accessibility Overlays#50 parentId=47 z=2147483645}
+RequestedLayerState{Task=1#51 parentId=10}
+RequestedLayerState{Task=2#52 parentId=10 z=1}
+RequestedLayerState{ActivityRecord{252604857 u0 com.android.systemui/.tv.sensorprivacy.TvSensorPrivacyChangedActivity#53 parentId=52}
+RequestedLayerState{Task=3#54}
+RequestedLayerState{b381a23 ActivityRecordInputSink com.google.android.tvlauncher/.MainActivity#73 parentId=65 z=-2147483648}
+RequestedLayerState{home_task_overlay_container#56 parentId=51 z=2147483647}
+RequestedLayerState{da1e425 ActivityRecordInputSink app.plasmatv.proto.nsh/.MainActivity#112 parentId=107 z=-2147483648}
+RequestedLayerState{a8dd5e9 com.google.android.tvlauncher/com.google.android.tvlauncher.MainActivity#70 parentId=65}
+RequestedLayerState{Surface(name=44677b7 InputMethod)/@0x11c3042 - animation-leash of insets_animation#113 parentId=66}
+RequestedLayerState{WallpaperWindowToken{5d40731 showWhenLocked=false}#60 parentId=8}
+RequestedLayerState{2524e8f com.android.systemui.wallpapers.ImageWallpaper#61 parentId=60}
+RequestedLayerState{Task=4#64 parentId=51}
+RequestedLayerState{ActivityRecord{149682976 u0 com.google.android.tvlauncher/.MainActivity#65 parentId=64}
+RequestedLayerState{WindowToken{b5bd5f3 type=2011 android.os.Binder@bb42062}#66 parentId=13}
+RequestedLayerState{44677b7 InputMethod#67 parentId=113}
+RequestedLayerState{Task=83#79 z=2}
+RequestedLayerState{Task=84#93 z=2}
+RequestedLayerState{Task=85#106 parentId=10 z=2}
+RequestedLayerState{ActivityRecord{185571834 u0 app.plasmatv.proto.nsh/.MainActivity#107 parentId=106}
+RequestedLayerState{dabc468 app.plasmatv.proto.nsh/app.plasmatv.proto.nsh.MainActivity#108 parentId=107}
+RequestedLayerState{app.plasmatv.proto.nsh/app.plasmatv.proto.nsh.MainActivity#109 parentId=108}

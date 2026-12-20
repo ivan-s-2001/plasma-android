@@ -61,3 +61,14 @@ SurfaceFlinger p99 is calculated from the recorded rolling buffer of presentatio
 | flutter-impeller | 116.6 | 250.2/250.3/250.4 | 0/0 |
 
 All three non-reference variants exceed both the idle PSS (+20 MiB) and cold READY p95 (+250 ms) budgets. All four measured focus p95 values exceed 100 ms. Scroll p95 exceeds 33.3 ms for all four; gfxinfo player p95 passes for Compose and fails for Web, while Flutter gfxinfo has no frames, so the player budget is unverified there.
+
+## nsh — 2026-12-20
+
+Same TV, fixture and harness (`measure.py`, 10 cold + 10 warm). Release APK armeabi-v7a, nsh v0.10.0 (SHA-256 `351b3d65…`). First attempt ran behind the screensaver and aborted (`2026-12-20-tv8-nsh-aborted`); the result below is the second run, 3 min 34 s, exit 0. System settings unchanged (diff of `settings list global/secure/system` before/after).
+
+| Variant | Cold READY p50/p95 ms | Warm READY p50/p95 ms | TotalTime cold p50/p95 ms | PSS idle / scroll KiB | Scroll frames p50/p95 ms | Focus p50/p95 ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| nsh | 1712/2012 | 1625/1748 | 328/431 | 123309/324927 | 16.7/100.1 | 315/365 |
+| compose (2026-12-19) | 1452/1526 | 1305/1375 | 528/568 | 86864/112841 | 33.3/33.4 | 126/226 |
+
+Not available: player (nsh `<Video>` READY never appeared) and the leak cycle (READY details not seen in cycle 1).

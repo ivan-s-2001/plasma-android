@@ -19,6 +19,13 @@ experiments/ui-proto/fixture/out/
 experiments/ui-proto/web/node_modules/
 experiments/ui-proto/web/dist/
 
+# nsh-прототип: сгенерированные типы и бандл, рантайм-AAR (из GitHub Release,
+# URL и SHA-256 — в README прототипа), APK-артефакты прогонов
+experiments/ui-proto/nsh/.nsh/
+experiments/ui-proto/nsh/android/libs/
+experiments/ui-proto/nsh/android/src/main/assets/nsh/
+experiments/ui-proto/results/**/*.apk
+
 # Stray root-level pnpm artefacts created in worktrees (remote-web has its own)
 /node_modules/
 /package.json
