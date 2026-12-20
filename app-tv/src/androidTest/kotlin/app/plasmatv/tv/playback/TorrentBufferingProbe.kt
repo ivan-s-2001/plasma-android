@@ -116,7 +116,9 @@ class TorrentBufferingProbe : Instrumentation() {
             var rebuffers = 0
             var stallStarted = -1L
             var stallTotal = 0L
+            val durationMs = args.getString("seconds", "30").toLong() * 1000
             val playStarted = now()
+            val playDeadline = playStarted + durationMs
             Log.i(TAG, "play_epoch_ms=${System.currentTimeMillis()}")
             runOnMainSync {
                 val http = DefaultHttpDataSource.Factory()
@@ -130,7 +132,7 @@ class TorrentBufferingProbe : Instrumentation() {
                 player.addListener(object : Player.Listener {
                     override fun onPlaybackStateChanged(state: Int) {
                         val at = now()
-                        if (seek.get() != null) return
+                        if (at >= playDeadline) return
                         if (state == Player.STATE_READY) {
                             if (firstReady < 0) firstReady = at - playStarted
                             if (stallStarted >= 0) {
@@ -150,9 +152,8 @@ class TorrentBufferingProbe : Instrumentation() {
             }
             try {
                 Log.i(TAG, "sample_ms,position_ms,buffer_ms,loading,http_total_bytes,peer_Bps,seeds,preloaded_bytes,state")
-                val durationMs = args.getString("seconds", "30").toLong() * 1000
                 var sampledPss = false
-                while (now() - playStarted < durationMs) {
+                while (now() < playDeadline) {
                     val stats = session.stats()
                     if (!sampledPss && now() - playStarted >= durationMs / 2) {
                         Log.i(TAG, "pss_kib=${Debug.getPss()}")
@@ -164,11 +165,10 @@ class TorrentBufferingProbe : Instrumentation() {
                             "${player.isLoading},${received.get()},${stats.downloadSpeedBytesPerSecond}," +
                             "${stats.connectedSeeders},${stats.preloadedBytes},${player.playbackState}")
                     }
-                    delay(1_000)
+                    delay((playDeadline - now()).coerceIn(0, 1_000))
                 }
                 runOnMainSync {
-                    val at = now()
-                    val stallMs = stallTotal + if (stallStarted >= 0) at - stallStarted else 0
+                    val stallMs = stallTotal + if (stallStarted >= 0) playDeadline - stallStarted else 0
                     Log.i(TAG, "start_ms=$firstReady rebuffers=$rebuffers position_ms=${player.currentPosition}")
                     Log.i(TAG, "stall_ms=$stallMs")
                 }
