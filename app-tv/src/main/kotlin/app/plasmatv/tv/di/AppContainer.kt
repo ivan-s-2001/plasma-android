@@ -22,6 +22,9 @@ import app.plasmatv.core.model.torrent.TorrentEngineException
 import app.plasmatv.providers.catalog.tmdb.TmdbCatalogProvider
 import app.plasmatv.providers.catalog.tmdb.TmdbConfig
 import app.plasmatv.providers.catalog.tmdb.TmdbSourceMode
+import app.plasmatv.tv.data.TmdbKind
+import app.plasmatv.tv.data.services.TmdbRouteResolver
+import app.plasmatv.tv.data.tmdbConfigFrom
 import app.plasmatv.tv.data.tmdbImageRouting
 import app.plasmatv.core.torrentsearch.DefaultSearchCoordinator
 import app.plasmatv.core.torrentsearch.SearchEndpoint
@@ -434,6 +437,28 @@ class AppContainer(context: Context) {
     internal fun tmdbDataRoute(s: AppSettings): kotlinx.coroutines.flow.StateFlow<okhttp3.HttpUrl?>? =
         if (tmdbCredentials.effective(s.tmdbKey).isBlank()) null
         else (catalogs.raw(MediaId.TMDB, s) as? TmdbCatalogProvider)?.lastRequestedRoute
+
+    /**
+     * Active route determination for the settings card (206): AUTO enumerates the current candidates
+     * with the app's own race, DIRECT and CHOSEN probe their single host. The winner is recorded
+     * into the same state the card observes, so the card and the catalog share one route; the
+     * credential reaches only the API host, never an image host.
+     */
+    internal suspend fun resolveTmdbRoute(kind: TmdbKind, s: AppSettings): okhttp3.HttpUrl? {
+        if (kind == TmdbKind.DATA) {
+            val credential = tmdbCredentials.effective(s.tmdbKey)
+            if (credential.isBlank()) return null
+            val config = tmdbConfigFrom(s, credential)
+            val winner = TmdbRouteResolver.resolve(httpClient, kind, config.apiCandidates,
+                config.apiMode == TmdbSourceMode.AUTO, credential)
+            winner?.let { url -> (catalogs.raw(MediaId.TMDB, s) as? TmdbCatalogProvider)?.recordProbedRoute(url) }
+            return winner
+        }
+        val routing = tmdbImageRouting(s)
+        val winner = TmdbRouteResolver.resolve(httpClient, kind, routing.candidates, routing.failover, "")
+        winner?.let { url -> tmdbImages.recordProbedRoute(routing, url) }
+        return winner
+    }
 
     fun selectedCatalog(s: AppSettings) = catalogs.selected(s.catalogAdapter)
 

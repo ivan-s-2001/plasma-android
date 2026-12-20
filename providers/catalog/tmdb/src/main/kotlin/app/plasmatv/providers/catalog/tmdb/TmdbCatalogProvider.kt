@@ -183,6 +183,14 @@ class TmdbCatalogProvider(
     private val usedRoute = kotlinx.coroutines.flow.MutableStateFlow<HttpUrl?>(null)
     val lastRequestedRoute: kotlinx.coroutines.flow.StateFlow<HttpUrl?> = usedRoute
 
+    /**
+     * The settings screen records its active route probe here (206) so the card and the catalog share
+     * one route state; a later catalog request overwrites it as usual.
+     */
+    fun recordProbedRoute(url: HttpUrl) {
+        usedRoute.value = url
+    }
+
     private val client = tmdbApiClient(client)
     private val genreLock = Mutex()
     private val failover = TmdbHostFailover(clock)

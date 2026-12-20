@@ -21,6 +21,7 @@ import app.plasmatv.design.*
 import app.plasmatv.providers.catalog.tmdb.TmdbSourceMode
 import app.plasmatv.tv.R
 import app.plasmatv.tv.data.*
+import app.plasmatv.tv.data.services.tmdbImageRouteFrom
 import app.plasmatv.tv.di.AppContainer
 import app.plasmatv.tv.ui.profile.rememberProfileText
 import app.plasmatv.tv.ui.sources.label
@@ -65,6 +66,7 @@ internal fun ColumnScope.TmdbSourcesSection(
     container: AppContainer,
     first: FocusRequester,
     checkSource: suspend (TmdbKind, HttpUrl) -> ServerStatus,
+    resolveRoute: suspend (TmdbKind, AppSettings) -> HttpUrl? = { kind, s -> container.resolveTmdbRoute(kind, s) },
     notify: (Int) -> Unit,
 ) {
     val text = rememberProfileText()
@@ -88,8 +90,32 @@ internal fun ColumnScope.TmdbSourcesSection(
         ?.collectAsState()?.value
     val imageRouting by container.tmdbImageRoutingState.collectAsState()
     val imageObservation by container.tmdbImages.lastRequestedRoute.collectAsState()
-    val imageRoute = imageObservation?.takeIf { (route, _) -> route === imageRouting && route.sources == config }?.second
+    // By value, not by reference: the routing state is recreated on every settings emission, and a
+    // reference check would discard the observation and stick the card on «Проверяем…» (206).
+    val imageRoute = tmdbImageRouteFrom(imageObservation, imageRouting, config)
     val routes = mapOf(TmdbKind.DATA to dataRoute, TmdbKind.IMAGE to imageRoute)
+
+    // 206: the settings screen makes no catalog requests, so a passive observation never fills the
+    // card. While no route is known, resolve it actively — the same enumeration the app's own
+    // requests use — and record the winner into the observed state; the card shows the observed
+    // route, else the probe result, else «Не отвечает» instead of checking forever. The probe dies
+    // with the screen.
+    var dataDown by remember(routeKey) { mutableStateOf(false) }
+    var imageDown by remember(routeKey) { mutableStateOf(false) }
+    var dataResolved by remember(routeKey) { mutableStateOf<HttpUrl?>(null) }
+    var imageResolved by remember(routeKey) { mutableStateOf<HttpUrl?>(null) }
+    LaunchedEffect(routeKey, dataRoute) {
+        if (dataRoute != null) { dataDown = false; return@LaunchedEffect }
+        val resolved = resolveRoute(TmdbKind.DATA, settings)
+        dataResolved = resolved
+        dataDown = resolved == null
+    }
+    LaunchedEffect(routeKey, imageRoute) {
+        if (imageRoute != null) { imageDown = false; return@LaunchedEffect }
+        val resolved = resolveRoute(TmdbKind.IMAGE, settings)
+        imageResolved = resolved
+        imageDown = resolved == null
+    }
 
     fun update(change: (TmdbSources) -> TmdbSources, done: () -> Unit = {}) {
         if (busy) return
@@ -119,7 +145,11 @@ internal fun ColumnScope.TmdbSourcesSection(
 
     SettingsPageTitle(text(R.string.settings_section_tmdb_proxy), parent = text(R.string.settings_section_catalog),
         bottomGap = PlasmaSpace.x1 / 4)
-    TmdbRouteCard(text(if (mode == TmdbSourceMode.CHOSEN) R.string.tmdb_routes_chosen else R.string.tmdb_routes_current), routes)
+    fun routeText(route: HttpUrl?, resolved: HttpUrl?, down: Boolean): String = route?.host ?: resolved?.host
+        ?: if (down) text(R.string.rel_st_down) else text(R.string.rel_st_checking)
+    TmdbRouteCard(text(if (mode == TmdbSourceMode.CHOSEN) R.string.tmdb_routes_chosen else R.string.tmdb_routes_current),
+        mapOf(TmdbKind.DATA to routeText(dataRoute, dataResolved, dataDown),
+            TmdbKind.IMAGE to routeText(imageRoute, imageResolved, imageDown)))
     SegmentedTabs(TmdbSourceMode.entries.map { text(it.titleRes) }, mode.ordinal,
         { index -> update({ it.withMode(TmdbSourceMode.entries[index]) }) },
         itemHeight = PlasmaSpace.x8, inset = PlasmaSpace.BadgeVertical, horizontalPadding = PlasmaSpace.x3,
@@ -245,7 +275,7 @@ internal fun ColumnScope.TmdbSourcesSection(
 }
 
 @Composable
-private fun TmdbRouteCard(title: String, routes: Map<TmdbKind, HttpUrl?>) {
+private fun TmdbRouteCard(title: String, routes: Map<TmdbKind, String>) {
     val text = rememberProfileText()
     Column(Modifier.fillMaxWidth().background(PlasmaColors.Surface2, RoundedCornerShape(PlasmaShape.Lg))
         .padding(horizontal = PlasmaSpace.x3 + PlasmaSpace.BadgeVertical, vertical = PlasmaSpace.x3),
@@ -259,7 +289,7 @@ private fun TmdbRouteCard(title: String, routes: Map<TmdbKind, HttpUrl?>) {
                 }
                 Column(Modifier.weight(1f)) {
                     Text(text(kind.titleRes), style = MaterialTheme.typography.bodySmall, color = PlasmaColors.TextSecondary)
-                    Text(routes[kind]?.host ?: text(R.string.rel_st_checking), style = MaterialTheme.typography.titleMedium,
+                    Text(checkNotNull(routes[kind]), style = MaterialTheme.typography.titleMedium,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }

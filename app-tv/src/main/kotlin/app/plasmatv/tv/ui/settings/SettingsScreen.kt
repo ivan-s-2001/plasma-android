@@ -111,6 +111,9 @@ fun SettingsScreen(
     initialSection: String? = null,
     checkTmdbSource: suspend (TmdbKind, okhttp3.HttpUrl) -> app.plasmatv.core.model.source.ServerStatus =
         container::checkTmdbSource,
+    resolveRoute: suspend (TmdbKind, AppSettings) -> okhttp3.HttpUrl? = { kind, settings ->
+        container.resolveTmdbRoute(kind, settings)
+    },
 ) {
     val text = rememberProfileText()
     val opened = Section.entries.firstOrNull { it.name == initialSection }
@@ -341,7 +344,7 @@ fun SettingsScreen(
                         onAnchorChanged = { profileFocusId = it },
                         returning = returningToProfiles,
                         onReturned = { returningToProfiles = false })
-                    Section.CATALOG -> if (tmdbSourcesPage) TmdbSourcesSection(s, container, detailsFocus, checkTmdbSource) { sourceNotice = it }
+                    Section.CATALOG -> if (tmdbSourcesPage) TmdbSourcesSection(s, container, detailsFocus, checkTmdbSource, resolveRoute) { sourceNotice = it }
                         else CatalogSection(s, container, detailsFocus, ::save,
                             onOpenTmdbSources = { tmdbSourcesNav = tmdbSourcesNav.show() },
                             returnToTmdbSources = tmdbSourcesNav.focusRow,

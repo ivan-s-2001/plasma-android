@@ -13,7 +13,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import app.plasmatv.providers.catalog.tmdb.tmdbApiClient
 import app.plasmatv.providers.catalog.tmdb.tmdbAuthorization
-import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
@@ -52,7 +52,10 @@ object TmdbProxyChecks {
                     else -> ServerStatus.Down
                 }
             }
-        } catch (_: IOException) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Any failure of the probe (not only I/O) must end the check, never leave it hanging (206).
             ServerStatus.Down
         }
     }
@@ -67,7 +70,10 @@ object TmdbProxyChecks {
                     ServerStatus.Ok(response.receivedResponseAtMillis - response.sentRequestAtMillis)
                 else ServerStatus.Down
             }
-        } catch (_: IOException) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Any failure of the probe must end the check, never leave it hanging (206).
             ServerStatus.Down
         }
     }
