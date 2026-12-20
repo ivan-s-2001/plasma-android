@@ -48,7 +48,8 @@ R1 — законченное приложение без плагинов: TMDB
 ./gradlew :app-tv:lintDebug
 ```
 
-Релиз: `python3 tools/release.py --notes notes.md` собирает и подписывает APK в `local/release/`; `--draft` загружает черновик в GitHub Releases (только по поручению владельца). Ключ — вне репозитория, путь в `PLASMA_SIGNING`.
+Релиз: `python3 tools/release.py --notes notes.md` собирает и подписывает APK в `local/release/`; `--draft` загружает черновик в GitHub Releases (только по поручению владельца). `python3 tools/release.py --publish` публикует черновик текущей `appVersion` и затем отправляет подписанный фид в `plasma-media/services`.
+Ключи хранятся вне репозитория, пути задаются через `PLASMA_SIGNING` и `PLASMA_SERVICES_KEY`.
 
 Личные данные: `python3 tools/check-privacy.py` — сканирует `git ls-files` по шаблонам `local/privacy-patterns.txt` (локальные, вне git); exit 1 при находках.
 

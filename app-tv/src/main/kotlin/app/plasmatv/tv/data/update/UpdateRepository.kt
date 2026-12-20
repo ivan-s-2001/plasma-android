@@ -3,6 +3,9 @@ package app.plasmatv.tv.data.update
 import android.content.Context
 import android.os.Build
 import app.plasmatv.tv.BuildConfig
+import app.plasmatv.tv.data.services.DataStoreManifestCache
+import app.plasmatv.tv.data.services.PagesFirstManifestFetcher
+import app.plasmatv.tv.data.services.ServiceManifestParser
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
@@ -199,7 +202,15 @@ class UpdateRepository(
     }
 
     private fun showOffer(found: AppUpdate) {
-        mutableOffer.update { it?.takeIf { open -> open.update.version == found.version } ?: UpdateOffer(found) }
+        mutableOffer.update { open ->
+            if (open?.update?.version != found.version) return@update UpdateOffer(found)
+            // Prefer verified metadata if a previous check opened this offer via the unsigned fallback.
+            if ((open.stage == UpdateStage.Offer || open.stage is UpdateStage.DownloadFailed) && found.asset?.sha256 != null) {
+                open.copy(update = found)
+            } else {
+                open
+            }
+        }
     }
 
     private fun restorePending(): AppUpdate? {
@@ -287,11 +298,21 @@ class UpdateRepository(
     companion object {
         const val CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000L
 
-        fun create(context: Context, client: OkHttpClient, scope: CoroutineScope): UpdateRepository {
+        fun create(context: Context, client: OkHttpClient, scope: CoroutineScope): UpdateRepository =
+            create(context, client, scope, ServiceManifestParser.embeddedPublicKey)
+
+        internal fun create(context: Context, client: OkHttpClient, scope: CoroutineScope, publicKey: ByteArray): UpdateRepository {
             val preferences = SharedUpdatePreferences(context)
             return UpdateRepository(
                 preferences = preferences,
-                checker = UpdateChecker(GithubReleaseTransport(client)),
+                checker = UpdateChecker(
+                    GithubReleaseTransport(client),
+                    UpdateFeed(
+                        PagesFirstManifestFetcher(client, manifestFile = UPDATE_MANIFEST_FILE),
+                        DataStoreManifestCache.forUpdates(context),
+                        publicKey,
+                    ),
+                ),
                 downloader = ApkDownloader(File(context.cacheDir, "updates"), HttpApkTransport(client)),
                 scope = scope,
                 currentVersion = BuildConfig.VERSION_NAME,

@@ -120,6 +120,23 @@ class UpdateCheckerTest {
         } finally { directory.deleteRecursively() }
     }
 
+    @Test fun digestMismatchDeletesFullSizeFileAndMatchingDownloadSucceeds() = runBlocking {
+        val directory = Files.createTempDirectory("update-test").toFile()
+        try {
+            val downloader = ApkDownloader(directory, ApkTransport { _, file, _ -> file.writeText("abc") })
+            val expected = asset().copy(sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+            try {
+                downloader.download(expected.copy(sha256 = "0".repeat(64))) {}
+                fail("Expected checksum error")
+            } catch (e: UpdateDownloadException) {
+                assertTrue(e.checksumMismatch)
+                assertFalse(e.noSpace)
+            }
+            assertFalse(File(directory, "update.apk").exists())
+            assertEquals("abc", downloader.download(expected) {}.readText())
+        } finally { directory.deleteRecursively() }
+    }
+
     @Test fun releaseDescriptionIsShownWithoutMarkdown() {
         val body = "<!-- draft -->\r\n## Новое\r\n\r\n- **Плеер**: исправлен `seek`\r\n* Подробнее в [описании](https://example.com/a_b)\r\n" +
             "  - вложенный 2 * 2\r\n![снимок](https://example.com/1.png)\r\n\r\n\r\nСпасибо"

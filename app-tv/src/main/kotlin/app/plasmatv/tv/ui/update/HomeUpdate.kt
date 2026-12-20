@@ -66,8 +66,12 @@ fun HomeUpdate() {
 /** The offer of [UpdateRepository] as a dialog; nothing while there is no offer. Home and «О приложении» show it. */
 @Composable
 fun UpdateOfferDialog() {
+    UpdateOfferDialog((LocalContext.current.applicationContext as PlasmaApp).container.updates)
+}
+
+@Composable
+internal fun UpdateOfferDialog(repository: UpdateRepository) {
     val context = LocalContext.current
-    val repository = (context.applicationContext as PlasmaApp).container.updates
     val offer by repository.offer.collectAsState()
     val text = rememberProfileText()
     val language = LocalUiLanguage.current
