@@ -37,13 +37,26 @@ def verify(manifest, signature, public_key=PUBLIC_KEY):
 def sign(manifest, key, public_key=PUBLIC_KEY):
     with tempfile.TemporaryDirectory() as tmp:
         raw = Path(tmp) / 'signature'
-        subprocess.run(['openssl', 'pkeyutl', '-sign', '-inkey', str(key), '-rawin', '-in', str(manifest),
-                        '-out', str(raw)], check=True, stdout=subprocess.DEVNULL)
+        with Path(key).open('rb') as private_key:
+            result = subprocess.run(['openssl', 'pkeyutl', '-sign', '-inkey', '/dev/stdin',
+                                     '-rawin', '-in', str(manifest), '-out', str(raw)],
+                                    stdin=private_key, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if result.returncode:
+            raise ValueError('could not sign with PLASMA_SERVICES_KEY')
         encoded = Path(tmp) / 'signature.b64'
         encoded.write_bytes(base64.b64encode(raw.read_bytes()) + b'\n')
         if not verify(manifest, encoded, public_key):
             raise ValueError('signature does not match the embedded public key')
         shutil.copyfile(encoded, str(manifest) + '.sig')
+
+
+def publish_dir(manifest, directory, public_key=PUBLIC_KEY):
+    signature = Path(str(manifest) + '.sig')
+    if not verify(manifest, signature, public_key):
+        raise ValueError('manifest signature missing or invalid')
+    directory.mkdir(parents=True, exist_ok=True)
+    for source in (manifest, signature):
+        shutil.copy2(source, directory / source.name)
 
 
 def main():
@@ -55,6 +68,7 @@ def main():
     v.add_argument('manifest', nargs='?', type=Path, default=MANIFEST)
     p = sub.add_parser('publish-dir')
     p.add_argument('directory', type=Path)
+    p.add_argument('--manifest', type=Path, default=MANIFEST)
     args = parser.parse_args()
     try:
         if args.command == 'prepare':
@@ -72,11 +86,7 @@ def main():
             if not verify(args.manifest, Path(str(args.manifest) + '.sig')):
                 raise ValueError('manifest signature missing or invalid')
         else:
-            if not verify(MANIFEST, Path(str(MANIFEST) + '.sig')):
-                raise ValueError('manifest signature missing or invalid')
-            args.directory.mkdir(parents=True, exist_ok=True)
-            for source in (MANIFEST, Path(str(MANIFEST) + '.sig')):
-                shutil.copy2(source, args.directory / source.name)
+            publish_dir(args.manifest, args.directory)
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         print(f'FAIL: {exc}', file=sys.stderr)
         return 1

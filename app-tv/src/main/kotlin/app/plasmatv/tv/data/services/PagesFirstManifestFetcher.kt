@@ -18,18 +18,18 @@ class PagesFirstManifestFetcher(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val pagesBase: String = PAGES_BASE,
     private val jsDelivrBase: String = JSDELIVR_BASE,
+    private val manifestFile: String = MANIFEST_FILE,
 ) : RemoteManifestFetcher {
     companion object {
         const val PAGES_BASE = "https://plasma-media.github.io/services/"
         const val JSDELIVR_BASE = "https://cdn.jsdelivr.net/gh/plasma-media/services@main/"
         const val MANIFEST_FILE = "services.json"
-        const val SIGNATURE_FILE = "services.json.sig"
         /** A manifest is a few kilobytes; 1 MiB is a generous ceiling against a hostile or wrong response. */
         const val MAX_BYTES = 1L * 1024 * 1024
         const val FETCH_TIMEOUT_MS = 10_000L
     }
 
-    private val client = client.newBuilder().followRedirects(false).build()
+    private val client = client.newBuilder().followRedirects(false).followSslRedirects(false).build()
 
     override suspend fun fetch(accept: (ByteArray, ByteArray) -> Boolean): Pair<ByteArray, ByteArray>? {
         for (base in listOf(pagesBase, jsDelivrBase)) {
@@ -40,9 +40,9 @@ class PagesFirstManifestFetcher(
     }
 
     private suspend fun tryBase(base: String): Pair<ByteArray, ByteArray>? {
-        val manifest = fetchBytes(base + MANIFEST_FILE) ?: return null
+        val manifest = fetchBytes(base + manifestFile) ?: return null
         // The signature file is base64 text (possibly with a trailing newline); verify sees exact bytes.
-        val signature = fetchBytes(base + SIGNATURE_FILE)?.let { raw ->
+        val signature = fetchBytes(base + manifestFile + ".sig")?.let { raw ->
             runCatching { java.util.Base64.getDecoder().decode(raw.decodeToString().trim()) }.getOrNull()
         } ?: return null
         return manifest to signature

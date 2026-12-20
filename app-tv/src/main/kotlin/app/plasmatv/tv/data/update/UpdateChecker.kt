@@ -4,6 +4,7 @@ import app.plasmatv.core.network.execute
 import app.plasmatv.core.network.readUtf8Limited
 import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.*
 import kotlinx.serialization.SerialName
@@ -27,7 +28,27 @@ data class Version(val major: Int, val minor: Int, val patch: Int) : Comparable<
 }
 
 @Serializable
-data class UpdateAsset(val name: String, val size: Long, @SerialName("browser_download_url") val url: String)
+data class UpdateAsset(
+    val name: String,
+    val size: Long,
+    @SerialName("browser_download_url") val url: String,
+    val abi: String? = null,
+    val sha256: String? = null,
+)
+
+@Serializable
+private data class GithubAsset(val name: String, val size: Long, @SerialName("browser_download_url") val url: String)
+
+@Serializable
+private data class GithubReleaseResponse(
+    @SerialName("tag_name") val tag: String,
+    val name: String? = null,
+    val body: String? = null,
+    @SerialName("published_at") val publishedAt: String? = null,
+    val assets: List<GithubAsset> = emptyList(),
+) {
+    fun toRelease() = GithubRelease(tag, name, body, publishedAt, assets.map { UpdateAsset(it.name, it.size, it.url) })
+}
 
 @Serializable
 data class GithubRelease(
@@ -42,12 +63,13 @@ data class AppUpdate(val version: Version, val release: GithubRelease, val asset
 
 fun selectAsset(assets: List<UpdateAsset>, abi: String): UpdateAsset? {
     val apks = assets.filter { it.name.endsWith(".apk", true) && it.size > 0 && safeAssetUrl(it.url) }
-    return apks.firstOrNull { abi.isNotEmpty() && it.name.contains(abi) } ?: apks.firstOrNull { it.name.contains("universal") }
+    fun UpdateAsset.matches(abi: String) = this.abi?.let { it == abi } ?: name.contains(abi)
+    return apks.firstOrNull { abi.isNotEmpty() && it.matches(abi) } ?: apks.firstOrNull { it.matches("universal") }
 }
 
-private fun safeAssetUrl(value: String): Boolean {
+internal fun safeAssetUrl(value: String): Boolean {
     val url = value.toHttpUrlOrNull() ?: return false
-    return url.isHttps && url.host == "github.com" && url.username.isEmpty() && url.password.isEmpty() &&
+    return url.isHttps && url.host == "github.com" && url.port == 443 && url.username.isEmpty() && url.password.isEmpty() &&
         url.query == null && url.fragment == null && url.encodedPath.startsWith("/$PROJECT_REPOSITORY/releases/download/")
 }
 
@@ -81,7 +103,7 @@ class GithubReleaseTransport(client: OkHttpClient) : ReleaseTransport {
     }
 }
 
-/** A check that reached GitHub and understood the answer; [update] is null when nothing newer exists. */
+/** A check that understood a current release; [update] is null when nothing newer exists. */
 data class UpdateCheck(val update: AppUpdate?)
 
 /** Null when [current] or the release tag is not a version. */
@@ -92,17 +114,23 @@ fun evaluateRelease(release: GithubRelease, current: String, abi: String): Updat
 }
 
 /** Silent failures (null) are retryable on next startup; cancellation always propagates. */
-class UpdateChecker(private val transport: ReleaseTransport) {
+class UpdateChecker internal constructor(private val transport: ReleaseTransport, private val feed: UpdateFeed?) {
+    constructor(transport: ReleaseTransport) : this(transport, null)
+
     private val json = Json { ignoreUnknownKeys = true }
     suspend fun check(current: String, abi: String): UpdateCheck? = withContext(Dispatchers.IO) {
         try {
-            val release = json.decodeFromString<GithubRelease>(transport.latest() ?: return@withContext null)
+            val release = feed?.latest()
+                ?: json.decodeFromString<GithubReleaseResponse>(transport.latest() ?: return@withContext null).toRelease()
             evaluateRelease(release, current, abi)
         } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
     }
 }
 
-class UpdateDownloadException(val noSpace: Boolean = false) : IOException("APK download failed")
+class UpdateDownloadException(
+    val noSpace: Boolean = false,
+    val checksumMismatch: Boolean = false,
+) : IOException("APK download failed")
 
 /** Transport owns and closes its response; cancellation interrupts a blocked read. */
 fun interface ApkTransport { suspend fun copy(asset: UpdateAsset, file: File, progress: (Long) -> Unit) }
@@ -152,6 +180,22 @@ class ApkDownloader(
             transport.copy(asset, file, progress)
             ensureActive()
             if (file.length() != asset.size) throw UpdateDownloadException()
+            if (asset.sha256 != null) {
+                val digest = MessageDigest.getInstance("SHA-256")
+                file.inputStream().use { input ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        ensureActive()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        digest.update(buffer, 0, count)
+                    }
+                }
+                ensureActive()
+                if (!digest.digest().joinToString("") { "%02x".format(it) }.equals(asset.sha256, ignoreCase = true)) {
+                    throw UpdateDownloadException(checksumMismatch = true)
+                }
+            }
             complete = true
             file
         } catch (e: IOException) {

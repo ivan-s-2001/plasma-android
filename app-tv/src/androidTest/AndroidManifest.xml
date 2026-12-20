@@ -51,4 +51,5 @@
     <instrumentation android:name="app.plasmatv.tv.ui.sync.SyncIndicatorProbe" android:targetPackage="app.plasmatv.tv.debug" />
     <instrumentation android:name="app.plasmatv.tv.ui.sync.CloudSignInUiProbe" android:targetPackage="app.plasmatv.tv.debug" />
     <instrumentation android:name="app.plasmatv.tv.playback.NetworkSpeedProbe" android:targetPackage="app.plasmatv.tv.debug" />
+    <instrumentation android:name="app.plasmatv.tv.ui.update.UpdateFeedProbe" android:targetPackage="app.plasmatv.tv.debug" />
 </manifest>

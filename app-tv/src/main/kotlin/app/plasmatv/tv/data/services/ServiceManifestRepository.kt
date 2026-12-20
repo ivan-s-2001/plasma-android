@@ -1,5 +1,6 @@
 package app.plasmatv.tv.data.services
 
+import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -42,7 +43,7 @@ fun interface RemoteManifestFetcher {
  */
 class ServiceManifestRepository(
     private val bundled: () -> Pair<ByteArray, ByteArray>?,
-    private val remote: RemoteManifestFetcher,
+    remote: RemoteManifestFetcher,
     private val cache: ManifestCache,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val nowMs: () -> Long = System::currentTimeMillis,
@@ -56,6 +57,8 @@ class ServiceManifestRepository(
     private val _snapshot = MutableStateFlow<ServiceManifestSnapshot?>(null)
     val snapshot: StateFlow<ServiceManifestSnapshot?> = _snapshot.asStateFlow()
 
+    private val signedRemote = SignedManifestRemote(remote, cache, ::parse, ServiceManifest::issued)
+
     private val localLoaded = CompletableDeferred<Unit>()
     private val resolution = Mutex()
 
@@ -68,8 +71,7 @@ class ServiceManifestRepository(
     suspend fun resolve(): ServiceManifestSnapshot? = withContext(io) {
         resolution.withLock {
             val bundledManifest = bundled()?.let { (bytes, sig) -> parse(bytes, sig) }
-            val cached = recover { cache.read() }
-            val cachedManifest = cached?.let { parse(it.bytes, it.signature) }
+            val cachedManifest = signedRemote.cached()
             val local = listOfNotNull(
                 _snapshot.value,
                 cachedManifest?.let { ServiceManifestSnapshot(it, ManifestSource.CACHE) },
@@ -88,16 +90,7 @@ class ServiceManifestRepository(
             if (lastAttempt != null && now - lastAttempt < REFRESH_INTERVAL_MS) return@withLock local
 
             recordAttempt(now)
-            var verified: ServiceManifest? = null
-            val pair = recover {
-                remote.fetch { bytes, sig ->
-                    verified = parse(bytes, sig)?.takeIf { local == null || it.issued >= local.manifest.issued }
-                    verified != null
-                }
-            }
-            val fresh = verified ?: return@withLock local
-            if (pair == null) return@withLock local
-            recover { cache.write(CachedManifest(pair.first, pair.second, fresh.issuedMs, now)) }
+            val fresh = signedRemote.refresh(local?.manifest, now) ?: return@withLock local
             ServiceManifestSnapshot(fresh, ManifestSource.REMOTE).also { _snapshot.value = it }
         }
     }
@@ -109,12 +102,35 @@ class ServiceManifestRepository(
         lastAttemptInProcess = now
         recover { cache.recordAttempt(now) }
     }
+}
 
-    private suspend fun <T> recover(block: suspend () -> T): T? = try {
-        block()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        null
+/** Shared verification, anti-rollback and persistence for signed Pages manifests. The caller serializes refreshes. */
+internal class SignedManifestRemote<T>(
+    private val remote: RemoteManifestFetcher,
+    private val cache: ManifestCache,
+    private val parseVerified: (ByteArray, ByteArray) -> T?,
+    private val issued: (T) -> Instant,
+) {
+    suspend fun cached(): T? = recover { cache.read()?.let { parseVerified(it.bytes, it.signature) } }
+
+    suspend fun refresh(baseline: T?, now: Long): T? {
+        var verified: T? = null
+        val pair = recover {
+            remote.fetch { bytes, sig ->
+                verified = parseVerified(bytes, sig)?.takeIf { baseline == null || issued(it) >= issued(baseline) }
+                verified != null
+            }
+        } ?: return null
+        val fresh = verified ?: return null
+        recover { cache.write(CachedManifest(pair.first, pair.second, issued(fresh).toEpochMilli(), now)) }
+        return fresh
     }
+}
+
+private suspend fun <T> recover(block: suspend () -> T): T? = try {
+    block()
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    null
 }
