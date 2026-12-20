@@ -11,6 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -132,6 +134,22 @@ internal fun ColumnScope.TmdbSourcesSection(
                 style = MaterialTheme.typography.bodySmall)
         }
     } else {
+        val officialBadge = text(R.string.tmdb_source_official)
+        val manifestBadge = text(R.string.tmdb_source_manifest)
+        val customBadge = text(R.string.tmdb_source_custom)
+        val chosenBadge = text(R.string.tmdb_source_chosen_badge)
+        val currentBadge = text(R.string.tmdb_source_current)
+        val measure = rememberTextMeasurer()
+        val badgeStyle = MaterialTheme.typography.bodySmall
+        val density = LocalDensity.current
+        fun badgeWidth(label: String) = with(density) {
+            measure.measure(label, badgeStyle, maxLines = 1, softWrap = false).size.width.toDp() + PlasmaSpace.x1 * 2
+        }
+        val typeBadgeWidth = maxOf(PlasmaSpace.x16 + PlasmaSpace.x1,
+            badgeWidth(officialBadge), badgeWidth(manifestBadge), badgeWidth(customBadge))
+        val routeBadgeWidth = maxOf(PlasmaSpace.x16 + PlasmaSpace.NoteVertical, badgeWidth(currentBadge),
+            badgeWidth(chosenBadge) + PlasmaSize.WatchCheck + PlasmaSpace.x1)
+        val focusOutset = PlasmaSize.FocusOutset
         Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(PlasmaSpace.SheetGap)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(text(R.string.tmdb_sources_list), style = MaterialTheme.typography.titleLarge)
@@ -143,7 +161,8 @@ internal fun ColumnScope.TmdbSourcesSection(
                     Text(text(R.string.tmdb_source_add))
                 }
             }
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            Column(Modifier.weight(1f, fill = false).scrollOverscan(top = focusOutset, bottom = focusOutset)
+                .verticalScroll(rememberScrollState()).padding(vertical = focusOutset),
                 verticalArrangement = Arrangement.spacedBy(PlasmaSpace.x1)) {
                 rows.forEachIndexed { index, row ->
                     key(row.id) {
@@ -166,17 +185,17 @@ internal fun ColumnScope.TmdbSourcesSection(
                                 Text(text(row.kind.titleRes), Modifier.width(PlasmaSpace.x16 + PlasmaSpace.x1),
                                     style = MaterialTheme.typography.bodySmall)
                                 Spacer(Modifier.width(PlasmaSpace.SheetGap))
-                                Box(Modifier.width(PlasmaSpace.x16 + PlasmaSpace.x1)) {
-                                    ServerBadge(text(when {
-                                        row.custom -> R.string.tmdb_source_custom
-                                        row.official -> R.string.tmdb_source_official
-                                        else -> R.string.tmdb_source_manifest
-                                    }), active = false, invertOnFocus = true)
+                                Box(Modifier.width(typeBadgeWidth)) {
+                                    ServerBadge(when {
+                                        row.custom -> customBadge
+                                        row.official -> officialBadge
+                                        else -> manifestBadge
+                                    }, active = false, invertOnFocus = true)
                                 }
                                 Spacer(Modifier.width(PlasmaSpace.SheetGap))
-                                Box(Modifier.width(PlasmaSpace.x16 + PlasmaSpace.NoteVertical)) {
+                                Box(Modifier.width(routeBadgeWidth)) {
                                     if (selected || current) ServerBadge(
-                                        text(if (selected) R.string.tmdb_source_chosen_badge else R.string.tmdb_source_current),
+                                        if (selected) chosenBadge else currentBadge,
                                         icon = PlasmaIcon.Check.takeIf { selected }, invertOnFocus = true)
                                 }
                                 Spacer(Modifier.width(PlasmaSpace.SheetGap))
