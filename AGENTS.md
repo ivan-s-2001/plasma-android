@@ -54,7 +54,7 @@ R1 — законченное приложение без плагинов: TMDB
 Личные данные: `python3 tools/check-privacy.py` — сканирует `git ls-files` по шаблонам `local/privacy-patterns.txt` (локальные, вне git); exit 1 при находках.
 
 Для сборки ТВ и тестов модулей `:app-tv` и `:engine:embedded` Gradle берёт AAR
-из GitHub Release v0.1.9-plasma.1 форка `plasma-media/nuvio-engine`. Версия и SHA-256 закреплены
+из GitHub Release v0.1.9-plasma.2 форка `plasma-media/nuvio-engine`. Версия и SHA-256 закреплены
 в [gradle/engine.properties](gradle/engine.properties). После загрузки в кеш проекта
 AAR доступен с `--offline`, SHA-256 проверяется и при чтении из кеша.
 Для разработки можно переопределить AAR, указав вместе `plasma.engineAar` и

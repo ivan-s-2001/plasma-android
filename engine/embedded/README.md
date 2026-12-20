@@ -12,7 +12,7 @@ HTTP-поток слушает только `127.0.0.1`; BitTorrent слушае
 
 ## Закреплённый артефакт
 
-Gradle загружает `nuvio-engine-android-0.1.9-plasma.1.aar` из GitHub Release v0.1.9-plasma.1
+Gradle загружает `nuvio-engine-android-0.1.9-plasma.2.aar` из GitHub Release v0.1.9-plasma.2
 форка `plasma-media/nuvio-engine`. Версия и SHA-256 хранятся в
 [gradle/engine.properties](../../gradle/engine.properties). Задача
 `:resolveEmbeddedEngineAar` проверяет SHA-256 при каждой сборке. После
@@ -31,13 +31,13 @@ plasma.engineAarSha256=<64 шестнадцатеричных символа в 
 
 База форка — NuvioMedia/nuvio-engine v0.1.7
 (`371c9fa4f57cd8f025f3fec69d609fb44fee41c6`). Схема тегов форка — `vX.Y.Z-plasma.N`
-(решение 2026-12-07); API движка возвращает версию из тега, `0.1.9-plasma.1`.
-Тег `v0.1.9-plasma.1` указывает на коммит `25eb1196bd3a98aa2ffeab31056338eedee40814`.
-[Релиз v0.1.9-plasma.1](https://github.com/plasma-media/nuvio-engine/releases/tag/v0.1.9-plasma.1),
+(решение 2026-12-07); API движка возвращает версию из тега, `0.1.9-plasma.2`.
+Тег `v0.1.9-plasma.2` указывает на коммит `5964a412cc76e47b9f65e7184771531318128889`.
+[Релиз v0.1.9-plasma.2](https://github.com/plasma-media/nuvio-engine/releases/tag/v0.1.9-plasma.2),
 [отчёт ENG-TAGS](https://github.com/plasma-media/nuvio-engine/blob/main/docs/reports/ENG-TAGS.md),
 [отчёт FIX-ENG](https://github.com/plasma-media/nuvio-engine/blob/cd6f22a7d1a198f8965093cf915c71e7774e08f8/docs/reports/FIX-ENG.md).
 
-SHA-256 AAR — `ac5712879d862c82984409814daeaa0324987c0125858e14b88fc8bbda6ea9a8`
+SHA-256 AAR — `3f34ec31fb6daf5ee20dac5106d21674ca6a23f0ce104425e83762a5f725901a`
 (совпал с `.sha256` релиза). Прежний релиз `v0.1.8` удалён: тег мог совпасть с upstream.
 [build-results.json](https://github.com/plasma-media/nuvio-engine/releases/download/v0.1.8/build-results.json).
 
