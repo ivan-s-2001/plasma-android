@@ -38,6 +38,32 @@ class HomeRowHoldTest {
         else -> Int.MAX_VALUE // ряды каталога ниже рядов истории
     }
 
+    @Test fun `new cards replace a focused placeholder in place`() {
+        val old = row("for_you", listOf(1L, 2L))
+        val fresh = row("for_you", listOf(3L, 4L))
+        rows["for_you"] = old
+        focusedRow = "for_you"
+        hold.approach("for_you")
+        hold.submit("for_you", fresh)
+        assertEquals(old, rows["for_you"])
+
+        hold.submit("for_you", fresh, replacingPlaceholder = true)
+        assertEquals(fresh, rows["for_you"])
+    }
+
+    @Test fun `an empty result leaves the focused placeholder shelf in place`() {
+        val old = row("for_you", listOf(1L, 2L))
+        rows["for_you"] = old
+        focusedRow = "for_you"
+        hold.approach("for_you")
+        hold.submit("for_you", null, replacingPlaceholder = true)
+        assertEquals(old, rows["for_you"])
+
+        focusedRow = "catalog"
+        hold.approach("catalog")
+        assertEquals(null, rows["for_you"])
+    }
+
     @Test fun `a user removal under focus lands immediately`() {
         rows["continue"] = row("continue", listOf(1L, 2L))
         focusedRow = "continue"

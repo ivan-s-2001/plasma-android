@@ -139,6 +139,9 @@ class RecommendationsRepository internal constructor(
     private val _latest = MutableStateFlow<Recommendations?>(null)
     /** Last result; null without a profile, with the switch off, or before the first calculation ever finished. */
     val latest: StateFlow<Recommendations?> = _latest.asStateFlow()
+    private val _initialEvaluationComplete = MutableStateFlow(false)
+    /** Includes a valid cached result and a completed attempt that kept the cache. */
+    val initialEvaluationComplete: StateFlow<Boolean> = _initialEvaluationComplete.asStateFlow()
     private val _available = MutableStateFlow<Boolean?>(null)
     /** «Для вас» can be chosen: switch on and a profile exists. Null until the history was read once. */
     val available: StateFlow<Boolean?> = _available.asStateFlow()
@@ -252,7 +255,11 @@ class RecommendationsRepository internal constructor(
     }
 
     private suspend fun evaluate(snapshot: Snapshot) {
-        if (!snapshot.useHistory) { clear(); return }
+        if (!snapshot.useHistory) {
+            clear()
+            _initialEvaluationComplete.value = true
+            return
+        }
         // Щель 1 исследования (§5.2, вариант 2; решение владельца 2026-12-16): первый пересчёт процесса не
         // должен успеть на устаревшей локальной истории до прихода обмена — иначе свежая история ждёт
         // MIN_INTERVAL_MS. «Догоняем» завершается успехом или ошибкой любого включённого маршрута,
@@ -263,14 +270,18 @@ class RecommendationsRepository internal constructor(
             snapshot.sourceScope.isEmpty() || it.signature.substringAfter('#') == snapshot.settingsKey
         }
         val upToDate = previous != null && previous.signature == snapshot.signature && now - previous.computedAtMs < STALE_MS
-        if (!upToDate) {
+        val usable = if (!upToDate) {
             // A setting is an explicit action and applies at once; history changes wait for the interval.
             val settingsChanged = previous == null || previous.signature.substringAfter('#') != snapshot.settingsKey
             val wait = lastRunMs + MIN_INTERVAL_MS - now
             if (!settingsChanged && lastRunMs > 0 && wait > 0) delay(wait)
             lastRunMs = clock()
-            if (!calculate(snapshot, previous)) return
-        } else if (!hasUnresolvedCollections(snapshot)) { collectionsPending = false; return }
+            calculate(snapshot, previous)
+        } else true
+        currentCoroutineContext().ensureActive()
+        _initialEvaluationComplete.value = true
+        if (!usable) return
+        if (upToDate && !hasUnresolvedCollections(snapshot)) { collectionsPending = false; return }
         resolveCollections(snapshot)
         // The profile as the calculation saw it: with the collections learned meanwhile.
         publishDebug(RecommendationEngine.profile(snapshot.inputs.activities, clock(), collectionIndex::collectionOf))
