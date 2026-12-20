@@ -9,13 +9,13 @@ class HomeContinueCaptionTest {
     private fun file(vararg candidates: String): String =
         candidates.map(::File).first(File::exists).readText()
 
-    @Test fun `continue row caption uses PlasmaText and home mockup keeps 24px gap`() {
+    @Test fun `continue row caption uses PlasmaText and home mockup keeps 32px gap`() {
         val home = file("src/main/kotlin/app/plasmatv/tv/ui/home/HomeScreen.kt", "app-tv/src/main/kotlin/app/plasmatv/tv/ui/home/HomeScreen.kt")
         val mockup = file("../docs/design/design/screens/home.html", "docs/design/design/screens/home.html")
         assertTrue(
             "Continue row caption should use PlasmaColors.PlasmaText",
             "row.section.id == CONTINUE_SECTION_ID) PlasmaColors.PlasmaText" in home,
         )
-        assertTrue("home.html should have 24px (12 dp) margin below row h2", "margin:0 0 24px" in mockup)
+        assertTrue("home.html should have 32px (16 dp, design system v2) margin below row h2", "margin:0 0 32px" in mockup)
     }
 }
