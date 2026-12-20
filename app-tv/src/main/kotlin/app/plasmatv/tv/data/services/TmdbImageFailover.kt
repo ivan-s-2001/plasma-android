@@ -39,6 +39,20 @@ internal data class TmdbImageRouting(
     fun bypassCache(url: HttpUrl): Boolean = !failover && baseOf(url) != null
 }
 
+/**
+ * The card's image route: the last requested host, kept only while it belongs to the current
+ * routing configuration. Comparison is by value, not by reference (206): the routing state is
+ * recreated on every settings emission (a new generation for the same configuration) and a
+ * reference check would discard the observation and leave the card stuck on «Проверяем…».
+ */
+internal fun tmdbImageRouteFrom(
+    observation: Pair<TmdbImageRouting, HttpUrl>?,
+    routing: TmdbImageRouting?,
+    config: app.plasmatv.tv.data.TmdbSources,
+): HttpUrl? = observation?.takeIf { (route, _) ->
+    route.sources == config && route.candidates == routing?.candidates
+}?.second
+
 /** Coil looks in its caches before creating an OkHttp call. AUTO keeps its previous cache policy. */
 internal class TmdbImageCachePolicy(
     private val routing: suspend () -> TmdbImageRouting,
@@ -90,6 +104,11 @@ internal class TmdbImageFailover(
     val statuses = mutableStatuses.asStateFlow()
     private val usedRoute = MutableStateFlow<Pair<TmdbImageRouting, HttpUrl>?>(null)
     val lastRequestedRoute = usedRoute.asStateFlow()
+
+    /** The settings screen records its active image probe here (206) so one route state serves the card and the image requests. */
+    internal fun recordProbedRoute(routing: TmdbImageRouting, base: HttpUrl) {
+        usedRoute.value = routing to base
+    }
 
     private val pausedUntil = java.util.concurrent.ConcurrentHashMap<HttpUrl, Long>()
 

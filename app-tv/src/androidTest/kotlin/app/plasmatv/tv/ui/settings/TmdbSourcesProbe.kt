@@ -30,6 +30,7 @@ import app.plasmatv.tv.PlasmaApp
 import app.plasmatv.tv.data.TmdbCustomSource
 import app.plasmatv.tv.data.TmdbKind
 import app.plasmatv.tv.data.TmdbSources
+import app.plasmatv.tv.data.officialBase
 import app.plasmatv.tv.data.officialId
 import app.plasmatv.tv.data.services.ManifestHost
 import app.plasmatv.tv.data.services.ServiceManifest
@@ -55,6 +56,7 @@ class TmdbSourcesProbe : Instrumentation() {
     private lateinit var shots: File
     private var english = false
     private var badgesOnly = false
+    private var coldStart = false
     private val passed = mutableListOf<String>()
     private val container get() = (targetContext.applicationContext as PlasmaApp).container
 
@@ -62,6 +64,7 @@ class TmdbSourcesProbe : Instrumentation() {
         super.onCreate(arguments)
         english = arguments?.getString("locale") == "en-US"
         badgesOnly = arguments?.getString("badges") == "only"
+        coldStart = arguments?.getString("mode") == "coldroute"
         start()
     }
 
@@ -77,7 +80,7 @@ class TmdbSourcesProbe : Instrumentation() {
             uiAutomation.serviceInfo = uiAutomation.serviceInfo.apply {
                 flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
             }
-            if (english || badgesOnly) walkBadges() else {
+            if (coldStart) coldRoute() else if (english || badgesOnly) walkBadges() else {
                 showSettings()
                 walk()
             }
@@ -108,7 +111,10 @@ class TmdbSourcesProbe : Instrumentation() {
                                     checkTmdbSource = { kind, base ->
                                         check(kind == TmdbKind.DATA && base.host == "my-tmdb.example")
                                         ServerStatus.Ok(1)
-                                    })
+                                    },
+                                    // 206: the card resolves the route itself; the probe pins it to the
+                                    // official hosts so the walk does not depend on live network answers.
+                                    resolveRoute = { kind, _ -> kind.officialBase })
                             }
                             NavRail(shell, current = "settings", onHome = {}, onCatalog = {}, onSearch = {},
                                 onSettings = {}, onFavorites = {}, onHistory = {}, onBack = null)
@@ -119,6 +125,39 @@ class TmdbSourcesProbe : Instrumentation() {
         }
     }
 
+    /**
+     * 206: cold start, no catalog visit, no injected answers — the card must resolve both routes
+     * itself (a host or «Не отвечает») and never stay on «Проверяем…».
+     */
+    private fun coldRoute() {
+        runOnMainSync {
+            activity.setContent {
+                ProfileLanguage("ru-RU") {
+                    PlasmaTheme {
+                        val settings by container.settings.settings.collectAsState(null)
+                        val shell = rememberFocusShell()
+                        Box(Modifier.fillMaxSize().background(PlasmaColors.Bg)) {
+                            ContentZone(shell) {
+                                SettingsScreen(container, settings, "CATALOG")
+                            }
+                            NavRail(shell, current = "settings", onHome = {}, onCatalog = {}, onSearch = {},
+                                onSettings = {}, onFavorites = {}, onHistory = {}, onBack = null)
+                        }
+                    }
+                }
+            }
+        }
+        focus("Провайдер каталога")
+        key(KeyEvent.KEYCODE_DPAD_DOWN)
+        focus("Источники TMDB")
+        key(KeyEvent.KEYCODE_DPAD_CENTER)
+        waitFor("карточка «Текущие маршруты» завершена", 25_000) { "Проверяем…" !in text(root()) }
+        val card = text(root()).substringAfter("Текущие маршруты", "").substringBefore("Авто")
+        passed += "карточка:$card"
+        shot("tmdb-route-status-coldstart")
+        key(KeyEvent.KEYCODE_BACK)
+    }
+
     private fun walk() {
         focus("Провайдер каталога")
         key(KeyEvent.KEYCODE_DPAD_DOWN)
@@ -126,7 +165,7 @@ class TmdbSourcesProbe : Instrumentation() {
         shot("settings-catalog")
         key(KeyEvent.KEYCODE_DPAD_CENTER)
         focus("Авто")
-        see("Проверяем…")
+        see("Данные | api.themoviedb.org | Картинки | image.tmdb.org")
         key(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_CENTER)
         focus("Адрес · только HTTPS")
         key(KeyEvent.KEYCODE_BACK)
@@ -165,7 +204,7 @@ class TmdbSourcesProbe : Instrumentation() {
         focus("Только напрямую")
         key(KeyEvent.KEYCODE_DPAD_CENTER)
         see("Зеркала отключены")
-        see("Проверяем…")
+        see("Данные | api.themoviedb.org | Картинки | image.tmdb.org")
         check("Добавить свой" !in text(root()))
         shot("settings-catalog-tmdb-direct")
         key(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER)
@@ -300,8 +339,8 @@ class TmdbSourcesProbe : Instrumentation() {
 
     private fun see(expected: String) = waitFor("visible: $expected") { expected in text(root()) }
 
-    private fun waitFor(step: String, ready: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 5_000
+    private fun waitFor(step: String, deadlineMs: Long = 5_000, ready: () -> Boolean) {
+        val deadline = SystemClock.uptimeMillis() + deadlineMs
         while (!ready()) {
             check(SystemClock.uptimeMillis() < deadline) {
                 "$step; focus: ${text(focused(root()))}; screen: ${text(root())}"
