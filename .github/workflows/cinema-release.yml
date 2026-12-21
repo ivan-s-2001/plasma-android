@@ -1,0 +1,146 @@
+name: Cinema TV release
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['Sync Plasma upstream']
+    types: [completed]
+    branches: [main]
+  push:
+    branches: [main, cinema]
+    paths-ignore: ['docs/**', '**/*.md']
+
+permissions:
+  contents: read
+concurrency:
+  group: cinema-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'ivan-s-2001/plasma-android' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    outputs:
+      sha: ${{ steps.plan.outputs.sha }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cinema
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha=$(git rev-parse HEAD)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[] | select(.draft==false and .prerelease==false)][0].tag_name // ""')
+          if [[ -n "$latest" && "$GITHUB_EVENT_NAME" != workflow_dispatch ]]; then
+            if git diff --quiet "$latest" "$sha" -- . ':!docs/**' ':!*.md' ':!.github/**'; then
+              echo 'No new app changes' >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
+          echo "publish=yes" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v4
+        if: steps.plan.outputs.publish == 'yes'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - if: steps.plan.outputs.publish == 'yes'
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
+          ./gradlew --no-configuration-cache --max-workers=2 -PcinemaBuild="$GITHUB_RUN_NUMBER" \
+            :app-tv:testDebugUnitTest --tests 'app.plasmatv.tv.data.update.*' --tests 'app.plasmatv.tv.playback.*' \
+            --tests 'app.plasmatv.tv.ui.files.EpisodePlanTest' :app-tv:assembleRelease
+      - uses: actions/upload-artifact@v4
+        if: steps.plan.outputs.publish == 'yes'
+        with:
+          name: unsigned-cinema
+          path: app-tv/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: build
+    if: needs.build.outputs.publish == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned-cinema
+          path: unsigned
+      - name: Check release tools
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;37.0.0"
+          echo "$ANDROID_HOME/build-tools/37.0.0" >> "$GITHUB_PATH"
+      - name: Restore or initialize encrypted signing identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGN_PASS: ${{ secrets.CINEMA_SIGNING_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if (( ${#SIGN_PASS} < 32 )); then
+            echo "::error::Set CINEMA_SIGNING_PASSWORD to a unique random password of at least 32 characters and re-run this job."
+            exit 1
+          fi
+          cd "$RUNNER_TEMP"
+          gh auth setup-git
+          remote="https://github.com/$GITHUB_REPOSITORY.git"
+          key_ref=$(git ls-remote "$remote" refs/heads/cinema-signing)
+          if [[ -n "$key_ref" ]]; then
+            git clone -q --depth=1 --branch cinema-signing "$remote" vault
+            gpg --batch --pinentry-mode loopback --passphrase-fd 0 --output cinema.p12 --decrypt vault/cinema.p12.gpg <<< "$SIGN_PASS"
+          else
+            previous=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq 'length')
+            [[ "$previous" == 0 ]] || { echo "::error::Restore cinema-signing before signing another release"; exit 1; }
+            keytool -genkeypair -storetype PKCS12 -keystore cinema.p12 -alias cinema -storepass:env SIGN_PASS \
+              -keyalg RSA -keysize 3072 -validity 12000 -dname "CN=Plasma Cinema"
+            git init -q -b cinema-signing vault
+            gpg --batch --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 \
+              --s2k-count 65011712 --output vault/cinema.p12.gpg cinema.p12 <<< "$SIGN_PASS"
+            git -C vault add cinema.p12.gpg
+            git -C vault -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "Encrypted Cinema signing backup"
+            git -C vault push "$remote" HEAD:refs/heads/cinema-signing
+          fi
+          keytool -list -keystore cinema.p12 -storepass:env SIGN_PASS -alias cinema
+      - name: Sign and validate TV packages
+        env:
+          SIGN_PASS: ${{ secrets.CINEMA_SIGNING_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir signed
+          for abi in arm64-v8a armeabi-v7a universal; do
+            files=(unsigned/*"$abi"*.apk)
+            [[ ${#files[@]} == 1 && -f "${files[0]}" ]]
+            apk="signed/Plasma-Cinema-$abi.apk"
+            apksigner sign --ks "$RUNNER_TEMP/cinema.p12" --ks-key-alias cinema --ks-pass env:SIGN_PASS --out "$apk" "${files[0]}"
+            apksigner verify --print-certs "$apk"
+            aapt2 dump badging "$apk" > "$RUNNER_TEMP/metadata"
+            grep -F "package: name='app.plasmatv.cinema' versionCode='$GITHUB_RUN_NUMBER' versionName='2.0.$GITHUB_RUN_NUMBER'" "$RUNNER_TEMP/metadata"
+          done
+          cd signed
+          sha256sum *.apk > SHA256SUMS
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/cinema.p12"
+      - name: Publish verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ needs.build.outputs.sha }}
+        run: |
+          set -euo pipefail
+          tag="v2.0.$GITHUB_RUN_NUMBER"
+          current=$(gh api "repos/$GITHUB_REPOSITORY/commits/cinema" --jq .sha)
+          [[ "$current" == "$SOURCE" ]] || { echo "::error::Cinema changed during build. Run again."; exit 1; }
+          gh release create "$tag" signed/*.apk signed/SHA256SUMS -R "$GITHUB_REPOSITORY" --target "$SOURCE" \
+            --title "Plasma Cinema $tag" --latest --notes "Android TV 9+
+          - Для первой установки выберите Plasma-Cinema-universal.apk.
+          - Обновления доступны на телевизоре в настройках «О приложении».
+          - Для каталога укажите личный ключ TMDB.
+          Исходники Cinema: https://github.com/$GITHUB_REPOSITORY/commit/$SOURCE"

@@ -612,51 +612,56 @@ private fun Controls(
         fun Modifier.tracked(requester: FocusRequester): Modifier =
             focusRequester(requester).onFocusChanged { if (it.hasFocus) focus.last = requester }
         val text = app.plasmatv.tv.ui.profile.rememberProfileText()
-        if (visible) Box(Modifier.fillMaxSize().background(PlasmaColors.Video.copy(alpha = .46f)))
-        Row(Modifier.fillMaxWidth().playerTopShade().padding(horizontal = PlasmaSpace.x4, vertical = PlasmaSpace.x3),
+        Box(Modifier.fillMaxSize().background(PlasmaColors.Video.copy(alpha = PlasmaScrim.PanelDim)))
+        Box(Modifier.fillMaxWidth().height(PlasmaSize.PlayerTopShade2).playerTopShade())
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(PlasmaSize.PlayerBottomShade2).playerBottomShade())
+        Row(Modifier.fillMaxWidth().padding(horizontal = PlasmaSpace.SafeEnd, vertical = PlasmaSpace.SafeTop),
             horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x3)) {
-            PlayerIconButton(PlayerIcon.Back, text(R.string.details_back), onExit, Modifier.tracked(focus.back), caption = false)
-            Column(Modifier.weight(1f).padding(top = PlasmaSpace.x1)) {
+            GlassIconButton(PlayerIcon.Back, text(R.string.details_back), onExit, Modifier.tracked(focus.back),
+                size = PlasmaSize.PlayerIconZone)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PlasmaSpace.x1)) {
                 Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val note = state.recovery ?: state.resumedFromMs?.let { text(R.string.player_resuming_from, clock(it)) }
                 val line = listOfNotNull(state.episode?.let { text(R.string.player_season_episode, it.season, it.episode) }, episodeName, note)
-                if (line.isNotEmpty()) Text(line.joinToString(" · "), style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (line.isNotEmpty()) Text(line.joinToString(" · "), style = MaterialTheme.typography.bodyMedium,
+                    color = PlasmaColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (onPip != null) PlayerIconButton(PlayerIcon.Pip, text(R.string.cinema_pip), onPip, Modifier.tracked(focus.pip), caption = false)
-            if (visible) Text(wallClock().format(HOURS), style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(top = PlasmaSpace.x1))
-            PlayerIconButton(PlayerIcon.Settings, text(R.string.cinema_settings),
-                { onPanel(PlayerPanelKind.TUNE, focus.tune) }, Modifier.tracked(focus.tune), caption = false)
+            if (onPip != null) GlassIconButton(PlayerIcon.Pip, text(R.string.cinema_pip), onPip, Modifier.tracked(focus.pip),
+                size = PlasmaSize.PlayerIconZone)
+            if (visible) Box(Modifier.height(PlasmaSize.PlayerIconZone), contentAlignment = Alignment.Center) {
+                Text(wallClock().format(HOURS), style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"))
+            }
+            GlassIconButton(PlayerIcon.Settings, text(R.string.cinema_settings),
+                { onPanel(PlayerPanelKind.TUNE, focus.tune) }, Modifier.tracked(focus.tune), size = PlasmaSize.PlayerIconZone)
         }
         Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x12)) {
-            PlayerIconButton(PlayerIcon.Replay, text(R.string.player_back_10s), controller::seekBack, Modifier.tracked(focus.replay), badge = "10")
-            if (series) PlayerIconButton(PlayerIcon.Previous, text(R.string.cinema_previous),
+            horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x10)) {
+            GlassIconButton(PlayerIcon.Replay, text(R.string.player_back_10s), controller::seekBack, Modifier.tracked(focus.replay), badge = "10")
+            if (series) GlassIconButton(PlayerIcon.Previous, text(R.string.cinema_previous),
                 { previous?.invoke() }, Modifier.tracked(focus.previous), enabled = previous != null)
-            PlayerIconButton(if (state.playing) PlayerIcon.Pause else PlayerIcon.Play,
+            GlassIconButton(if (state.playing) PlayerIcon.Pause else PlayerIcon.Play,
                 text(if (state.playing) R.string.player_pause else R.string.player_play), controller::togglePlay,
-                Modifier.tracked(focus.play), primary = true, caption = false)
-            if (series) PlayerIconButton(PlayerIcon.Next, text(R.string.player_next_episode),
+                Modifier.tracked(focus.play), size = PlasmaSize.PlayerPlay, iconSize = PlasmaSize.PlayerPlayIcon)
+            if (series) GlassIconButton(PlayerIcon.Next, text(R.string.player_next_episode),
                 { next?.play?.invoke() }, Modifier.tracked(focus.next), enabled = next != null)
-            PlayerIconButton(PlayerIcon.Forward, text(R.string.player_forward_10s), controller::seekForward, Modifier.tracked(focus.forward), badge = "10")
+            GlassIconButton(PlayerIcon.Forward, text(R.string.player_forward_10s), controller::seekForward, Modifier.tracked(focus.forward), badge = "10")
         }
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().playerBottomShade()
-            .padding(horizontal = PlasmaSpace.x5, vertical = PlasmaSpace.x3), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+            .padding(horizontal = PlasmaSpace.SafeEnd, vertical = PlasmaSpace.SafeTop), horizontalAlignment = Alignment.CenterHorizontally) {
             if (visible && !state.playing) TorrentStatLine(playbackStatItems(
                 (state.bufferedMs - state.positionMs).coerceAtLeast(0), torrent, text) +
                 StatItem(listOfNotNull(engineLabel, state.videoFormat, state.audioFormat).joinToString(" · ")))
             SeekBar(state, controller, onSeekInteraction, Modifier.tracked(focus.seek))
             Spacer(Modifier.height(PlasmaSpace.x4))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x4)) {
-                CinemaAction(PlayerIcon.Audio, text(R.string.cinema_quality),
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x3)) {
+                GlassPill(PlayerIcon.Audio, text(R.string.cinema_quality),
                     { onPanel(PlayerPanelKind.AUDIO, focus.audio) }, Modifier.tracked(focus.audio))
-                if (series) CinemaAction(PlayerIcon.Episodes, text(R.string.cinema_seasons),
+                if (series) GlassPill(PlayerIcon.Episodes, text(R.string.cinema_seasons),
                     { onPanel(PlayerPanelKind.CHOICE, focus.choice) }, Modifier.tracked(focus.choice))
-                CinemaAction(PlayerIcon.Subtitles, text(R.string.player_subtitles),
+                GlassPill(PlayerIcon.Subtitles, text(R.string.player_subtitles),
                     { onPanel(PlayerPanelKind.SUBTITLES, focus.subtitles) }, Modifier.tracked(focus.subtitles),
                     enabled = state.tracks.any { it.kind == TrackKind.TEXT })
-                PlayerIconButton(PlayerIcon.Frame, text(R.string.player_frame_format), onFrame, Modifier.tracked(focus.frame))
+                GlassIconButton(PlayerIcon.Frame, text(R.string.player_frame_format), onFrame, Modifier.tracked(focus.frame))
             }
         }
     }
@@ -707,11 +712,11 @@ private fun TracksPanel(state: PlaybackUiState, opened: PlayerPanelKind, control
     val focusAudio = audio.firstOrNull { it.selected && it.supported } ?: audio.firstOrNull { it.supported }
     PlayerPanel(onDismiss, first, textUi(if (tab == PlayerPanelKind.AUDIO) R.string.cinema_quality else R.string.player_subtitles),
         textUi(R.string.remote_close)) {
-        Row(Modifier.padding(bottom = PlasmaSpace.x2), horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x1)) {
-            CinemaTab(state.videoFormat ?: textUi(R.string.player_audio), tab == PlayerPanelKind.AUDIO, onClick = { tab = PlayerPanelKind.AUDIO },
+        Row(Modifier.padding(bottom = PlasmaSpace.x2), horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x2)) {
+            GenreTab(state.videoFormat ?: textUi(R.string.player_audio), tab == PlayerPanelKind.AUDIO, onClick = { tab = PlayerPanelKind.AUDIO },
                 modifier = if (tab == PlayerPanelKind.AUDIO && focusAudio == null) Modifier.focusRequester(first) else Modifier)
-            CinemaTab(textUi(R.string.cinema_change_quality), false, onQuality)
-            CinemaTab(textUi(app.plasmatv.tv.R.string.player_subtitles), tab == PlayerPanelKind.SUBTITLES, onClick = { tab = PlayerPanelKind.SUBTITLES })
+            GenreTab(textUi(R.string.cinema_change_quality), false, onQuality)
+            GenreTab(textUi(app.plasmatv.tv.R.string.player_subtitles), tab == PlayerPanelKind.SUBTITLES, onClick = { tab = PlayerPanelKind.SUBTITLES })
         }
         if (tab == PlayerPanelKind.AUDIO) {
               Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = PlasmaSpace.x1)) {
@@ -720,12 +725,12 @@ private fun TracksPanel(state: PlaybackUiState, opened: PlayerPanelKind, control
                     audio.forEach { option ->
                         key(option.key) {
                             OptionRow(TrackRules.shortName(option, textUi), TrackRules.details(option, textUi), option.selected, { controller.selectTrack(option) },
-                                if (option == focusAudio) Modifier.focusRequester(first) else Modifier, enabled = option.supported, compact = true, radio = true)
+                                if (option == focusAudio) Modifier.focusRequester(first) else Modifier, enabled = option.supported, compact = true)
                         }
                     }
                 }
                 if (focusAudio != null) {
-                    Spacer(Modifier.fillMaxWidth().height(PlasmaSpace.x1 / 4).background(PlasmaColors.Surface3))
+                    Spacer(Modifier.fillMaxWidth().height(PlasmaSize.MenuBorder).background(PlasmaColors.Stroke))
                     val delayLabel = remember(state.audioDelayMs, uiLang) {
                         val fmt = if (state.audioDelayMs % 100 == 0) app.plasmatv.tv.R.string.player_sec_1 else app.plasmatv.tv.R.string.player_sec_2
                         String.format(Locale.forLanguageTag(uiLang), textUi(fmt), state.audioDelayMs / 1_000.0)
@@ -824,24 +829,24 @@ private fun TunePanel(
     }
     PlayerPanel(onDismiss, first, text(R.string.cinema_settings), text(R.string.remote_close), compact = true) {
         SettingRow(text(R.string.player_speed), null, { onSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.size]) },
-            Modifier.focusRequester(first)) {
+            Modifier.focusRequester(first), icon = PlasmaIcon.Gauge) {
             Text(if (speed == 1f) text(R.string.player_speed_normal) + " (1×)" else formatPlaybackSpeed(speed, language))
             PlasmaIconImage(PlasmaIcon.Chevron)
         }
-        if (auto != null) SwitchRow(text(R.string.cinema_autoplay), null, auto, onAuto)
+        if (auto != null) SwitchRow(text(R.string.cinema_autoplay), null, auto, onAuto, icon = PlasmaIcon.Forward)
         if (state.audioGainAvailable) SwitchRow(text(R.string.cinema_boost),
             text(R.string.player_gain_db, state.audioGainDb), state.audioGainDb > 0,
-            { controller.adjustAudioGain((if (it) 6 else 0) - state.audioGainDb) })
-        SwitchRow(text(R.string.cinema_remember), null, keep, onKeep)
+            { controller.adjustAudioGain((if (it) 6 else 0) - state.audioGainDb) }, icon = PlasmaIcon.Tune)
+        SwitchRow(text(R.string.cinema_remember), null, keep, onKeep, icon = PlasmaIcon.Bookmark)
         SettingRow(text(R.string.player_frame_format), text(frame.labelRes),
-            { onFrame(FrameMode.entries[(frame.ordinal + 1) % FrameMode.entries.size]) })
+            { onFrame(FrameMode.entries[(frame.ordinal + 1) % FrameMode.entries.size]) }, icon = PlasmaIcon.Display)
         if (media?.namespace == "tmdb" && media.value.toLongOrNull() != null) {
-            SettingRow(text(R.string.cinema_share), null, { qr = "https://www.themoviedb.org/${media.type.key}/${media.value}" })
+            SettingRow(text(R.string.cinema_share), null, { qr = "https://www.themoviedb.org/${media.type.key}/${media.value}" }, icon = PlasmaIcon.Open)
         }
         SettingRow(text(R.string.cinema_diagnostics), null, {
             qr = listOfNotNull("Plasma ${app.plasmatv.tv.BuildConfig.VERSION_NAME}", "Android ${android.os.Build.VERSION.SDK_INT}",
                 state.videoFormat, state.audioFormat, clock(state.positionMs)).joinToString(" / ")
-        })
+        }, icon = PlasmaIcon.Info)
     }
 }
 

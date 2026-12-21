@@ -19,8 +19,6 @@ object PlasmaColors {
      * local dimming / OLED / HDR panels light the bars, and they look grey.
      */
     val Video = Color.Black
-    val CinemaPanel = Color(0xFF1E252D)
-    val CinemaAccent = Color(0xFF229FFF)
     val Success = Color(0xFF46D39A); val Warning = Color(0xFFFFB547); val Danger = Color(0xFFFF6B6B)
 }
 object PlasmaSpace {
