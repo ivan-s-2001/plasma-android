@@ -526,8 +526,16 @@ class SettingsRepository(
 
     private fun recentKey(id: ProfileId) = stringPreferencesKey("profile/${id.value}/${SettingKeys.RECENT_SEARCHES.name}")
 
+    private fun cinemaKey(id: ProfileId) = stringPreferencesKey("profile/${id.value}/cinema")
+
+    internal suspend fun cinemaDefaults(id: ProfileId): String? = store.data.first()[cinemaKey(id)]
+
+    internal suspend fun saveCinemaDefaults(id: ProfileId, value: String?) {
+        store.edit { if (value == null) it.remove(cinemaKey(id)) else it[cinemaKey(id)] = value }
+    }
+
     internal suspend fun removeLocalProfile(id: ProfileId) {
-        store.edit { it.remove(recentKey(id)) }
+        store.edit { it.remove(recentKey(id)); it.remove(cinemaKey(id)) }
     }
 
     suspend fun current(): AppSettings = settings.first()

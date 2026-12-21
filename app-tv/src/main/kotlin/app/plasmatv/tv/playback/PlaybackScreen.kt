@@ -1,6 +1,8 @@
 package app.plasmatv.tv.playback
 
 import android.view.KeyEvent
+import app.plasmatv.tv.R
+import kotlinx.coroutines.launch
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -144,12 +146,18 @@ internal fun PlaybackScreen(
         if (state.videoFrameRate >= 0f) afr.update(settings?.frameRateAuto == true, state.videoFrameRate)
     }
     val series = library.series != null
+    var previous by remember(ready, state.episode) { mutableStateOf<(() -> Unit)?>(null) }
     val next by produceState<NextEpisode?>(null, ready, state.episode) {
         value = null
         if (!series || ready.playbackEpisodes?.isEmpty() == true || ready == initial && target.episodes?.isEmpty() == true) return@produceState
         val rows = playbackDataOrNull { library.rows(ready.files, library.details()) }.orEmpty()
         val current = SourceKey.torrent(ready.files.metadata.infoHash, ready.file.id)
-        val row = withContext(Dispatchers.Default) { EpisodePlan.next(rows, current) }
+        val (before, row) = withContext(Dispatchers.Default) {
+            EpisodePlan.previous(rows, current) to EpisodePlan.next(rows, current)
+        }
+        if (before != null) previous = {
+            session.request(PlaybackChoice(ready.files.source, before.episodeRefs.first(), file = before.file))
+        }
         if (row == null) {
             // Конец сезона или неполная раздача: следующая вышедшая серия по TMDB, автоподбор (решение 2026-12-16).
             // Только если файл найден в составе раздачи: при сбое чтения состава (rows пуст) следующая серия может быть в ней же.
@@ -174,6 +182,12 @@ internal fun PlaybackScreen(
             session.request(PlaybackChoice(ready.files.source, ref, file = row.file))
         }
     }
+    val episodeName by produceState<String?>(null, library, state.episode) {
+        value = null
+        val episode = state.episode ?: return@produceState
+        value = playbackDataOrNull { library.loadEpisodes(episode.season) }
+            ?.firstOrNull { it.ref == episode }?.name?.takeIf { it.isNotBlank() }
+    }
     val episodeLine = state.episode?.let { text(app.plasmatv.tv.R.string.player_season_episode, it.season, it.episode) }
     val remoteNext by rememberUpdatedState(next)
     DisposableEffect(controller) {
@@ -189,7 +203,49 @@ internal fun PlaybackScreen(
     var interaction by remember(ready) { mutableIntStateOf(0) }
     var panel by remember(ready) { mutableStateOf<PlayerPanelKind?>(null) }
     var panelPosition by remember(ready) { mutableLongStateOf(0L) }
+    val profile = remember { container.currentProfile.id.value }
+    var keep by rememberSaveable { mutableStateOf(false) }
     var frame by rememberSaveable { mutableStateOf(FrameMode.FIT) }
+    var speed by rememberSaveable { mutableFloatStateOf(1f) }
+    var loaded by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(profile) {
+        if (!loaded && profile != null) {
+            val saved = try { container.settings.cinemaDefaults(profile) } catch (_: java.io.IOException) { null }
+            if (saved != null) {
+                keep = true
+                speed = saved.substringBefore('/').toFloatOrNull()?.takeIf { it in SPEEDS } ?: 1f
+                frame = FrameMode.entries.find { it.name == saved.substringAfter('/') } ?: FrameMode.FIT
+            }
+            loaded = true
+        }
+    }
+    LaunchedEffect(controller, speed) { controller.setSpeed(speed) }
+    fun changeDefaults(rememberChoice: Boolean, mode: FrameMode, rate: Float) {
+        val persist = keep || rememberChoice
+        frame = mode
+        speed = rate
+        keep = rememberChoice
+        if (profile != null && persist) appScope.launch {
+            try {
+                container.settings.saveCinemaDefaults(profile, if (rememberChoice) "$rate/${mode.name}" else null)
+            } catch (_: java.io.IOException) {
+                // Playback settings still apply for this session when storage is unavailable.
+            }
+        }
+    }
+    val activity = context.playbackActivity() as? androidx.activity.ComponentActivity
+    var pip by remember(activity) { mutableStateOf(activity?.isInPictureInPictureMode == true) }
+    DisposableEffect(activity) {
+        val listener = androidx.core.util.Consumer<androidx.core.app.PictureInPictureModeChangedInfo> {
+            pip = it.isInPictureInPictureMode
+        }
+        activity?.addOnPictureInPictureModeChangedListener(listener)
+        onDispose { activity?.removeOnPictureInPictureModeChangedListener(listener) }
+    }
+    val canPip = remember(activity) {
+        activity?.packageManager?.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE) == true
+    }
+    val scope = rememberCoroutineScope()
     var nextDismissed by remember(ready) { mutableStateOf(false) }
     var countdownStopped by remember(ready) { mutableStateOf(false) }
     val ended = state.ended
@@ -216,7 +272,7 @@ internal fun PlaybackScreen(
     // While the buffer refills the controls appear only after a key pressed during that wait.
     val bufferingSince = remember(state.buffering) { interaction }
     val rebuffering = state.buffering && state.started && state.error == null
-    val controlsShown = controlsVisible && switching == null && panel == null && !nextVisible && (!rebuffering || interaction > bufferingSince)
+    val controlsShown = !pip && controlsVisible && switching == null && (panel == null || panel == PlayerPanelKind.TUNE) && !nextVisible && (!rebuffering || interaction > bufferingSince)
     // Torrent statistics are polled only while something shows them; the session's single owner reads.
     var torrent by remember(ready) { mutableStateOf<TorrentStats?>(null) }
     val statsWanted = state.started && state.error == null && (controlsShown || (rebuffering && panel == null && switching == null))
@@ -239,7 +295,7 @@ internal fun PlaybackScreen(
     val introHidden = remember { mutableSetOf<String>() }
     val introKey = introScopeKey(target.media, state.episode, SourceKey.torrent(ready.files.metadata.infoHash, ready.file.id))
     // No panel, card or state layer owns the screen.
-    val introAllowed = state.started && state.error == null && switching == null && panel == null && !nextVisible
+    val introAllowed = !pip && state.started && state.error == null && switching == null && panel == null && !nextVisible
     val introShown = introAllowed && state.introVisible && introKey !in introHidden
     var introFocused by remember(controller) { mutableStateOf(false) }
     val introFocus = remember(controller) { FocusRequester() }
@@ -377,7 +433,13 @@ internal fun PlaybackScreen(
                 titleLogoUrl = target.titleLogoUrl)
             else -> {
                 if (rebuffering && panel == null) BufferingLayer(state, torrent, rebufferIndicatorMs(session.buffer))
-                Controls(state, target.title ?: ready.file.name, series, upcoming, torrent, visible = controlsShown,
+                Controls(state, target.title ?: ready.file.name, series, previous, upcoming, torrent, visible = controlsShown, episodeName = episodeName,
+                    onExit = exit, onFrame = { changeDefaults(keep, FrameMode.entries[(frame.ordinal + 1) % FrameMode.entries.size], speed) },
+                    onPip = if (canPip && activity != null) ({
+                        val entered = runCatching { activity.enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().build()) }
+                            .getOrDefault(false)
+                        if (entered) controlsVisible = false
+                    }) else null,
                     focus = focus, onPanel = { kind, opener ->
                         panelOpener = opener
                         panelPosition = state.positionMs
@@ -393,10 +455,16 @@ internal fun PlaybackScreen(
                     }
                 }
                 when (val open = panel) {
-                    PlayerPanelKind.AUDIO, PlayerPanelKind.SUBTITLES -> TracksPanel(state, open, controller, ::dismissPanel)
-                    PlayerPanelKind.CHOICE -> PlaybackChoicePanel(library, ready, state.episode, panelPosition, controller.state, preferences, history,
+                    PlayerPanelKind.AUDIO, PlayerPanelKind.SUBTITLES -> TracksPanel(state, open, controller, ::dismissPanel) {
+                        panel = PlayerPanelKind.QUALITY
+                    }
+                    PlayerPanelKind.CHOICE, PlayerPanelKind.QUALITY -> PlaybackChoicePanel(library, ready, state.episode, panelPosition, controller.state, preferences, history,
+                        title = target.title ?: ready.file.name, showReleases = open == PlayerPanelKind.QUALITY,
                         onChoose = { choice -> session.request(choice); panel = null }, onDismiss = ::dismissPanel)
-                    PlayerPanelKind.TUNE -> TunePanel(state.speed, frame, controller::setSpeed, { frame = it }, ::dismissPanel)
+                    PlayerPanelKind.TUNE -> TunePanel(speed, frame, { changeDefaults(keep, frame, it) }, { changeDefaults(keep, it, speed) }, ::dismissPanel,
+                        keep, { changeDefaults(it, frame, speed) }, settings?.nextEpisodeAutoPlay, { enabled ->
+                            scope.launch { container.settings.set(app.plasmatv.tv.data.SettingKeys.NEXT_EPISODE_AUTO_PLAY, enabled.toString()) }
+                        }, state, controller, target.media)
                     null -> Unit
                 }
                 if (nextVisible) NextEpisodeCard(upcoming, ended, counting = shouldCountNextEpisode(settings?.nextEpisodeAutoPlay == true, upcoming.reliable, countdownStopped),
@@ -438,11 +506,15 @@ private fun SwitchLayer(switch: PlaybackSwitch, onReturn: () -> Unit) {
 }
 
 /** Which floating panel of 8.7 is open. */
-private enum class PlayerPanelKind { AUDIO, SUBTITLES, CHOICE, TUNE }
+private enum class PlayerPanelKind { AUDIO, SUBTITLES, CHOICE, QUALITY, TUNE }
 
 private class PlaybackControlFocus {
     val play = FocusRequester()
     val seek = FocusRequester()
+    val previous = FocusRequester()
+    val pip = FocusRequester()
+    val back = FocusRequester()
+    val frame = FocusRequester()
     val replay = FocusRequester()
     val forward = FocusRequester()
     val subtitles = FocusRequester()
@@ -522,55 +594,69 @@ private fun TopBar(title: String, line: String?, endTitle: String, endCaption: S
 @Composable
 private fun wallClock(): LocalTime {
     var now by remember { mutableStateOf(LocalTime.now()) }
-    LaunchedEffect(Unit) { while (true) { delay(CLOCK_TICK_MS); now = LocalTime.now() } }
+    LaunchedEffect(Unit) { while (true) { delay(60_000L - System.currentTimeMillis() % 60_000L); now = LocalTime.now() } }
     return now
 }
 
-private val HOURS = DateTimeFormatter.ofPattern("H:mm")
+private val HOURS = DateTimeFormatter.ofPattern("HH:mm")
 
 @Composable
 private fun Controls(
-    state: PlaybackUiState, title: String, series: Boolean, next: NextEpisode?, torrent: TorrentStats?, visible: Boolean,
+    state: PlaybackUiState, title: String, series: Boolean, previous: (() -> Unit)?, next: NextEpisode?, torrent: TorrentStats?, visible: Boolean,
     focus: PlaybackControlFocus, onPanel: (PlayerPanelKind, FocusRequester) -> Unit, controller: PlaybackController,
-    onSeekInteraction: () -> Unit, engineLabel: String,
+    onSeekInteraction: () -> Unit, engineLabel: String, onExit: () -> Unit, onFrame: () -> Unit, onPip: (() -> Unit)?, episodeName: String?,
 ) {
     Box(Modifier.fillMaxSize().alpha(if (visible) 1f else 0f)) {
         // Every control reports focus gains so the intro offer can return focus to the exact
         // control that had it before the button appeared.
         fun Modifier.tracked(requester: FocusRequester): Modifier =
             focusRequester(requester).onFocusChanged { if (it.hasFocus) focus.last = requester }
-        if (visible) {
-            val text = app.plasmatv.tv.ui.profile.rememberProfileText()
-            val words = WatchWords.of(LocalUiLanguage.current)
-            val now = wallClock()
-            val left = (state.durationMs - state.positionMs).coerceAtLeast(0)
-            val note = state.recovery ?: state.resumedFromMs?.let { text(app.plasmatv.tv.R.string.player_resuming_from, clock(it)) }
-            val stats = playbackStatItems((state.bufferedMs - state.positionMs).coerceAtLeast(0), torrent, text) +
-                listOfNotNull(engineLabel, state.videoFormat, state.audioFormat).joinToString(" · ").let { listOf(StatItem(it)) }
-            TopBar(title, listOfNotNull(state.episode?.let { words.episode(it.season, it.episode) }, note).joinToString(" · ").ifEmpty { null },
-                now.format(HOURS), if (state.durationMs > 0) text(app.plasmatv.tv.R.string.player_ends_at, now.plusSeconds(left / 1000).format(HOURS)) else null, stats = stats)
-        }
         val text = app.plasmatv.tv.ui.profile.rememberProfileText()
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(PlasmaSize.PlayerBottomShade2).playerBottomShade()
-            .padding(horizontal = PlasmaSpace.x10).padding(bottom = PlasmaSpace.x5), verticalArrangement = Arrangement.Bottom) {
-            SeekBar(state, controller, onSeekInteraction, Modifier.padding(horizontal = PlasmaSpace.x2).tracked(focus.seek))
-            // Room for the caption that floats above a focused icon: it must not cover the time.
-            Spacer(Modifier.height(PlasmaSpace.x8))
-            // Icons only, no containers (8.7): transport on the left, tracks and settings on the right.
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x2)) {
-                PlayerIconButton(if (state.playing) PlayerIcon.Pause else PlayerIcon.Play, text(if (state.playing) app.plasmatv.tv.R.string.player_pause else app.plasmatv.tv.R.string.player_play),
-                    controller::togglePlay, Modifier.tracked(focus.play), primary = true)
-                PlayerIconButton(PlayerIcon.Replay, text(app.plasmatv.tv.R.string.player_back_10s), controller::seekBack, Modifier.tracked(focus.replay), badge = "10")
-                PlayerIconButton(PlayerIcon.Forward, text(app.plasmatv.tv.R.string.player_forward_10s), controller::seekForward, Modifier.tracked(focus.forward), badge = "10")
-                Spacer(Modifier.weight(1f))
-                if (state.tracks.any { it.kind == TrackKind.TEXT }) PlayerIconButton(PlayerIcon.Subtitles, text(app.plasmatv.tv.R.string.player_subtitles),
-                    { onPanel(PlayerPanelKind.SUBTITLES, focus.subtitles) }, Modifier.tracked(focus.subtitles))
-                if (state.tracks.any { it.kind == TrackKind.AUDIO }) PlayerIconButton(PlayerIcon.Audio, text(app.plasmatv.tv.R.string.player_audio),
+        if (visible) Box(Modifier.fillMaxSize().background(PlasmaColors.Video.copy(alpha = .46f)))
+        Row(Modifier.fillMaxWidth().playerTopShade().padding(horizontal = PlasmaSpace.x4, vertical = PlasmaSpace.x3),
+            horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x3)) {
+            PlayerIconButton(PlayerIcon.Back, text(R.string.details_back), onExit, Modifier.tracked(focus.back), caption = false)
+            Column(Modifier.weight(1f).padding(top = PlasmaSpace.x1)) {
+                Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val note = state.recovery ?: state.resumedFromMs?.let { text(R.string.player_resuming_from, clock(it)) }
+                val line = listOfNotNull(state.episode?.let { text(R.string.player_season_episode, it.season, it.episode) }, episodeName, note)
+                if (line.isNotEmpty()) Text(line.joinToString(" · "), style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (onPip != null) PlayerIconButton(PlayerIcon.Pip, text(R.string.cinema_pip), onPip, Modifier.tracked(focus.pip), caption = false)
+            if (visible) Text(wallClock().format(HOURS), style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(top = PlasmaSpace.x1))
+            PlayerIconButton(PlayerIcon.Settings, text(R.string.cinema_settings),
+                { onPanel(PlayerPanelKind.TUNE, focus.tune) }, Modifier.tracked(focus.tune), caption = false)
+        }
+        Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x12)) {
+            PlayerIconButton(PlayerIcon.Replay, text(R.string.player_back_10s), controller::seekBack, Modifier.tracked(focus.replay), badge = "10")
+            if (series) PlayerIconButton(PlayerIcon.Previous, text(R.string.cinema_previous),
+                { previous?.invoke() }, Modifier.tracked(focus.previous), enabled = previous != null)
+            PlayerIconButton(if (state.playing) PlayerIcon.Pause else PlayerIcon.Play,
+                text(if (state.playing) R.string.player_pause else R.string.player_play), controller::togglePlay,
+                Modifier.tracked(focus.play), primary = true, caption = false)
+            if (series) PlayerIconButton(PlayerIcon.Next, text(R.string.player_next_episode),
+                { next?.play?.invoke() }, Modifier.tracked(focus.next), enabled = next != null)
+            PlayerIconButton(PlayerIcon.Forward, text(R.string.player_forward_10s), controller::seekForward, Modifier.tracked(focus.forward), badge = "10")
+        }
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().playerBottomShade()
+            .padding(horizontal = PlasmaSpace.x5, vertical = PlasmaSpace.x3), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (visible && !state.playing) TorrentStatLine(playbackStatItems(
+                (state.bufferedMs - state.positionMs).coerceAtLeast(0), torrent, text) +
+                StatItem(listOfNotNull(engineLabel, state.videoFormat, state.audioFormat).joinToString(" · ")))
+            SeekBar(state, controller, onSeekInteraction, Modifier.tracked(focus.seek))
+            Spacer(Modifier.height(PlasmaSpace.x4))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x4)) {
+                CinemaAction(PlayerIcon.Audio, text(R.string.cinema_quality),
                     { onPanel(PlayerPanelKind.AUDIO, focus.audio) }, Modifier.tracked(focus.audio))
-                PlayerIconButton(PlayerIcon.Episodes, text(if (series) app.plasmatv.tv.R.string.player_episodes else app.plasmatv.tv.R.string.player_releases),
+                if (series) CinemaAction(PlayerIcon.Episodes, text(R.string.cinema_seasons),
                     { onPanel(PlayerPanelKind.CHOICE, focus.choice) }, Modifier.tracked(focus.choice))
-                next?.let { PlayerIconButton(PlayerIcon.Next, text(app.plasmatv.tv.R.string.player_next_episode), it.play, Modifier.tracked(focus.next)) }
-                PlayerIconButton(PlayerIcon.Tune, text(app.plasmatv.tv.R.string.player_settings), { onPanel(PlayerPanelKind.TUNE, focus.tune) }, Modifier.tracked(focus.tune))
+                CinemaAction(PlayerIcon.Subtitles, text(R.string.player_subtitles),
+                    { onPanel(PlayerPanelKind.SUBTITLES, focus.subtitles) }, Modifier.tracked(focus.subtitles),
+                    enabled = state.tracks.any { it.kind == TrackKind.TEXT })
+                PlayerIconButton(PlayerIcon.Frame, text(R.string.player_frame_format), onFrame, Modifier.tracked(focus.frame))
             }
         }
     }
@@ -606,11 +692,11 @@ private fun SeekBar(state: PlaybackUiState, controller: PlaybackController, onIn
 }
 
 /**
- * «Аудио · Субтитры» (8.7): one floating panel with two tabs; a choice applies at once. With more than
+ * «Аудио · Субтитры» (8.7): full-screen track selection; a choice applies at once. With more than
  * [LANGUAGE_GROUPING] subtitle languages the languages come first, then the tracks of one language.
  */
 @Composable
-private fun TracksPanel(state: PlaybackUiState, opened: PlayerPanelKind, controller: PlaybackController, onDismiss: () -> Unit) {
+private fun TracksPanel(state: PlaybackUiState, opened: PlayerPanelKind, controller: PlaybackController, onDismiss: () -> Unit, onQuality: () -> Unit) {
     var tab by remember { mutableStateOf(opened) }
     var language by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
@@ -619,11 +705,13 @@ private fun TracksPanel(state: PlaybackUiState, opened: PlayerPanelKind, control
     val textUi = app.plasmatv.tv.ui.profile.rememberProfileText()
     val uiLang = LocalUiLanguage.current
     val focusAudio = audio.firstOrNull { it.selected && it.supported } ?: audio.firstOrNull { it.supported }
-    PlayerPanel(onDismiss, first, scroll = false) {
+    PlayerPanel(onDismiss, first, textUi(if (tab == PlayerPanelKind.AUDIO) R.string.cinema_quality else R.string.player_subtitles),
+        textUi(R.string.remote_close)) {
         Row(Modifier.padding(bottom = PlasmaSpace.x2), horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x1)) {
-            GenreTab(textUi(app.plasmatv.tv.R.string.player_audio), tab == PlayerPanelKind.AUDIO, onClick = { tab = PlayerPanelKind.AUDIO },
+            CinemaTab(state.videoFormat ?: textUi(R.string.player_audio), tab == PlayerPanelKind.AUDIO, onClick = { tab = PlayerPanelKind.AUDIO },
                 modifier = if (tab == PlayerPanelKind.AUDIO && focusAudio == null) Modifier.focusRequester(first) else Modifier)
-            GenreTab(textUi(app.plasmatv.tv.R.string.player_subtitles), tab == PlayerPanelKind.SUBTITLES, onClick = { tab = PlayerPanelKind.SUBTITLES })
+            CinemaTab(textUi(R.string.cinema_change_quality), false, onQuality)
+            CinemaTab(textUi(app.plasmatv.tv.R.string.player_subtitles), tab == PlayerPanelKind.SUBTITLES, onClick = { tab = PlayerPanelKind.SUBTITLES })
         }
         if (tab == PlayerPanelKind.AUDIO) {
               Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = PlasmaSpace.x1)) {
@@ -632,7 +720,7 @@ private fun TracksPanel(state: PlaybackUiState, opened: PlayerPanelKind, control
                     audio.forEach { option ->
                         key(option.key) {
                             OptionRow(TrackRules.shortName(option, textUi), TrackRules.details(option, textUi), option.selected, { controller.selectTrack(option) },
-                                if (option == focusAudio) Modifier.focusRequester(first) else Modifier, enabled = option.supported, compact = true)
+                                if (option == focusAudio) Modifier.focusRequester(first) else Modifier, enabled = option.supported, compact = true, radio = true)
                         }
                     }
                 }
@@ -714,18 +802,46 @@ internal fun formatPlaybackSpeed(speed: Float, languageTag: String): String =
 
 /** «Настройки воспроизведения» (`tune`, 8.7): speed and frame format; applied at once. */
 @Composable
-private fun TunePanel(speed: Float, frame: FrameMode, onSpeed: (Float) -> Unit, onFrame: (FrameMode) -> Unit, onDismiss: () -> Unit) {
+private fun TunePanel(
+    speed: Float, frame: FrameMode, onSpeed: (Float) -> Unit, onFrame: (FrameMode) -> Unit,
+    onDismiss: () -> Unit, keep: Boolean, onKeep: (Boolean) -> Unit, auto: Boolean?, onAuto: (Boolean) -> Unit,
+    state: PlaybackUiState, controller: PlaybackController, media: app.plasmatv.core.model.media.MediaId?,
+) {
     val first = remember { FocusRequester() }
     val language = LocalUiLanguage.current
     val text = app.plasmatv.tv.ui.profile.rememberProfileText()
-    PlayerPanel(onDismiss, first) {
-        SheetSection(text(app.plasmatv.tv.R.string.player_speed))
-        SPEEDS.forEach { value ->
-            OptionRow(if (value == 1f) text(app.plasmatv.tv.R.string.player_speed_normal) else formatPlaybackSpeed(value, language), null, value == speed,
-                { onSpeed(value) }, if (value == speed) Modifier.focusRequester(first) else Modifier)
+    var qr by remember { mutableStateOf<String?>(null) }
+    val code = qr
+    if (code != null) {
+        val label = text(if (code.startsWith("https://")) R.string.cinema_share else R.string.cinema_diagnostics)
+        PlayerPanel({ qr = null }, first, label, text(R.string.remote_close), compact = true) {
+            Column(Modifier.fillMaxWidth().focusRequester(first).focusable(), horizontalAlignment = Alignment.CenterHorizontally) {
+                app.plasmatv.tv.ui.settings.PairingQr(code, label)
+                Text(code, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(PlasmaSpace.x3))
+            }
         }
-        SheetSection(text(app.plasmatv.tv.R.string.player_frame_format))
-        FrameMode.entries.forEach { mode -> OptionRow(text(mode.labelRes), null, mode == frame, { onFrame(mode) }) }
+        return
+    }
+    PlayerPanel(onDismiss, first, text(R.string.cinema_settings), text(R.string.remote_close), compact = true) {
+        SettingRow(text(R.string.player_speed), null, { onSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.size]) },
+            Modifier.focusRequester(first)) {
+            Text(if (speed == 1f) text(R.string.player_speed_normal) + " (1×)" else formatPlaybackSpeed(speed, language))
+            PlasmaIconImage(PlasmaIcon.Chevron)
+        }
+        if (auto != null) SwitchRow(text(R.string.cinema_autoplay), null, auto, onAuto)
+        if (state.audioGainAvailable) SwitchRow(text(R.string.cinema_boost),
+            text(R.string.player_gain_db, state.audioGainDb), state.audioGainDb > 0,
+            { controller.adjustAudioGain((if (it) 6 else 0) - state.audioGainDb) })
+        SwitchRow(text(R.string.cinema_remember), null, keep, onKeep)
+        SettingRow(text(R.string.player_frame_format), text(frame.labelRes),
+            { onFrame(FrameMode.entries[(frame.ordinal + 1) % FrameMode.entries.size]) })
+        if (media?.namespace == "tmdb" && media.value.toLongOrNull() != null) {
+            SettingRow(text(R.string.cinema_share), null, { qr = "https://www.themoviedb.org/${media.type.key}/${media.value}" })
+        }
+        SettingRow(text(R.string.cinema_diagnostics), null, {
+            qr = listOfNotNull("Plasma ${app.plasmatv.tv.BuildConfig.VERSION_NAME}", "Android ${android.os.Build.VERSION.SDK_INT}",
+                state.videoFormat, state.audioFormat, clock(state.positionMs)).joinToString(" / ")
+        })
     }
 }
 
@@ -823,7 +939,6 @@ private const val LANGUAGE_GROUPING = 6
 private const val NO_LANGUAGE = "\u0000"
 private val SPEEDS = listOf(.75f, 1f, 1.25f, 1.5f, 2f)
 private const val NEXT_WINDOW_MS = 30_000L
-private const val CLOCK_TICK_MS = 10_000L
 private const val SUBTITLES_ABOVE_CONTROLS = .45f
 private val REVEAL_KEYS = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
     KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER)

@@ -157,6 +157,18 @@ object EpisodePlan {
 
     private val EpisodeRow.lastRef: EpisodeRef? get() = episodeRefs.lastOrNull()
 
+    /** Never guess the previous episode from file order, bonus tracks or duplicate matches. */
+    fun previous(rows: List<EpisodeRow>, current: SourceKey): EpisodeRow? {
+        val active = rows.firstOrNull { it.source == current && it.canPlayAsEpisode } ?: return null
+        val ref = active.episodeRefs.first()
+        return rows.lastOrNull { row ->
+            val end = row.lastRef
+            row.canPlayAsEpisode && row.source != current && end != null &&
+                (end.season == ref.season && end.episode == ref.episode - 1 ||
+                    ref.episode == 1 && end.season > 0 && end.season == ref.season - 1)
+        }
+    }
+
     /** The next episode after [current] within this torrent, by season/episode; else the next file. */
     fun next(rows: List<EpisodeRow>, current: SourceKey): EpisodeRow? {
         val index = rows.indexOfFirst { it.source == current }

@@ -13,12 +13,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import app.plasmatv.tv.R
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.tv.material3.Button
@@ -48,7 +47,7 @@ import app.plasmatv.tv.ui.sources.releaseTags
 import app.plasmatv.tv.ui.sources.SearchSourceOptions
 import app.plasmatv.tv.ui.sources.searchProgress
 import app.plasmatv.tv.ui.SourcesViewModel
-import coil3.compose.AsyncImage
+import app.plasmatv.core.model.source.VideoResolution
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.StateFlow
@@ -65,12 +64,14 @@ internal fun PlaybackChoicePanel(
     playback: StateFlow<PlaybackUiState>,
     preferences: AutoPickPreferences,
     history: WatchHistory,
+    title: String,
+    showReleases: Boolean,
     onChoose: (PlaybackChoice) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val text = app.plasmatv.tv.ui.profile.rememberProfileText()
     val series = library.series
-    var tab by remember { mutableStateOf(if (series == null) ChoiceTab.RELEASES else ChoiceTab.EPISODES) }
+    var tab by remember { mutableStateOf(if (series == null || showReleases) ChoiceTab.RELEASES else ChoiceTab.EPISODES) }
     var filteredEpisode by remember { mutableStateOf<EpisodeRef?>(null) }
     val top = remember { FocusRequester() }
     val sourceFocus = remember { FocusRequester() }
@@ -91,13 +92,14 @@ internal fun PlaybackChoicePanel(
             library::previousReleases,
         ).collect { value = it }
     }
-    val initial = if (series == null && sourceOptions != null) sourceFocus else top
-    PlayerPanel({ if (sourcePanel) sourcePanel = false else onDismiss() }, initial, width = PlasmaSize.ChoicePanel, scroll = false) {
+    val initial = if (series == null && sourceOptions != null) sourceFocus else if (series != null && showReleases) releaseTab else top
+    PlayerPanel({ if (sourcePanel) sourcePanel = false else onDismiss() }, initial,
+        if (tab == ChoiceTab.EPISODES) title else text(R.string.cinema_quality), text(R.string.remote_close)) {
         if (series != null) {
             Row(Modifier.padding(bottom = PlasmaSpace.x2), horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x3)) {
-                GenreTab(text(app.plasmatv.tv.R.string.player_episodes), tab == ChoiceTab.EPISODES, { sourcePanel = false; filteredEpisode = null; tab = ChoiceTab.EPISODES },
+                CinemaTab(text(app.plasmatv.tv.R.string.player_episodes), tab == ChoiceTab.EPISODES, { sourcePanel = false; filteredEpisode = null; tab = ChoiceTab.EPISODES },
                     Modifier.focusRequester(top))
-                GenreTab(text(app.plasmatv.tv.R.string.player_releases), tab == ChoiceTab.RELEASES, { filteredEpisode = null; tab = ChoiceTab.RELEASES },
+                CinemaTab(text(app.plasmatv.tv.R.string.player_releases), tab == ChoiceTab.RELEASES, { filteredEpisode = null; tab = ChoiceTab.RELEASES },
                     Modifier.focusRequester(releaseTab))
             }
         } else {
@@ -132,9 +134,9 @@ internal fun PlaybackChoicePanel(
                         val seasonList = rememberLazyListState(initialFirstVisibleItemIndex = seasons.indexOf(season))
                         LazyRow(state = seasonList, horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x1)) {
                             items(seasons, key = { it }) { number ->
-                                FilterChip(if (number == 0) text(app.plasmatv.tv.R.string.player_specials) else text(app.plasmatv.tv.R.string.player_season_n, number), season == number) {
+                                CinemaTab(if (number == 0) text(app.plasmatv.tv.R.string.player_specials) else text(app.plasmatv.tv.R.string.player_season_n, number), season == number, {
                                     chosenSeason = number
-                                }
+                                })
                             }
                         }
                         key(season) {
@@ -199,7 +201,16 @@ internal fun PlaybackChoicePanel(
                 }
                 val result = list?.getOrNull()
                 if (result != null) {
-                    val releases = result.items
+                    val all = result.items
+                    val qualities = remember(all) { all.mapNotNull { it.source.resolution?.value }.distinct().sortedByDescending { it.lines } }
+                    var quality by remember(all) { mutableStateOf<VideoResolution?>(null) }
+                    val releases = remember(all, quality) { if (quality == null) all else all.filter { it.source.resolution?.value == quality } }
+                    if (qualities.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x2)) {
+                        CinemaTab(text(R.string.cinema_all), quality == null, { quality = null })
+                        qualities.forEach { resolution ->
+                            CinemaTab(AutoPick.qualityLabel(resolution), quality == resolution, { quality = resolution })
+                        }
+                    }
                     PanelCaption(listOfNotNull(filteredEpisode?.shortLabel(text), text(app.plasmatv.tv.R.string.player_autopick_rules), text.plural(app.plasmatv.tv.R.plurals.player_releases_count, releases.size, releases.size)).joinToString(" · "), reserve = true)
                     if (result.refreshFailed) PanelCaption(text(app.plasmatv.tv.R.string.player_refresh_failed))
                     if (result.emptyAnswer || result.refreshFailed) {
@@ -213,7 +224,7 @@ internal fun PlaybackChoicePanel(
                         PanelCaption(text(app.plasmatv.tv.R.string.player_no_releases_for_episode))
                         Spacer(Modifier.weight(1f))
                     } else {
-                        ReleaseList(releases, wanted, Modifier.weight(1f), takeFocus = sourceOptions == null) { release ->
+                        ReleaseList(releases, wanted, Modifier.weight(1f), takeFocus = sourceOptions == null && qualities.isEmpty()) { release ->
                             if (release.current) onDismiss()
                             else onChoose(PlaybackChoice(release.source, wanted, requireExact = filteredEpisode != null))
                         }
@@ -300,25 +311,20 @@ private fun EpisodeList(
             val position = live?.positionMs ?: saved?.positionMs ?: 0
             val fraction = if (duration > 0 && position > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else null
             ChoiceRow(isCurrent, PlasmaSize.PanelEpisodeRow, if (entries[focusIndex] == ref) Modifier.focusRequester(first) else Modifier, { select(ref) }) {
-                Box(Modifier.size(PlasmaSize.PanelEpisodeThumb, PlasmaSize.PanelEpisodeThumbHeight).clip(RoundedCornerShape(PlasmaShape.Xs)).background(PlasmaColors.Surface3)) {
-                    if (episode?.stillUrl != null) AsyncImage(episode.stillUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                    if (watched[ref] ?: (saved?.finished == true)) {
-                        Box(Modifier.align(Alignment.TopEnd).background(PlasmaColors.Bg, RoundedCornerShape(PlasmaShape.Xs))) {
-                            PlayerIconImage(PlayerIcon.Check, size = PlasmaSize.WatchRing, tint = PlasmaColors.PlasmaText)
-                        }
-                    }
-                    if (fraction != null) ThinBar(fraction, PlasmaSize.PanelEpisodeThumb, PlasmaColors.Plasma, Modifier.align(Alignment.BottomCenter))
-                }
                 Column(Modifier.weight(1f)) {
                     val faded = file == null && !isCurrent
-                    Text("${ref.episode}. ${episode?.name ?: file?.file?.name ?: text(app.plasmatv.tv.R.string.player_episode_n, ref.episode)}",
-                        color = rowColor(if (faded) PlasmaColors.TextTertiary else PlasmaColors.TextPrimary),
+                    Text("${ref.episode}. ${episode?.name?.takeIf { it.isNotBlank() } ?: file?.file?.name ?: text(app.plasmatv.tv.R.string.player_episode_n, ref.episode)}",
+                        color = rowColor(if (isCurrent) PlasmaColors.CinemaAccent else if (faded) PlasmaColors.TextTertiary else PlasmaColors.TextPrimary),
                         style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val locale = LocalUiLanguage.current
+                    val date = remember(episode?.airDate, locale) {
+                        episode?.airDate?.let { app.plasmatv.tv.ui.details.premiereDate(it, locale) }
+                    }
                     val runtime = duration.takeIf { it > 0 }?.let { remainingDuration(0, it, words) ?: words.duration(1) }
                     val remaining = if (position > 0 && saved?.finished != true) remainingWords(position, duration, words) else null
                     if (isCurrent) {
                         Row(horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.SmallGap), verticalAlignment = Alignment.CenterVertically) {
-                            val time = listOfNotNull(runtime, remaining).joinToString(" · ")
+                            val time = listOfNotNull(date, runtime, remaining).joinToString(" · ")
                             if (time.isNotEmpty()) {
                                 Text(time, style = MaterialTheme.typography.bodySmall, color = rowColor(PlasmaColors.TextSecondary),
                                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -326,12 +332,18 @@ private fun EpisodeList(
                             PanelCaption(text(app.plasmatv.tv.R.string.player_now_playing), rowColor(PlasmaColors.PlasmaText), 1)
                         }
                     } else if (faded) {
-                        PanelCaption(text(app.plasmatv.tv.R.string.player_not_in_release), rowColor(PlasmaColors.TextTertiary), 1)
+                        PanelCaption(listOfNotNull(date, text(R.string.player_not_in_release)).joinToString(" · "), rowColor(PlasmaColors.TextTertiary), 1)
                     } else {
-                        (remaining ?: runtime)?.let { PanelCaption(it, rowColor(PlasmaColors.TextSecondary), 1) }
+                        listOfNotNull(date, remaining ?: runtime).joinToString(" · ").takeIf { it.isNotBlank() }
+                            ?.let { PanelCaption(it, rowColor(PlasmaColors.TextSecondary), 1) }
                     }
+                    if (fraction != null) ThinBar(fraction, PlasmaSize.PanelEpisodeThumb, PlasmaColors.CinemaAccent)
                 }
+                val seen = watched[ref] ?: (saved?.finished == true)
+                PlayerIconImage(if (seen) PlayerIcon.Check else PlayerIcon.Eye,
+                    tint = rowColor(if (isCurrent || seen) PlasmaColors.CinemaAccent else PlasmaColors.TextSecondary))
             }
+            Spacer(Modifier.fillMaxWidth().height(PlasmaSize.MenuBorder).background(PlasmaColors.Stroke))
         }
     }
 }

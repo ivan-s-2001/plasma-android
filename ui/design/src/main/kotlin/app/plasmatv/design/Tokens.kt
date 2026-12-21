@@ -19,6 +19,8 @@ object PlasmaColors {
      * local dimming / OLED / HDR panels light the bars, and they look grey.
      */
     val Video = Color.Black
+    val CinemaPanel = Color(0xFF1E252D)
+    val CinemaAccent = Color(0xFF229FFF)
     val Success = Color(0xFF46D39A); val Warning = Color(0xFFFFB547); val Danger = Color(0xFFFF6B6B)
 }
 object PlasmaSpace {
@@ -125,7 +127,7 @@ object PlasmaSize {
     // Player 2026-11-20: icons without containers, floating panels.
     val PlayerTopShade2 = 130.dp; val PlayerBottomShade2 = 170.dp; val PlayerIconZone = 36.dp; val PlayerPlayZone = 42.dp
     val PlayerLineIcon = 18.dp; val PlayerPlayGlyph = 20.dp; val StatIcon = 13.dp; val PlayerThumb = 10.dp; val PlayerThumbFocused = 14.dp
-    val PlayerTrack = 3.dp; val PlayerPanel = 300.dp; val PanelRow = 40.dp; val PanelStepper = 28.dp
+    val CinemaSettings = 488.dp; val PlayerTrack = 3.dp; val PlayerPanel = 300.dp; val PanelRow = 40.dp; val PanelStepper = 28.dp
     val BufferRing = 32.dp; val BufferBar = 180.dp; val PrepareBar = 220.dp
     /** Room under the splash column for the hint and a gap: the reserved stall zone and its button never reach the hint (A41-REST 3). */
     val PrepareBottom = 52.dp

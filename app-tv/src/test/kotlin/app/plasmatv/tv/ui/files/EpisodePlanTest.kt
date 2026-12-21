@@ -22,6 +22,30 @@ class EpisodePlanTest {
 
     private val files = listOf(f(3, "Show/E03.mkv"), f(1, "Show/E01.mkv"), f(2, "Show/E02.mkv"), f(9, "Show/Extras/Making of.mkv"))
 
+    @Test fun previousSkipsExtrasAndStopsAtStart() {
+        val rows = EpisodePlan.rows(series, hash, files, emptyMap(), setOf(2))
+        assertEquals(key(1), EpisodePlan.previous(rows, key(2))?.source)
+        assertNull(EpisodePlan.previous(rows, key(1)))
+        assertNull(EpisodePlan.previous(rows, key(9)))
+        assertNull(EpisodePlan.previous(rows, key(42)))
+        assertNull(EpisodePlan.previous(rows.filterNot { it.source == key(2) }, key(3)))
+    }
+
+    @Test fun previousRejectsAmbiguousAndDisplacedEpisodes() {
+        val rows = EpisodePlan.rows(series, hash, files, emptyMap(), setOf(2))
+        assertNull(EpisodePlan.previous(rows.map { if (it.source == key(1)) it.copy(conflicting = true) else it }, key(2)))
+        assertNull(EpisodePlan.previous(rows.map { if (it.source == key(1)) it.copy(displaced = true) else it }, key(2)))
+    }
+
+    @Test fun previousUsesLastFileOfPriorSeasonAndHandlesCombinedFiles() {
+        val rows = EpisodePlan.rows(series, hash, files, emptyMap(), setOf(2))
+        val prior = rows[0].copy(manual = listOf(ep(1, 8), ep(1, 9)))
+        val first = rows[1].copy(manual = listOf(ep(2, 1), ep(2, 2)))
+        val both = listOf(prior, first, rows[2])
+        assertEquals(prior, EpisodePlan.previous(both, first.source))
+        assertEquals(first, EpisodePlan.previous(both, rows[2].source))
+    }
+
     @Test fun `release season fills missing season and rows are ordered`() {
         val rows = EpisodePlan.rows(series, hash, files, emptyMap(), setOf(2))
         assertEquals(listOf(1, 2, 3, 9), rows.map { it.file.id.value })

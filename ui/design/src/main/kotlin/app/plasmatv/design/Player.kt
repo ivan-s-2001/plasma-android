@@ -8,8 +8,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +31,8 @@ import androidx.tv.material3.*
 
 /** Icons of the player screens (docs/design/screens/player*.html). */
 enum class PlayerIcon(internal val res: Int) {
+    Pip(R.drawable.ic_player_pip), Back(R.drawable.ic_player_back), Previous(R.drawable.ic_player_previous), Eye(R.drawable.ic_player_eye),
+    Close(R.drawable.ic_close), Frame(R.drawable.ic_set_display), Settings(R.drawable.ic_nav_settings),
     Audio(R.drawable.ic_player_audio), Subtitles(R.drawable.ic_player_subtitles),
     Replay(R.drawable.ic_player_replay), Forward(R.drawable.ic_player_forward),
     Play(R.drawable.ic_player_play), Pause(R.drawable.ic_player_pause), Next(R.drawable.ic_player_next),
@@ -103,7 +103,7 @@ fun PlayerProgress(positionMs: Long, bufferedMs: Long, durationMs: Long, modifie
             fun bar(to: Float, color: Color) = drawLine(color, Offset(0f, y), Offset(size.width * to, y), track, StrokeCap.Round)
             bar(1f, Color.White.copy(alpha = PlasmaScrim.Track))
             bar(fraction(bufferedMs.coerceAtLeast(shown)), Color.White.copy(alpha = PlasmaScrim.PlayerBuffer))
-            bar(fraction(shown), PlasmaColors.Plasma)
+            bar(fraction(shown), if (focused) PlasmaColors.CinemaAccent else Color.White)
             val thumb = (if (focused) PlasmaSize.PlayerThumbFocused else PlasmaSize.PlayerThumb).toPx() / 2
             drawCircle(Color.White, thumb, Offset(size.width * fraction(shown), y))
         }
@@ -206,7 +206,7 @@ fun SheetSection(title: String) {
 /** One choice of a [PlayerSheet]; an unavailable option stays visible with its reason. */
 @Composable
 fun OptionRow(title: String, detail: String?, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
-              enabled: Boolean = true, compact: Boolean = false, trailing: (@Composable () -> Unit)? = null) {
+              enabled: Boolean = true, compact: Boolean = false, radio: Boolean = false, trailing: (@Composable () -> Unit)? = null) {
     val shape = RoundedCornerShape(PlasmaShape.Sm)
     val focus = if (compact) Modifier else Modifier.plasmaFocus(shape, 1f)
     Button(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth()
@@ -218,7 +218,13 @@ fun OptionRow(title: String, detail: String?, selected: Boolean, onClick: () -> 
             focusedContainerColor = PlasmaColors.Focus, focusedContentColor = PlasmaColors.OnFocus,
             disabledContainerColor = Color.Transparent, disabledContentColor = PlasmaColors.TextTertiary)) {
         Box(Modifier.size(PlasmaSize.PlayerIcon)) {
-            if (selected) PlayerIconImage(PlayerIcon.Check, tint = PlasmaColors.Plasma)
+            if (radio) {
+                val ink = if (selected) PlasmaColors.CinemaAccent else LocalContentColor.current
+                Canvas(Modifier.fillMaxSize()) {
+                    drawCircle(ink, size.minDimension * .43f, style = Stroke(size.minDimension * .09f))
+                    if (selected) drawCircle(ink, size.minDimension * .24f)
+                }
+            } else if (selected) PlayerIconImage(PlayerIcon.Check, tint = PlasmaColors.Plasma)
         }
         Spacer(Modifier.width(PlasmaSpace.x3))
         Column(Modifier.weight(1f)) {
@@ -278,15 +284,16 @@ fun TorrentStatLine(items: List<StatItem>, modifier: Modifier = Modifier, style:
  */
 @Composable
 fun PlayerIconButton(icon: PlayerIcon, label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
-                     primary: Boolean = false, badge: String? = null) {
+                     primary: Boolean = false, badge: String? = null, enabled: Boolean = true, caption: Boolean = true) {
     var focused by remember { mutableStateOf(false) }
     val zone = if (primary) PlasmaSize.PlayerPlayZone else PlasmaSize.PlayerIconZone
-    val glyph = if (primary) PlasmaSize.PlayerPlayGlyph else PlasmaSize.PlayerLineIcon
+    val glyph = if (primary) PlasmaSpace.x8 else PlasmaSpace.x6
     Box(modifier.size(zone), contentAlignment = Alignment.Center) {
-        Button(onClick = onClick, modifier = Modifier.fillMaxSize().onFocusChanged { focused = it.isFocused },
+        Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxSize().onFocusChanged { focused = it.isFocused },
             shape = ButtonDefaults.shape(CircleShape), contentPadding = PaddingValues(),
             scale = ButtonDefaults.scale(focusedScale = PlasmaFocusMetrics.PlayerIconScale),
             colors = ButtonDefaults.colors(containerColor = Color.Transparent, contentColor = PlasmaColors.TextPrimary,
+                disabledContainerColor = Color.Transparent, disabledContentColor = Color.White.copy(alpha = .35f),
                 focusedContainerColor = PlasmaColors.Focus, focusedContentColor = PlasmaColors.OnFocus)) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(painterResource(icon.res), contentDescription = label, modifier = Modifier.size(glyph))
@@ -297,39 +304,69 @@ fun PlayerIconButton(icon: PlayerIcon, label: String, onClick: () -> Unit, modif
             }
         }
         // The caption floats above the icon and never moves the row.
-        if (focused) Text(label, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium), color = PlasmaColors.TextPrimary,
+        if (focused && caption) Text(label, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium), color = PlasmaColors.TextPrimary,
             maxLines = 1, modifier = Modifier.align(Alignment.TopCenter).wrapContentWidth(unbounded = true)
                 .offset(y = -(PlasmaSpace.x6)).background(PlasmaColors.Bg.copy(alpha = PlasmaScrim.Badge), RoundedCornerShape(PlasmaShape.Xs))
                 .padding(horizontal = PlasmaSpace.x2, vertical = PlasmaSpace.x1 / 2))
     }
 }
 
-/**
- * Floating right panel over a playing frame (8.7: tracks, playback settings): 300 dp, 12 dp from the
- * edges, the frame stays visible under a 25% dim. A [ModalLayer]; a choice applies at once.
- */
+/** Full-screen selection lists and a smaller, centered settings dialog. */
 @Composable
 fun PlayerPanel(
     onDismiss: () -> Unit,
     initial: FocusRequester,
-    modifier: Modifier = Modifier,
-    width: Dp = PlasmaSize.PlayerPanel,
-    scroll: Boolean = true,
+    title: String,
+    closeLabel: String,
+    compact: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val reduced = LocalReducedMotion.current
-    val translation = remember(reduced) { Animatable(if (reduced) 0f else 1f) }
-    LaunchedEffect(translation) {
-        if (!reduced) translation.animateTo(0f, tween(PlasmaMotion.Medium, easing = PlasmaMotion.Easing))
+    ModalLayer(onDismiss, initial, Modifier.fillMaxSize().background(Color.Black.copy(alpha = .35f)),
+        contentAlignment = Alignment.Center) {
+        val surface = if (compact) Modifier.width(PlasmaSize.CinemaSettings).heightIn(max = PlasmaSize.CinemaSettings)
+            .background(PlasmaColors.CinemaPanel, RoundedCornerShape(PlasmaShape.Lg))
+        else Modifier.fillMaxSize().background(PlasmaColors.CinemaPanel)
+        Column(surface.padding(horizontal = if (compact) PlasmaSpace.x4 else PlasmaSpace.x8, vertical = PlasmaSpace.x3)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (!compact) Spacer(Modifier.width(PlasmaSize.PlayerIconZone))
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+                    textAlign = if (compact) TextAlign.Start else TextAlign.Center,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                PlayerIconButton(PlayerIcon.Close, closeLabel, onDismiss, caption = false)
+            }
+            Spacer(Modifier.fillMaxWidth().padding(vertical = PlasmaSpace.x2).height(PlasmaSize.MenuBorder).background(PlasmaColors.Stroke))
+            if (compact) Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(PlasmaSpace.x1), content = content)
+            else content()
+        }
     }
-    ModalLayer(onDismiss, initial, modifier.fillMaxSize().background(PlasmaColors.Bg.copy(alpha = PlasmaScrim.PanelDim)),
-        contentAlignment = Alignment.CenterEnd) {
-        Column(Modifier.padding(PlasmaSpace.x3).width(width).fillMaxHeight()
-            .graphicsLayer { translationX = translation.value * (size.width + PlasmaSpace.x3.toPx()) }
-            .background(PlasmaColors.Surface1, RoundedCornerShape(PlasmaShape.Lg))
-            .then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-            .padding(horizontal = PlasmaSpace.x3, vertical = PlasmaSpace.x5),
-            verticalArrangement = Arrangement.spacedBy(PlasmaSpace.x1), content = content)
+}
+
+@Composable
+fun CinemaAction(icon: PlayerIcon, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Button(onClick = onClick, enabled = enabled, modifier = modifier.height(PlasmaSize.PlayerControl),
+        shape = ButtonDefaults.shape(RoundedCornerShape(PlasmaShape.Sm)),
+        contentPadding = PaddingValues(horizontal = PlasmaSpace.x3),
+        colors = ButtonDefaults.colors(containerColor = Color.Transparent, contentColor = Color.White,
+            focusedContainerColor = Color.White, focusedContentColor = PlasmaColors.OnFocus,
+            disabledContainerColor = Color.Transparent, disabledContentColor = PlasmaColors.TextTertiary)) {
+        PlayerIconImage(icon)
+        Spacer(Modifier.width(PlasmaSpace.x2))
+        Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+    }
+}
+
+@Composable
+fun CinemaTab(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.width(IntrinsicSize.Max)) {
+        Button(onClick = onClick, shape = ButtonDefaults.shape(RoundedCornerShape(PlasmaShape.Sm)),
+            colors = ButtonDefaults.colors(containerColor = Color.Transparent,
+                contentColor = if (selected) Color.White else PlasmaColors.TextSecondary,
+                focusedContainerColor = Color.White, focusedContentColor = PlasmaColors.OnFocus)) {
+            Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+        }
+        Spacer(Modifier.fillMaxWidth().height(PlasmaSize.PlayerTrack)
+            .background(if (selected) PlasmaColors.CinemaAccent else Color.Transparent))
     }
 }
 
