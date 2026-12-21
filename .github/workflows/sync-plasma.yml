@@ -1,0 +1,42 @@
+name: Sync Plasma upstream
+
+on:
+  schedule:
+    - cron: '17 1 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/sync-plasma.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-plasma
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'ivan-s-2001/plasma-android'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Merge upstream main into fork main
+        run: |
+          set -euo pipefail
+          upstream=$(gh api repos/plasma-media/plasma-android/commits/main --jq .sha)
+          gh api --method POST "repos/$GITHUB_REPOSITORY/merges" \
+            -f base=main -f head="$upstream" -f commit_message="Sync Plasma upstream $upstream"
+          echo "Upstream: $upstream" >> "$GITHUB_STEP_SUMMARY"
+      - name: Merge main into cinema without overwriting local changes
+        run: |
+          set -euo pipefail
+          main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          gh api --method POST "repos/$GITHUB_REPOSITORY/merges" \
+            -f base=cinema -f head="$main" -f commit_message="Sync cinema with main $main"
+          echo "Synced cinema with $main" >> "$GITHUB_STEP_SUMMARY"
+      - name: Explain failed sync
+        if: failure()
+        run: echo 'Sync stopped. Check for merge conflicts or branch protection before retrying. No force pushes were performed.' >> "$GITHUB_STEP_SUMMARY"
