@@ -5,7 +5,6 @@ import android.os.Build
 import app.plasmatv.tv.BuildConfig
 import app.plasmatv.tv.data.services.DataStoreManifestCache
 import app.plasmatv.tv.data.services.PagesFirstManifestFetcher
-import app.plasmatv.tv.data.services.ServiceManifestParser
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
@@ -89,6 +88,7 @@ class UpdateRepository(
     private val enabled: () -> Boolean = { true },
     private val now: () -> Long = System::currentTimeMillis,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val verifyPackage: (File) -> Boolean = { true },
 ) {
     private val started = AtomicBoolean()
     private val json = Json { ignoreUnknownKeys = true }
@@ -247,6 +247,10 @@ class UpdateRepository(
                         if (it?.stage is UpdateStage.Downloading) it.copy(stage = UpdateStage.Downloading(bytes)) else it
                     }
                 }
+                if (!verifyPackage(file)) {
+                    file.delete()
+                    throw UpdateDownloadException(checksumMismatch = true)
+                }
                 setStage(UpdateStage.Ready(file))
             } catch (e: CancellationException) {
                 throw e
@@ -299,15 +303,16 @@ class UpdateRepository(
         const val CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000L
 
         fun create(context: Context, client: OkHttpClient, scope: CoroutineScope): UpdateRepository =
-            create(context, client, scope, ServiceManifestParser.embeddedPublicKey)
+            create(context, client, scope, null)
 
-        internal fun create(context: Context, client: OkHttpClient, scope: CoroutineScope, publicKey: ByteArray): UpdateRepository {
+        internal fun create(context: Context, client: OkHttpClient, scope: CoroutineScope, publicKey: ByteArray?): UpdateRepository {
             val preferences = SharedUpdatePreferences(context)
             return UpdateRepository(
                 preferences = preferences,
                 checker = UpdateChecker(
                     GithubReleaseTransport(client),
-                    UpdateFeed(
+                    // Only instrumentation probes inject a test feed. Production follows Cinema Releases.
+                    if (publicKey == null) null else UpdateFeed(
                         PagesFirstManifestFetcher(client, manifestFile = UPDATE_MANIFEST_FILE),
                         DataStoreManifestCache.forUpdates(context),
                         publicKey,
@@ -316,9 +321,22 @@ class UpdateRepository(
                 downloader = ApkDownloader(File(context.cacheDir, "updates"), HttpApkTransport(client)),
                 scope = scope,
                 currentVersion = BuildConfig.VERSION_NAME,
+                verifyPackage = { file -> matchesInstalledCinema(context, file) },
                 abi = Build.SUPPORTED_ABIS.firstOrNull().orEmpty(),
                 enabled = { !BuildConfig.DEBUG || preferences.developmentDialog },
             )
         }
     }
+}
+
+/** Require the same package and signing certificate before offering the system installer. */
+@Suppress("DEPRECATION")
+private fun matchesInstalledCinema(context: Context, file: File): Boolean {
+    val pm = context.packageManager
+    val flags = android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+    val installed = pm.getPackageInfo(context.packageName, flags)
+    val update = pm.getPackageArchiveInfo(file.absolutePath, flags) ?: return false
+    val signer = installed.signingInfo?.apkContentsSigners?.singleOrNull() ?: return false
+    return update.packageName == installed.packageName && update.longVersionCode > installed.longVersionCode &&
+        update.signingInfo?.apkContentsSigners?.singleOrNull() == signer
 }

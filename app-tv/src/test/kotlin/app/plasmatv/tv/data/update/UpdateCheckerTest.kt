@@ -12,7 +12,18 @@ import org.junit.Test
 
 class UpdateCheckerTest {
     private fun asset(name: String = "tv-universal.apk", size: Long = 3) = UpdateAsset(name, size,
-        "https://github.com/plasma-media/plasma-android/releases/download/v0.2.0/$name")
+        "https://github.com/ivan-s-2001/plasma-android/releases/download/v0.2.0/$name")
+
+    @Test fun cinemaChecksReleaseDigestAndOrigin() = runBlocking {
+        val hash = "b".repeat(64)
+        val body = """{"tag_name":"v2.0.2","assets":[{"name":"tv-universal.apk","size":3,
+            "browser_download_url":"${asset().url}","digest":"sha256:$hash"}]}"""
+        val checker = UpdateChecker { body }
+        assertEquals(hash, checker.check("2.0.1", "arm64-v8a")?.update?.asset?.sha256)
+        assertNull(checker.check("2.0.2", "arm64-v8a")?.update)
+        assertFalse(safeAssetUrl(asset().url.replace(PROJECT_REPOSITORY, "plasma-media/plasma-android")))
+        assertNull(UpdateChecker { body.replace(hash, "bad") }.check("2.0.1", "arm64-v8a"))
+    }
 
     @Test fun versions() {
         assertTrue(Version.parse("0.1.9")!! < Version.parse("0.2.0")!!)
@@ -30,7 +41,7 @@ class UpdateCheckerTest {
         assertEquals(universal, selectAsset(listOf(arm64, universal), "x86"))
         assertNull(selectAsset(listOf(arm), "x86"))
         assertNull(selectAsset(listOf(universal.copy(url = universal.url + "?token=secret")), "x86"))
-        assertNull(selectAsset(listOf(universal.copy(url = universal.url.replace("plasma-media/plasma-android", "plasma-tv/tv"))), "x86"))
+        assertNull(selectAsset(listOf(universal.copy(url = universal.url.replace("ivan-s-2001/plasma-android", "plasma-tv/tv"))), "x86"))
         assertNull(selectAsset(listOf(asset("tv-universal.apk.sha256")), "x86"))
     }
 
@@ -42,7 +53,7 @@ class UpdateCheckerTest {
     @Test fun httpFailuresAreSilent() = runBlocking {
         for (status in listOf(403, 404, 500, 503)) {
             val client = OkHttpClient.Builder().addInterceptor {
-                assertEquals("https://api.github.com/repos/plasma-media/plasma-android/releases/latest", it.request().url.toString())
+                assertEquals("https://api.github.com/repos/ivan-s-2001/plasma-android/releases/latest", it.request().url.toString())
                 assertEquals("application/vnd.github+json", it.request().header("Accept"))
                 Response.Builder().request(it.request()).protocol(Protocol.HTTP_1_1).code(status)
                     .message("failure").body("failure".toResponseBody()).build()

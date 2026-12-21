@@ -29,7 +29,7 @@ class UpdateStatusTest {
     }
 
     private fun release(version: String) = """{"tag_name":"v$version","assets":[{"name":"tv-universal.apk","size":3,
-        "browser_download_url":"https://github.com/plasma-media/plasma-android/releases/download/v$version/tv-universal.apk"}]}"""
+        "browser_download_url":"https://github.com/ivan-s-2001/plasma-android/releases/download/v$version/tv-universal.apk"}]}"""
 
     private fun repository() = UpdateRepository(
         preferences,

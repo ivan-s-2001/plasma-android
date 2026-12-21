@@ -140,17 +140,21 @@ val appVersionCode = appVersion.split(".").map(String::toInt).let { (major, mino
     major * 10_000 + minor * 100 + patch
 }
 
+// Separate update channel. GitHub run numbers increase even if the upstream version stays the same.
+val cinemaBuild = providers.gradleProperty("cinemaBuild").orNull?.toInt()
+cinemaBuild?.let { require(it in 1..1_999_999_999) }
+
 android {
     namespace = "app.plasmatv.tv"
     compileSdk = 37
 
     defaultConfig {
         // applicationId is provisional until the owner confirms it (see docs/11-decisions.md).
-        applicationId = "app.plasmatv.tv"
+        applicationId = "app.plasmatv.cinema"
         minSdk = 28
         targetSdk = 37
-        versionCode = appVersionCode
-        versionName = appVersion
+        versionCode = cinemaBuild ?: appVersionCode
+        versionName = cinemaBuild?.let { "2.0.$it" } ?: appVersion
         buildConfigField("String", "TMDB_APP_KEY", "\"$tmdbAppKey\"")
         buildConfigField("String", "GOOGLE_CLIENT_ID", "\"$googleClientId\"")
         buildConfigField("String", "GOOGLE_CLIENT_SECRET", "\"$googleClientSecret\"")
@@ -210,18 +214,7 @@ room {
     schemaDirectory("$projectDir/schemas")
 }
 
-// A release without Plasma TV's TMDB key would require every user to register at TMDB.
-val verifyTmdbAppKey by tasks.registering {
-    val present = tmdbAppKey.isNotEmpty()
-    inputs.property("tmdbAppKeyPresent", present)
-    doLast {
-        if (!present) throw GradleException(
-            "Release needs Plasma TV's TMDB key: set PLASMA_TMDB_API_KEY or plasma.tmdbApiKey in local.properties",
-        )
-    }
-}
-tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(verifyTmdbAppKey) }
-
+// Cinema relies on the viewer's personal TMDB key in Settings.
 // The universal APK would otherwise carry every ABI of the native dependencies.
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->

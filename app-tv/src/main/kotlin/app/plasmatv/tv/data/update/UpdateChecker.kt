@@ -14,7 +14,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
-internal const val PROJECT_REPOSITORY = "plasma-media/plasma-android"
+internal const val PROJECT_REPOSITORY = "ivan-s-2001/plasma-android"
 
 data class Version(val major: Int, val minor: Int, val patch: Int) : Comparable<Version> {
     override fun compareTo(other: Version) = compareValuesBy(this, other, Version::major, Version::minor, Version::patch)
@@ -37,7 +37,10 @@ data class UpdateAsset(
 )
 
 @Serializable
-private data class GithubAsset(val name: String, val size: Long, @SerialName("browser_download_url") val url: String)
+private data class GithubAsset(
+    val name: String, val size: Long, @SerialName("browser_download_url") val url: String,
+    val digest: String? = null,
+)
 
 @Serializable
 private data class GithubReleaseResponse(
@@ -47,7 +50,13 @@ private data class GithubReleaseResponse(
     @SerialName("published_at") val publishedAt: String? = null,
     val assets: List<GithubAsset> = emptyList(),
 ) {
-    fun toRelease() = GithubRelease(tag, name, body, publishedAt, assets.map { UpdateAsset(it.name, it.size, it.url) })
+    fun toRelease() = GithubRelease(tag, name, body, publishedAt, assets.map { asset ->
+        val hash = asset.digest?.let {
+            require(it.matches(Regex("sha256:[0-9a-f]{64}")))
+            it.substringAfter(':')
+        }
+        UpdateAsset(asset.name, asset.size, asset.url, sha256 = hash)
+    })
 }
 
 @Serializable

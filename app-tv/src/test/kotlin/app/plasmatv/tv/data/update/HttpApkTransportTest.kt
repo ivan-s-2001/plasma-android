@@ -24,7 +24,7 @@ import org.junit.Test
 
 class HttpApkTransportTest {
     private val asset = UpdateAsset("tv-universal.apk", 3,
-        "https://github.com/plasma-media/plasma-android/releases/download/v0.2.0/tv-universal.apk")
+        "https://github.com/ivan-s-2001/plasma-android/releases/download/v0.2.0/tv-universal.apk")
 
     private fun transport(code: Int = 200, body: (Call) -> ResponseBody) = HttpApkTransport(
         OkHttpClient.Builder().addInterceptor(Interceptor {

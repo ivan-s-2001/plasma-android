@@ -25,7 +25,7 @@ class UpdateFeedTest {
     private fun manifest(version: String = "2.0.0", issued: String = "2026-12-20T10:00:00Z") = """
         {"version":"$version","tag":"v$version","date":"2026-12-20T10:00:00Z","notes":"- Update",
          "issued":"$issued","apks":[{"abi":"x86","name":"test.apk","size":3,"sha256":"$DIGEST",
-         "url":"https://github.com/plasma-media/plasma-android/releases/download/v$version/test.apk"}]}
+         "url":"https://github.com/ivan-s-2001/plasma-android/releases/download/v$version/test.apk"}]}
     """.trimIndent()
 
     private fun signature(text: String) = Base64.getEncoder().encodeToString(TestManifests.sign(text.toByteArray(), key))
@@ -88,7 +88,7 @@ class UpdateFeedTest {
         assertEquals(Version(3, 0, 0), initial.check("1.1.1", "x86")?.update?.version)
         requests.clear()
         val legacy = """{"tag_name":"v5.0.0","assets":[{"name":"tv-universal.apk","size":3,
-            "browser_download_url":"https://github.com/plasma-media/plasma-android/releases/download/v5.0.0/tv-universal.apk",
+            "browser_download_url":"https://github.com/ivan-s-2001/plasma-android/releases/download/v5.0.0/tv-universal.apk",
             "sha256":"$DIGEST"}]}"""
         val restarted = checker { address -> 200 to when {
             address == API -> legacy
@@ -124,7 +124,7 @@ class UpdateFeedTest {
     private companion object {
         const val PAGES = "plasma-media.github.io/services/update.json"
         const val CDN = "cdn.jsdelivr.net/gh/plasma-media/services@main/update.json"
-        const val API = "api.github.com/repos/plasma-media/plasma-android/releases/latest"
+        const val API = "api.github.com/repos/ivan-s-2001/plasma-android/releases/latest"
         const val DIGEST = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
     }
 }

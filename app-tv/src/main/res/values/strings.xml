@@ -1,6 +1,6 @@
 <resources>
     <string name="remote_storage_error">Пульт с телефона недоступен: ошибка хранилища. Повторите попытку.</string>
-    <string name="app_name" translatable="false">Plasma TV</string>
+    <string name="app_name" translatable="false">Plasma Cinema</string>
     <string name="sync_provider_google_drive">Google Диск</string>
     <string name="sync_disconnect_title">Отключить %1$s?</string>
     <string name="sync_disconnect_body">Этот телевизор перестанет обмениваться историей, позициями и избранным через %1$s. Данные на телевизоре и в облаке останутся. Другие устройства продолжат синхронизацию.</string>

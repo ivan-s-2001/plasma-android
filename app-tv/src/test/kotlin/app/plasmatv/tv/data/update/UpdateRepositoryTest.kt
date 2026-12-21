@@ -32,7 +32,7 @@ class UpdateRepositoryTest {
     }
 
     private fun release(version: String) = """{"tag_name":"v$version","assets":[{"name":"tv-universal.apk","size":3,
-        "browser_download_url":"https://github.com/plasma-media/plasma-android/releases/download/v$version/tv-universal.apk"}]}"""
+        "browser_download_url":"https://github.com/ivan-s-2001/plasma-android/releases/download/v$version/tv-universal.apk"}]}"""
 
     /** A new instance over the same preferences and directory is a new process. */
     private fun repository(current: String = "0.1.0") = UpdateRepository(
