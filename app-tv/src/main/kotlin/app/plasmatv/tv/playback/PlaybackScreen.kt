@@ -275,7 +275,7 @@ internal fun PlaybackScreen(
     val controlsShown = !pip && controlsVisible && switching == null && (panel == null || panel == PlayerPanelKind.TUNE) && !nextVisible && (!rebuffering || interaction > bufferingSince)
     // Torrent statistics are polled only while something shows them; the session's single owner reads.
     var torrent by remember(ready) { mutableStateOf<TorrentStats?>(null) }
-    val statsWanted = state.started && state.error == null && (controlsShown || (rebuffering && panel == null && switching == null))
+    val statsWanted = state.started && state.error == null && rebuffering && panel == null && switching == null
     LaunchedEffect(statsWanted) {
         if (statsWanted) selection.statsAt(STATS_INTERVAL_MS).collect { torrent = it }
     }
@@ -433,7 +433,7 @@ internal fun PlaybackScreen(
                 titleLogoUrl = target.titleLogoUrl)
             else -> {
                 if (rebuffering && panel == null) BufferingLayer(state, torrent, rebufferIndicatorMs(session.buffer))
-                Controls(state, target.title ?: ready.file.name, series, previous, upcoming, torrent, visible = controlsShown, episodeName = episodeName,
+                Controls(state, target.title ?: ready.file.name, series, previous, upcoming, visible = controlsShown, episodeName = episodeName,
                     onExit = exit, onFrame = { changeDefaults(keep, FrameMode.entries[(frame.ordinal + 1) % FrameMode.entries.size], speed) },
                     onPip = if (canPip && activity != null) ({
                         val entered = runCatching { activity.enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().build()) }
@@ -445,7 +445,7 @@ internal fun PlaybackScreen(
                         panelPosition = state.positionMs
                         panel = kind
                     }, controller = controller,
-                    onSeekInteraction = { interaction++ }, engineLabel = engineLabel)
+                    onSeekInteraction = { interaction++ })
                 if (introShown || introLeaving) Box(Modifier.align(Alignment.BottomEnd)
                     .padding(end = PlasmaSpace.x10, bottom = if (controlsShown) PlasmaSize.PlayerBottomShade2 else PlasmaSpace.x10)
                     .onFocusChanged { introFocused = it.hasFocus }.focusGroup()) {
@@ -455,16 +455,14 @@ internal fun PlaybackScreen(
                     }
                 }
                 when (val open = panel) {
-                    PlayerPanelKind.AUDIO, PlayerPanelKind.SUBTITLES -> TracksPanel(state, open, controller, ::dismissPanel) {
-                        panel = PlayerPanelKind.QUALITY
-                    }
-                    PlayerPanelKind.CHOICE, PlayerPanelKind.QUALITY -> PlaybackChoicePanel(library, ready, state.episode, panelPosition, controller.state, preferences, history,
-                        title = target.title ?: ready.file.name, showReleases = open == PlayerPanelKind.QUALITY,
+                    PlayerPanelKind.AUDIO, PlayerPanelKind.SUBTITLES -> TracksPanel(state, open, controller, ::dismissPanel)
+                    PlayerPanelKind.CHOICE -> PlaybackChoicePanel(library, ready, state.episode, panelPosition, controller.state, preferences, history,
+                        title = target.title ?: ready.file.name,
                         onChoose = { choice -> session.request(choice); panel = null }, onDismiss = ::dismissPanel)
                     PlayerPanelKind.TUNE -> TunePanel(speed, frame, { changeDefaults(keep, frame, it) }, { changeDefaults(keep, it, speed) }, ::dismissPanel,
                         keep, { changeDefaults(it, frame, speed) }, settings?.nextEpisodeAutoPlay, { enabled ->
                             scope.launch { container.settings.set(app.plasmatv.tv.data.SettingKeys.NEXT_EPISODE_AUTO_PLAY, enabled.toString()) }
-                        }, state, controller, target.media)
+                        }, state, controller, target.media, engineLabel)
                     null -> Unit
                 }
                 if (nextVisible) NextEpisodeCard(upcoming, ended, counting = shouldCountNextEpisode(settings?.nextEpisodeAutoPlay == true, upcoming.reliable, countdownStopped),
@@ -506,7 +504,7 @@ private fun SwitchLayer(switch: PlaybackSwitch, onReturn: () -> Unit) {
 }
 
 /** Which floating panel of 8.7 is open. */
-private enum class PlayerPanelKind { AUDIO, SUBTITLES, CHOICE, QUALITY, TUNE }
+private enum class PlayerPanelKind { AUDIO, SUBTITLES, CHOICE, TUNE }
 
 private class PlaybackControlFocus {
     val play = FocusRequester()
@@ -602,9 +600,9 @@ private val HOURS = DateTimeFormatter.ofPattern("HH:mm")
 
 @Composable
 private fun Controls(
-    state: PlaybackUiState, title: String, series: Boolean, previous: (() -> Unit)?, next: NextEpisode?, torrent: TorrentStats?, visible: Boolean,
+    state: PlaybackUiState, title: String, series: Boolean, previous: (() -> Unit)?, next: NextEpisode?, visible: Boolean,
     focus: PlaybackControlFocus, onPanel: (PlayerPanelKind, FocusRequester) -> Unit, controller: PlaybackController,
-    onSeekInteraction: () -> Unit, engineLabel: String, onExit: () -> Unit, onFrame: () -> Unit, onPip: (() -> Unit)?, episodeName: String?,
+    onSeekInteraction: () -> Unit, onExit: () -> Unit, onFrame: () -> Unit, onPip: (() -> Unit)?, episodeName: String?,
 ) {
     Box(Modifier.fillMaxSize().alpha(if (visible) 1f else 0f)) {
         // Every control reports focus gains so the intro offer can return focus to the exact
@@ -648,19 +646,15 @@ private fun Controls(
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .padding(horizontal = PlasmaSpace.SafeEnd, vertical = PlasmaSpace.SafeTop), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (visible && !state.playing) TorrentStatLine(playbackStatItems(
-                (state.bufferedMs - state.positionMs).coerceAtLeast(0), torrent, text) +
-                StatItem(listOfNotNull(engineLabel, state.videoFormat, state.audioFormat).joinToString(" · ")))
             SeekBar(state, controller, onSeekInteraction, Modifier.tracked(focus.seek))
             Spacer(Modifier.height(PlasmaSpace.x4))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x3)) {
-                GlassPill(PlayerIcon.Audio, text(R.string.cinema_quality),
+                GlassPill(PlayerIcon.Audio, text(R.string.cinema_audio),
                     { onPanel(PlayerPanelKind.AUDIO, focus.audio) }, Modifier.tracked(focus.audio))
-                if (series) GlassPill(PlayerIcon.Episodes, text(R.string.cinema_seasons),
+                if (series) GlassPill(PlayerIcon.Episodes, text(R.string.player_episodes),
                     { onPanel(PlayerPanelKind.CHOICE, focus.choice) }, Modifier.tracked(focus.choice))
-                GlassPill(PlayerIcon.Subtitles, text(R.string.player_subtitles),
-                    { onPanel(PlayerPanelKind.SUBTITLES, focus.subtitles) }, Modifier.tracked(focus.subtitles),
-                    enabled = state.tracks.any { it.kind == TrackKind.TEXT })
+                if (state.tracks.any { it.kind == TrackKind.TEXT }) GlassPill(PlayerIcon.Subtitles, text(R.string.player_subtitles),
+                    { onPanel(PlayerPanelKind.SUBTITLES, focus.subtitles) }, Modifier.tracked(focus.subtitles))
                 GlassIconButton(PlayerIcon.Frame, text(R.string.player_frame_format), onFrame, Modifier.tracked(focus.frame))
             }
         }
@@ -701,8 +695,7 @@ private fun SeekBar(state: PlaybackUiState, controller: PlaybackController, onIn
  * [LANGUAGE_GROUPING] subtitle languages the languages come first, then the tracks of one language.
  */
 @Composable
-private fun TracksPanel(state: PlaybackUiState, opened: PlayerPanelKind, controller: PlaybackController, onDismiss: () -> Unit, onQuality: () -> Unit) {
-    var tab by remember { mutableStateOf(opened) }
+private fun TracksPanel(state: PlaybackUiState, opened: PlayerPanelKind, controller: PlaybackController, onDismiss: () -> Unit) {
     var language by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
     val audio = remember(state.tracks) { state.tracks.filter { it.kind == TrackKind.AUDIO } }
@@ -710,21 +703,16 @@ private fun TracksPanel(state: PlaybackUiState, opened: PlayerPanelKind, control
     val textUi = app.plasmatv.tv.ui.profile.rememberProfileText()
     val uiLang = LocalUiLanguage.current
     val focusAudio = audio.firstOrNull { it.selected && it.supported } ?: audio.firstOrNull { it.supported }
-    PlayerPanel(onDismiss, first, textUi(if (tab == PlayerPanelKind.AUDIO) R.string.cinema_quality else R.string.player_subtitles),
-        textUi(R.string.remote_close)) {
-        Row(Modifier.padding(bottom = PlasmaSpace.x2), horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x2)) {
-            GenreTab(state.videoFormat ?: textUi(R.string.player_audio), tab == PlayerPanelKind.AUDIO, onClick = { tab = PlayerPanelKind.AUDIO },
-                modifier = if (tab == PlayerPanelKind.AUDIO && focusAudio == null) Modifier.focusRequester(first) else Modifier)
-            GenreTab(textUi(R.string.cinema_change_quality), false, onQuality)
-            GenreTab(textUi(app.plasmatv.tv.R.string.player_subtitles), tab == PlayerPanelKind.SUBTITLES, onClick = { tab = PlayerPanelKind.SUBTITLES })
-        }
-        if (tab == PlayerPanelKind.AUDIO) {
+    val isAudio = opened == PlayerPanelKind.AUDIO
+    PlayerPanel({ if (!isAudio && language != null) language = null else onDismiss() }, first, textUi(if (isAudio) R.string.cinema_audio else R.string.player_subtitles),
+        textUi(R.string.remote_close), closeFocus = if (isAudio && focusAudio == null) first else null) {
+        if (isAudio) {
               Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = PlasmaSpace.x1)) {
                     if (audio.isEmpty()) Text(state.audioStatus?.message(textUi) ?: textUi(app.plasmatv.tv.R.string.player_no_audio_tracks),
                     style = MaterialTheme.typography.bodyMedium, color = PlasmaColors.TextSecondary)
                     audio.forEach { option ->
                         key(option.key) {
-                            OptionRow(TrackRules.shortName(option, textUi), TrackRules.details(option, textUi), option.selected, { controller.selectTrack(option) },
+                            OptionRow(TrackRules.shortName(option, textUi), TrackRules.details(option, textUi), option.selected, { controller.selectTrack(option); onDismiss() },
                                 if (option == focusAudio) Modifier.focusRequester(first) else Modifier, enabled = option.supported, compact = true)
                         }
                     }
@@ -744,7 +732,7 @@ private fun TracksPanel(state: PlaybackUiState, opened: PlayerPanelKind, control
                 RequestFocusOnShow(first)
             } else {
               Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = PlasmaSpace.x1)) {
-                val onOff = controller::subtitlesOff
+                val onOff = { controller.subtitlesOff(); onDismiss() }
                 val off = state.subtitlesOff || text.none { it.selected }
                 val byLanguage = text.groupBy { TrackRules.lang(it.language) }
                 val grouped = byLanguage.size > LANGUAGE_GROUPING
@@ -763,10 +751,10 @@ private fun TracksPanel(state: PlaybackUiState, opened: PlayerPanelKind, control
                     val focusTrack = shown.firstOrNull { it.selected && !state.subtitlesOff } ?: if (grouped) shown.firstOrNull() else null
                     shown.forEach { option ->
                         OptionRow(TrackRules.shortName(option, textUi), TrackRules.details(option, textUi), option.selected && !state.subtitlesOff,
-                            { controller.selectTrack(option) }, if (option == focusTrack) Modifier.focusRequester(first) else Modifier, enabled = option.supported)
+                            { controller.selectTrack(option); onDismiss() }, if (option == focusTrack) Modifier.focusRequester(first) else Modifier, enabled = option.supported)
                     }
                 }
-                // The tab or the language changed: focus its current choice (or the first row).
+                // Restore focus when entering or leaving a language group.
                 RequestFocusOnShow(first, language)
             }
         }
@@ -810,7 +798,7 @@ internal fun formatPlaybackSpeed(speed: Float, languageTag: String): String =
 private fun TunePanel(
     speed: Float, frame: FrameMode, onSpeed: (Float) -> Unit, onFrame: (FrameMode) -> Unit,
     onDismiss: () -> Unit, keep: Boolean, onKeep: (Boolean) -> Unit, auto: Boolean?, onAuto: (Boolean) -> Unit,
-    state: PlaybackUiState, controller: PlaybackController, media: app.plasmatv.core.model.media.MediaId?,
+    state: PlaybackUiState, controller: PlaybackController, media: app.plasmatv.core.model.media.MediaId?, engineLabel: String,
 ) {
     val first = remember { FocusRequester() }
     val language = LocalUiLanguage.current
@@ -845,7 +833,7 @@ private fun TunePanel(
         }
         SettingRow(text(R.string.cinema_diagnostics), null, {
             qr = listOfNotNull("Plasma ${app.plasmatv.tv.BuildConfig.VERSION_NAME}", "Android ${android.os.Build.VERSION.SDK_INT}",
-                state.videoFormat, state.audioFormat, clock(state.positionMs)).joinToString(" / ")
+                engineLabel, state.videoFormat, state.audioFormat, clock(state.positionMs)).joinToString(" / ")
         }, icon = PlasmaIcon.Info)
     }
 }

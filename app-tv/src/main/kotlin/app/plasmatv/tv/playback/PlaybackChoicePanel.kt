@@ -50,7 +50,6 @@ import app.plasmatv.tv.ui.sources.releaseTags
 import app.plasmatv.tv.ui.sources.SearchSourceOptions
 import app.plasmatv.tv.ui.sources.searchProgress
 import app.plasmatv.tv.ui.SourcesViewModel
-import app.plasmatv.core.model.source.VideoResolution
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.StateFlow
@@ -68,17 +67,15 @@ internal fun PlaybackChoicePanel(
     preferences: AutoPickPreferences,
     history: WatchHistory,
     title: String,
-    showReleases: Boolean,
     onChoose: (PlaybackChoice) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val text = app.plasmatv.tv.ui.profile.rememberProfileText()
     val series = library.series
-    var tab by remember { mutableStateOf(if (series == null || showReleases) ChoiceTab.RELEASES else ChoiceTab.EPISODES) }
+    var tab by remember { mutableStateOf(if (series == null) ChoiceTab.RELEASES else ChoiceTab.EPISODES) }
     var filteredEpisode by remember { mutableStateOf<EpisodeRef?>(null) }
     val top = remember { FocusRequester() }
     val sourceFocus = remember { FocusRequester() }
-    val releaseTab = remember { FocusRequester() }
     val details by produceState<MediaDetails?>(null, library) { value = library.details() }
     var sourcePanel by remember { mutableStateOf(false) }
     val sourceOptions = library.searchSources
@@ -95,19 +92,19 @@ internal fun PlaybackChoicePanel(
             library::previousReleases,
         ).collect { value = it }
     }
-    val initial = if (series == null && sourceOptions != null) sourceFocus else if (series != null && showReleases) releaseTab else top
-    PlayerPanel({ if (sourcePanel) sourcePanel = false else onDismiss() }, initial,
-        if (tab == ChoiceTab.EPISODES) title else text(R.string.cinema_quality), text(R.string.remote_close)) {
-        if (series != null) {
-            Row(Modifier.padding(bottom = PlasmaSpace.x2), horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x3)) {
-                GenreTab(text(app.plasmatv.tv.R.string.player_episodes), tab == ChoiceTab.EPISODES, { sourcePanel = false; filteredEpisode = null; tab = ChoiceTab.EPISODES },
-                    Modifier.focusRequester(top))
-                GenreTab(text(app.plasmatv.tv.R.string.player_releases), tab == ChoiceTab.RELEASES, { filteredEpisode = null; tab = ChoiceTab.RELEASES },
-                    Modifier.focusRequester(releaseTab))
+    var chosenSeason by remember { mutableStateOf(current?.season) }
+    fun back() {
+        when {
+            sourcePanel -> sourcePanel = false
+            filteredEpisode != null -> {
+                filteredEpisode = null
+                tab = ChoiceTab.EPISODES
             }
-        } else {
-            Text(text(app.plasmatv.tv.R.string.player_releases), style = MaterialTheme.typography.titleMedium, modifier = Modifier.focusRequester(top).focusable())
+            else -> onDismiss()
         }
+    }
+    PlayerPanel(::back, top, if (tab == ChoiceTab.EPISODES) title else text(R.string.player_releases),
+        text(R.string.remote_close), closeFocus = top) {
         when (tab) {
             ChoiceTab.EPISODES -> {
                 val episodeFiles by produceState<Map<EpisodeRef, EpisodeFile>?>(null, ready, details) {
@@ -126,7 +123,6 @@ internal fun PlaybackChoicePanel(
                         (files.keys.map { it.season } + details?.seasons.orEmpty().map { it.number } +
                             listOfNotNull(current?.season)).distinct().sorted()
                     }
-                    var chosenSeason by remember { mutableStateOf(current?.season) }
                     val season = chosenSeason?.takeIf { it in seasons } ?: seasons.firstOrNull()
                     if (season == null) PanelCaption(text(app.plasmatv.tv.R.string.player_episodes_unrecognized))
                     else {
@@ -167,9 +163,7 @@ internal fun PlaybackChoicePanel(
                                     }
                                 }
                             }
-                            val total = details?.seasons?.firstOrNull { it.number == season }?.episodeCount
-                                ?.coerceAtLeast(entries.size) ?: entries.size
-                            PanelCaption(text(app.plasmatv.tv.R.string.player_release_episodes_summary, releaseSummary(ready.files.source), inSeason.size, total), reserve = true)
+
                         }
                     }
                 }
@@ -177,7 +171,6 @@ internal fun PlaybackChoicePanel(
             ChoiceTab.RELEASES -> {
                 val retryFocus = remember { FocusRequester() }
                 val retry: () -> Unit = { retries.trySend(Unit) }
-                var sourceOpened by remember { mutableStateOf(false) }
                 val progress = sourceOptions?.state?.collectAsState()?.value
                 if (sourceOptions != null && sourcePanel) {
                     val runtime by sourceOptions.runtime.collectAsState(initial = SearchRuntimeState())
@@ -196,26 +189,17 @@ internal fun PlaybackChoicePanel(
                     val auto = selectedSource == SourcesViewModel.AUTO_SOURCE
                     val label = if (auto) listOfNotNull(text(app.plasmatv.tv.R.string.player_auto), (progress as? SearchState.Results)?.server?.name).joinToString(" · ")
                         else sourceOptions.servers.firstOrNull { it.id.value == selectedSource }?.name.orEmpty()
-                    SettingRow(text(app.plasmatv.tv.R.string.player_source_value, label), null, { sourceOpened = true; sourcePanel = true },
+                    SettingRow(text(app.plasmatv.tv.R.string.player_source_value, label), null, { sourcePanel = true },
                         Modifier.focusRequester(sourceFocus), height = PlasmaSize.PanelSourceRow)
                     LaunchedEffect(sourcePanel) {
-                        if (sourceOpened) { withFrameNanos { }; sourceFocus.requestFocus() }
+                        withFrameNanos { }; sourceFocus.requestFocus()
                     }
                 }
                 val result = list?.getOrNull()
                 if (result != null) {
-                    val all = result.items
-                    val qualities = remember(all) { all.mapNotNull { it.source.resolution?.value }.distinct().sortedByDescending { it.lines } }
-                    var quality by remember(all) { mutableStateOf<VideoResolution?>(null) }
-                    val releases = remember(all, quality) { if (quality == null) all else all.filter { it.source.resolution?.value == quality } }
-                    if (qualities.isNotEmpty()) LazyRow(contentPadding = PaddingValues(PlasmaSpace.x2),
-                        horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x3)) {
-                        item { FilterChip(text(R.string.cinema_all), quality == null) { quality = null } }
-                        items(qualities) { resolution ->
-                            FilterChip(AutoPick.qualityLabel(resolution), quality == resolution) { quality = resolution }
-                        }
-                    }
-                    PanelCaption(listOfNotNull(filteredEpisode?.shortLabel(text), text(app.plasmatv.tv.R.string.player_autopick_rules), text.plural(app.plasmatv.tv.R.plurals.player_releases_count, releases.size, releases.size)).joinToString(" · "), reserve = true)
+                    val releases = result.items
+                    PanelCaption(listOfNotNull(filteredEpisode?.shortLabel(text),
+                        text.plural(R.plurals.player_releases_count, releases.size, releases.size)).joinToString(" · "))
                     if (result.refreshFailed) PanelCaption(text(app.plasmatv.tv.R.string.player_refresh_failed))
                     if (result.emptyAnswer || result.refreshFailed) {
                         OutlinedButton(onClick = retry, modifier = Modifier.focusRequester(retryFocus)) {
@@ -224,11 +208,11 @@ internal fun PlaybackChoicePanel(
                         if (releases.isEmpty() && sourceOptions == null) RequestFocusOnShow(retryFocus)
                     }
                     if (releases.isEmpty()) {
-                        if (!result.emptyAnswer && sourceOptions == null) RequestFocusOnShow(if (series != null) releaseTab else top)
+                        if (!result.emptyAnswer && sourceOptions == null) RequestFocusOnShow(top)
                         PanelCaption(text(app.plasmatv.tv.R.string.player_no_releases_for_episode))
                         Spacer(Modifier.weight(1f))
                     } else {
-                        ReleaseList(releases, wanted, Modifier.weight(1f), takeFocus = sourceOptions == null && qualities.isEmpty()) { release ->
+                        ReleaseList(releases, wanted, Modifier.weight(1f), takeFocus = sourceOptions == null) { release ->
                             if (release.current) onDismiss()
                             else onChoose(PlaybackChoice(release.source, wanted, requireExact = filteredEpisode != null))
                         }
@@ -246,7 +230,7 @@ internal fun PlaybackChoicePanel(
                         OutlinedButton(onClick = retry, modifier = Modifier.focusRequester(retryFocus)) { Text(text(app.plasmatv.tv.R.string.player_retry_search)) }
                         RequestFocusOnShow(retryFocus)
                     } else {
-                        if (sourceOptions == null) RequestFocusOnShow(if (series != null) releaseTab else top)
+                        if (sourceOptions == null) RequestFocusOnShow(top)
                         SkeletonList(rows = 4, rowHeight = PlasmaSize.SkeletonRow, modifier = Modifier.weight(1f))
                     }
                     if (list != null) Spacer(Modifier.weight(1f))
@@ -290,7 +274,7 @@ private fun EpisodeList(
     select: (EpisodeRef) -> Unit,
 ) {
     val currentIndex = entries.indexOf(current)
-    val focusIndex = if (currentIndex in 0 until entries.lastIndex) currentIndex + 1 else currentIndex.coerceAtLeast(0)
+    val focusIndex = currentIndex.coerceAtLeast(0)
     val state = rememberLazyListState(initialFirstVisibleItemIndex = currentIndex.coerceAtLeast(0))
     val first = remember { FocusRequester() }
     LaunchedEffect(currentIndex, entries[focusIndex]) {

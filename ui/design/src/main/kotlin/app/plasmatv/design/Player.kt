@@ -285,6 +285,7 @@ fun PlayerPanel(
     title: String,
     closeLabel: String,
     compact: Boolean = false,
+    closeFocus: FocusRequester? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     ModalLayer(onDismiss, initial, Modifier.fillMaxSize().background(PlasmaColors.Bg.copy(alpha = PlasmaScrim.DialogDim)),
@@ -301,7 +302,8 @@ fun PlayerPanel(
                     style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
                     textAlign = if (compact) TextAlign.Start else TextAlign.Center,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                GlassIconButton(PlayerIcon.Close, closeLabel, onDismiss, size = PlasmaSize.PlayerIconZone)
+                GlassIconButton(PlayerIcon.Close, closeLabel, onDismiss,
+                    if (closeFocus != null) Modifier.focusRequester(closeFocus) else Modifier, size = PlasmaSize.PlayerIconZone)
             }
             Spacer(Modifier.height(PlasmaSpace.x3))
             if (compact) {

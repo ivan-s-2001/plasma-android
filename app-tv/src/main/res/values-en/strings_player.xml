@@ -181,11 +181,8 @@
     <string name="player_err_kind_player">Player</string>
     <string name="player_err_details_code">%1$s · code %2$d</string>
     <string name="player_err_details_format">%1$s · %2$s · %3$d×%4$d · %5$d ch · %6$d Hz · support=%7$d</string>
-    <string name="cinema_quality">Quality and audio</string>
-    <string name="cinema_seasons">Seasons and episodes</string>
+    <string name="cinema_audio">Audio</string>
     <string name="cinema_previous">Previous episode</string>
-    <string name="cinema_change_quality">Change quality</string>
-    <string name="cinema_all">All</string>
     <string name="cinema_settings">Player settings</string>
     <string name="cinema_remember">Remember speed and aspect ratio</string>
     <string name="cinema_boost">Audio boost</string>
