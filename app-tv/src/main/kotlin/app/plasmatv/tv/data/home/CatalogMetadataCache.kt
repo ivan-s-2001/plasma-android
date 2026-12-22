@@ -83,11 +83,16 @@ internal class CatalogMetadataCache(
     }
 }
 
+// TMDB stores only path; the other registered source stores its own HTTPS URL.
+private fun storedImage(id: MediaId, value: String?) = if (id.namespace == MediaId.TMDB) tmdbImagePath(value) else value
+private fun restoredImage(id: MediaId, value: String?, base: String?, size: String) =
+    if (id.namespace == MediaId.TMDB) tmdbImageUrl(value, base, size) else value
+
 @Serializable
 private data class Episode(val season: Int, val number: Int, val name: String, val overview: String?, val aired: String?, val runtime: Int?, val still: String?) {
-    fun restore(id: MediaId, base: String?) = EpisodeSummary(EpisodeRef(id, season, number), name, overview, aired?.let(LocalDate::parse), runtime, tmdbImageUrl(still, base, "w300"))
+    fun restore(id: MediaId, base: String?) = EpisodeSummary(EpisodeRef(id, season, number), name, overview, aired?.let(LocalDate::parse), runtime, restoredImage(id, still, base, "w300"))
     companion object {
-        fun of(e: EpisodeSummary) = Episode(e.ref.season, e.ref.episode, e.name, e.overview, e.airDate?.toString(), e.runtimeMinutes, tmdbImagePath(e.stillUrl))
+        fun of(e: EpisodeSummary) = Episode(e.ref.season, e.ref.episode, e.name, e.overview, e.airDate?.toString(), e.runtimeMinutes, storedImage(e.ref.series, e.stillUrl))
     }
 }
 
@@ -106,21 +111,21 @@ private data class Card(
         val summary = title.toSummary()?.takeIf { it.id == id }?.currentArtwork(base) ?: return null
         return MediaDetails(
             summary, release?.let(LocalDate::parse), runtime, tagline, imdbId, countries,
-            seasons.map { SeasonSummary(it.number, it.name, it.count, it.aired?.let(LocalDate::parse), tmdbImageUrl(it.poster, base, "w342")) },
-            people.map { MediaPerson(it.name, it.role, tmdbImageUrl(it.photo, base, "w342")) },
+            seasons.map { SeasonSummary(it.number, it.name, it.count, it.aired?.let(LocalDate::parse), restoredImage(id, it.poster, base, "w342")) },
+            people.map { MediaPerson(it.name, it.role, restoredImage(id, it.photo, base, "w342")) },
             related.mapNotNull { it.toSummary()?.currentArtwork(base) },
             collection?.let { MediaCollection(it.id, it.name, it.parts.mapNotNull { part -> part.toSummary()?.currentArtwork(base) }) },
-            last?.restore(id, base), studios, age, language, tmdbImageUrl(logo, base, "w500"),
+            last?.restore(id, base), studios, age, language, restoredImage(id, logo, base, "w500"),
         )
     }
 
     companion object {
         fun of(d: MediaDetails) = Card(
             StoredTitle.of(d.summary), d.releaseDate?.toString(), d.runtimeMinutes, d.tagline, d.imdbId, d.countries,
-            d.seasons.map { Season(it.number, it.name, it.episodeCount, it.airDate?.toString(), tmdbImagePath(it.posterUrl)) },
-            d.people.map { Person(it.name, it.role, tmdbImagePath(it.photoUrl)) }, d.recommendations.map(StoredTitle::of),
+            d.seasons.map { Season(it.number, it.name, it.episodeCount, it.airDate?.toString(), storedImage(d.id, it.posterUrl)) },
+            d.people.map { Person(it.name, it.role, storedImage(d.id, it.photoUrl)) }, d.recommendations.map(StoredTitle::of),
             d.collection?.let { Collection(it.id, it.name, it.parts.map(StoredTitle::of)) },
-            d.lastAiredEpisode?.let(Episode::of), d.studios, d.ageRating, d.originalLanguage, tmdbImagePath(d.titleLogoUrl),
+            d.lastAiredEpisode?.let(Episode::of), d.studios, d.ageRating, d.originalLanguage, storedImage(d.id, d.titleLogoUrl),
         )
     }
 }

@@ -230,6 +230,17 @@ class CatalogFeed(
         if (!left) startOrdering()
     }
 
+    /** New actor rows arrive without resetting any existing pager or moving focus. */
+    fun appendSections(sections: List<CatalogSection>, source: FeedSource) {
+        if (entries.isEmpty() || entries.values.first().source !== source) return
+        val added = sections.filter { it.id !in entries }.distinctBy { it.id }
+        if (added.isEmpty()) return
+        val newEntries = added.map { section -> Entry(section, source).also { entries[section.id] = it } }
+        _rows.update { rows -> rows + added.map { HomeRow(it, LoadState.Loading) } }
+        newEntries.forEach { it.watch() }
+        advance()
+    }
+
     private var orderSections: List<CatalogSection>? = null
     private var ordering: GenreOrdering? = null
     /** The screen was left while the genres were being asked for: coming back asks again. */
@@ -259,7 +270,7 @@ class CatalogFeed(
     fun reorder(ordered: List<CatalogSection>) {
         val current = entries.keys.toList()
         val wanted = ordered.map { it.id }
-        if (wanted == current || wanted.size != current.size || wanted.toSet() != current.toSet()) return
+        if (wanted == current || !current.containsAll(wanted) || wanted.distinct().size != wanted.size) return
         val focusIndex = current.indexOf(focusHeld.focused)
         val places = current.indices.filter { i ->
             val entry = entries.getValue(current[i])

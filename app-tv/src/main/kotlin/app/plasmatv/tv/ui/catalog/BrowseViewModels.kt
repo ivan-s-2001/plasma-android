@@ -267,10 +267,10 @@ enum class RuntimeRange(@StringRes val movieLabel: Int, @StringRes val seriesLab
 }
 
 /** Common countries for the Russian-speaking audience; ISO 3166-1, with the name in the profile language. */
-val COUNTRY_CODES = listOf("RU", "US", "GB", "FR", "KR", "JP", "DE", "ES", "IT", "TR", "IN")
+val COUNTRY_CODES = listOf("RU", "FOREIGN", "US", "GB", "FR", "KR", "JP", "DE", "ES", "IT", "TR", "IN")
 
 internal fun countryName(code: String, text: UiText): String = text(when (code) {
-    "RU" -> R.string.browse_country_RU; "US" -> R.string.browse_country_US; "GB" -> R.string.browse_country_GB
+    "RU" -> R.string.browse_country_RU; "FOREIGN" -> R.string.browse_country_foreign; "US" -> R.string.browse_country_US; "GB" -> R.string.browse_country_GB
     "FR" -> R.string.browse_country_FR; "KR" -> R.string.browse_country_KR; "JP" -> R.string.browse_country_JP
     "DE" -> R.string.browse_country_DE; "ES" -> R.string.browse_country_ES; "IT" -> R.string.browse_country_IT
     "TR" -> R.string.browse_country_TR; "IN" -> R.string.browse_country_IN

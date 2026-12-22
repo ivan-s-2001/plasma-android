@@ -494,6 +494,11 @@ private fun CatalogSection(s: AppSettings, container: AppContainer, first: Focus
                 Footnote(text(R.string.tv_settings_key_storage))
             }
         }
+        SettingField(text(R.string.tv_settings_kinopoisk_key), s.kinopoiskKey,
+            { save(mapOf(SettingKeys.KINOPOISK_KEY to it.trim())) },
+            icon = PlasmaIcon.SearchKey, secret = true, empty = text(R.string.tv_settings_unused),
+            hint = text(R.string.tv_settings_kinopoisk_hint))
+        Footnote(text(R.string.tv_settings_kinopoisk_note))
         if (selected.id != MediaId.TMDB) return@SettingsPage
         SettingRow(text(R.string.settings_section_tmdb_proxy), null, onOpenTmdbSources,
             Modifier.focusRequester(proxyRow)) {

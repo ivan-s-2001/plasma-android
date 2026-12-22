@@ -202,7 +202,7 @@ class TmdbCatalogProviderTest {
         assertEquals("TMDB", first.rating?.source)
         assertTrue(first.artwork.backdropUrl!!.endsWith("/t/p/w1280/yE766yhgg98tKwTKd8CyNvAtmn6.jpg"))
         val popular = requests.single { it.url.encodedPath.endsWith("movie/popular") }.url
-        assertEquals("RU", popular.queryParameter("region"))
+        assertNull(popular.queryParameter("region"))
         assertEquals("ru-RU", popular.queryParameter("language"))
     }
 

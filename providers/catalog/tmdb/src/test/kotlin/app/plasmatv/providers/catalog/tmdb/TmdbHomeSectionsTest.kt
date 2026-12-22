@@ -56,14 +56,14 @@ class TmdbHomeSectionsTest {
 
     @Test fun `fresh regional selections lead the unified storefront and genres come last`() {
         val sections = provider().homeSections()
-        val editorial = listOf("trending", "tv_ru_recent", "movie_ru_new", "tv_foreign_recent", "movie_foreign_new",
-            "movie_now", "movie_digital", "movie_ru_popular", "tv_ru_popular", "movie_foreign_popular",
-            "tv_foreign_popular", "movie_popular", "tv_popular", "movie_year_top", "tv_year_top",
-            "movie_su_classics", "movie_top", "tv_top")
+        val editorial = listOf("tv_ru_recent", "movie_ru_new", "tv_foreign_recent", "movie_foreign_new",
+            "movie_now", "movie_trend_day", "movie_trend_week", "movie_upcoming",
+            "movie_popular", "tv_popular", "movie_top", "tv_top")
         assertEquals(editorial, sections.take(editorial.size).map { it.id })
-        assertEquals("Российские сериалы: новые серии", sections[1].title)
-        assertEquals("Зарубежные фильмы: недавно вышли", sections[4].title)
-        assertEquals(listOf("28", "35", "18", "878", "27", "16", "99"), sections.drop(editorial.size).map { it.genreId })
+        assertEquals("Русские сериалы — новые серии", sections[0].title)
+        assertEquals("Зарубежные фильмы — недавно вышли", sections[3].title)
+        assertEquals(listOf("28","12","16","35","80","99","18","10751","14","36","27","10402","9648","10749","878","10770","53","10752","37"), sections.drop(editorial.size).mapNotNull { it.genreId })
+        assertEquals(15, sections.count { it.id.startsWith("keyword_") })
         assertTrue(sections.drop(editorial.size).all { it.type == MediaType.MOVIE })
         assertTrue(sections.take(editorial.size).all { it.genreId == null })
         assertEquals("ids are unique", sections.size, sections.map { it.id }.toSet().size)
@@ -73,7 +73,7 @@ class TmdbHomeSectionsTest {
     @Test fun `every row has an English title for an English catalog`() {
         val sections = provider("en-US").homeSections()
         assertTrue(sections.joinToString { it.title }, sections.none { it.title.any { c -> c in 'а'..'я' || c in 'А'..'Я' } })
-        assertEquals("Now in local theaters", sections.first { it.id == "movie_now" }.title)
+        assertEquals("Watching now", sections.first { it.id == "movie_now" }.title)
         assertEquals("New international movies", sections.first { it.id == "movie_foreign_new" }.title)
         assertEquals("Action", sections.first { it.id == "genre_28" }.title)
     }
@@ -151,11 +151,11 @@ class TmdbHomeSectionsTest {
         assertNull(url.queryParameter("with_original_language"))
     }
 
-    @Test fun `now playing is a regional release shelf not a domestic catalog`() = runBlocking {
+    @Test fun `now playing uses original Lampa endpoint without regional filtering`() = runBlocking {
         val page = provider().section("movie_now", 2)
         assertTrue(page.items.isNotEmpty() && page.items.all { it.id.type == MediaType.MOVIE })
         val url = lastRequest("movie/now_playing")
-        assertEquals("RU", url.queryParameter("region"))
+        assertNull(url.queryParameter("region"))
         assertEquals("2", url.queryParameter("page"))
         assertNull(url.queryParameter("with_origin_country"))
     }

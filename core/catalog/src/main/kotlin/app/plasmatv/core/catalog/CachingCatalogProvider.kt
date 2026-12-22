@@ -156,6 +156,7 @@ class CachingCatalogProvider(
     }
 
     override fun homeSections(): List<CatalogSection> = delegate.homeSections()
+    override suspend fun extraHomeSections(): List<CatalogSection> = runBackground { delegate.extraHomeSections() }
 
     override val searchSuggestionsSectionId: String? get() = delegate.searchSuggestionsSectionId
 

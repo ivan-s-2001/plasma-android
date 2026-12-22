@@ -50,4 +50,8 @@
     <string name="tv_settings_reco_requests">%1$d TMDB requests</string>
     <string name="tv_settings_reco_paused">Updates paused during playback</string>
     <string name="tv_settings_reco_debug">Recommendations (debug)</string>
+    <string name="tv_settings_kinopoisk_key">Kinopoisk API key</string>
+    <string name="tv_settings_kinopoisk_hint">Personal Kinopoisk API Unofficial key</string>
+    <string name="tv_settings_kinopoisk_note">With a key, the home uses Lampa-style Kinopoisk collections. Without it, TMDB is used.</string>
+    <string name="browse_country_foreign">International (Lampa)</string>
 </resources>

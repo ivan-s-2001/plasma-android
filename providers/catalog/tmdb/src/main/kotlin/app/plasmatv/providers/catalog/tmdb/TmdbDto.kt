@@ -15,6 +15,7 @@ internal data class TmdbPage(
 @Serializable
 internal data class TmdbListItem(
     val id: Long,
+    val adult: Boolean = false,
     @SerialName("media_type") val mediaType: String? = null,
     val title: String? = null,
     val name: String? = null,
@@ -153,3 +154,15 @@ internal data class StoredGenres(val movie: Map<Int, String> = emptyMap(), val t
             names[app.plasmatv.core.model.media.MediaType.MOVIE].orEmpty(), names[app.plasmatv.core.model.media.MediaType.SERIES].orEmpty())
     }
 }
+
+
+@Serializable
+internal data class TmdbPopularPeople(val results: List<TmdbPopularPerson> = emptyList())
+
+@Serializable
+internal data class TmdbPopularPerson(val id: Long, val name: String = "", val adult: Boolean = false,
+    val popularity: Double? = null, @SerialName("known_for_department") val knownForDepartment: String? = null,
+    @SerialName("known_for") val knownFor: List<TmdbListItem> = emptyList())
+
+@Serializable
+internal data class TmdbCombinedCredits(val cast: List<TmdbListItem> = emptyList())

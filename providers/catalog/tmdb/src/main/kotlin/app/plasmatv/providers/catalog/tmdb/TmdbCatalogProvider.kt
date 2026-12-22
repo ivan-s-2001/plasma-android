@@ -180,6 +180,7 @@ class TmdbCatalogProvider(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val clock: java.time.Clock = java.time.Clock.systemDefaultZone(),
     private val genreStore: TmdbGenreStore? = null,
+    private val kinopoiskHome: KinopoiskHomeProvider? = null,
 ) : DeferredCollectionCatalog, RelatedTitlesSource, CollectionSource {
 
     override val capabilities = setOf(CatalogCapability.DISCOVER, CatalogCapability.GENRES, CatalogCapability.EPISODES, CatalogCapability.SUBGENRES)
@@ -201,10 +202,35 @@ class TmdbCatalogProvider(
     @Volatile private var genres: Map<MediaType, Map<Int, String>>? = null
     @Volatile private var optionalGenreRetryAtMs = 0L
 
-    override fun homeSections(): List<CatalogSection> = SECTIONS.map { definition ->
-        val section = definition.section
-        if (!config.language.startsWith("en")) section
-        else section.copy(title = ENGLISH_SECTION_TITLES[section.id] ?: section.title)
+    override fun homeSections(): List<CatalogSection> {
+        val sections = SECTIONS.filterNot { it.section.id in LEGACY_APPROXIMATIONS }
+        fun local(definition: SectionDef): CatalogSection {
+            val section = definition.section
+            return if (!config.language.startsWith("en")) section
+            else section.copy(title = ENGLISH_SECTION_TITLES[section.id] ?: section.title)
+        }
+        // Keep both recipes. Fresh regional rows then Kinopoisk charts, followed by
+        // the original eight TMDB rows and its genre/keyword rows.
+        return sections.filter { it.section.id in FRESH_IDS }.map(::local) +
+            kinopoiskHome?.homeSections().orEmpty() +
+            sections.filterNot { it.section.id in FRESH_IDS }.map(::local)
+    }
+
+    override suspend fun extraHomeSections(): List<CatalogSection> {
+        val people = getWithFailover("person/popular", TmdbPopularPeople.serializer())
+        return people.results.sortedBy { it.popularity ?: 0.0 }
+            .filter { !it.adult && it.knownForDepartment.equals("Acting", true) && it.knownFor.isNotEmpty() && it.id > 0 && it.name.isNotBlank() }
+            .take(10).map { CatalogSection("actor_${it.id}", it.name, MediaType.MOVIE) }
+    }
+
+    private suspend fun actorSection(id: Long, page: Int): Page<MediaSummary> {
+        if (page > 1) return Page(emptyList(), page, page)
+        val credits = getWithFailover("person/$id/combined_credits", TmdbCombinedCredits.serializer())
+        val names = genreNames()[MediaType.MOVIE].orEmpty()
+        val cards = credits.cast.filter { it.mediaType == "movie" && !it.adult && !it.backdropPath.isNullOrBlank() && (it.voteCount ?: 0) > 20 }
+            .distinctBy { it.id }.sortedByDescending { parseDate(it.releaseDate) ?: LocalDate.MIN }
+            .take(20).map { it.toSummary(MediaType.MOVIE, names) }
+        return Page(cards.takeIf { it.size > 5 }.orEmpty(), 1, 1)
     }
 
     override val searchSuggestionsSectionId: String = "trending"
@@ -212,14 +238,27 @@ class TmdbCatalogProvider(
     override suspend fun searchSuggestions(page: Int) = section(searchSuggestionsSectionId, page)
 
     override suspend fun section(sectionId: String, page: Int): Page<MediaSummary> {
+        if (sectionId.startsWith("actor_")) return actorSection(sectionId.removePrefix("actor_").toLongOrNull()?.takeIf { it > 0 } ?: throw CatalogException(CatalogError.NotFound), page)
+        if (sectionId.startsWith("kp_")) return kinopoiskHome?.section(sectionId, page)
+            ?: throw CatalogException(CatalogError.NotConfigured)
         val def = SECTIONS.firstOrNull { it.section.id == sectionId }
             ?: throw CatalogException(CatalogError.NotFound)
         val (dto, names) = pageWithGenres(def.path) {
             addQueryParameter("page", page.coerceIn(1, MAX_TMDB_PAGES).toString())
             if (def.regional) addQueryParameter("region", config.region)
             def.params(this, LocalDate.now(clock), clock.zone.id)
+            if (kinopoiskHome != null && def.section.id in FRESH_IDS) {
+                val today = LocalDate.now(clock)
+                if (def.section.type == MediaType.MOVIE) {
+                    removeAllQueryParameters("primary_release_date.gte")
+                    removeAllQueryParameters("primary_release_date.lte")
+                    dateWindow("release_date", today.minusDays(if (def.section.id == "movie_ru_new") 90 else 60), today)
+                } else setQueryParameter("air_date.gte", today.minusDays(14).toString())
+            }
         }
         val items = dto.results.mapNotNull { item ->
+            if (item.adult) return@mapNotNull null
+            if (sectionId in FRESH_IDS && kinopoiskHome != null && item.posterPath.isNullOrBlank()) return@mapNotNull null
             val type = def.section.type ?: when (item.mediaType) {
                 "movie" -> MediaType.MOVIE
                 "tv" -> MediaType.SERIES
@@ -227,7 +266,7 @@ class TmdbCatalogProvider(
             } ?: return@mapNotNull null
             item.toSummary(type, names[type].orEmpty())
         }
-        return Page(items, dto.page, dto.totalPages.coerceAtMost(MAX_TMDB_PAGES))
+        return Page(items, dto.page, dto.totalPages.coerceAtMost(if (kinopoiskHome != null && sectionId in FRESH_IDS) 20 else MAX_TMDB_PAGES))
     }
 
     /**
@@ -381,6 +420,7 @@ class TmdbCatalogProvider(
     }
 
     override suspend fun discover(filter: CatalogFilter, page: Int): Page<MediaSummary> {
+        kinopoiskHome?.browseOrNull(filter, page)?.let { return it }
         val movie = filter.type == MediaType.MOVIE
         val dateField = if (movie) "primary_release_date" else "first_air_date"
         // The subgenre set is built in: an unknown id is a contract error before any network request or key check.
@@ -399,7 +439,10 @@ class TmdbCatalogProvider(
             val upper = filter.yearTo?.let { "%04d-12-31".format(it) }
                 ?: LocalDate.now(clock).toString().takeIf { filter.sort == CatalogSort.NEWEST }
             upper?.let { addQueryParameter("$dateField.lte", it) }
-            filter.country?.takeIf { it.matches(Regex("[A-Z]{2}")) }?.let { addQueryParameter("with_origin_country", it) }
+            filter.country?.let { country ->
+                if (country == "FOREIGN") addQueryParameter("with_origin_country", INTERNATIONAL_ORIGINS)
+                else if (country.matches(Regex("[A-Z]{2}"))) addQueryParameter("with_origin_country", country)
+            }
             filter.minRating?.takeIf { it > 0 && it <= 10 }?.let { addQueryParameter("vote_average.gte", "%.1f".format(java.util.Locale.ROOT, it)) }
             // with_runtime.* of discover/tv filters by episode runtime.
             filter.runtimeFrom?.takeIf { it > 0 }?.let { addQueryParameter("with_runtime.gte", it.toString()) }
@@ -627,13 +670,31 @@ class TmdbCatalogProvider(
 
         /** Home genre rows: TMDB movie genre id, Russian and English row title; the default order of the rows. */
         private val GENRE_ROWS = listOf(
-            Triple("28", "Боевики", "Action"), Triple("35", "Комедии", "Comedy"), Triple("18", "Драмы", "Drama"),
-            Triple("878", "Фантастика", "Science fiction"), Triple("27", "Ужасы", "Horror"),
-            Triple("16", "Мультфильмы", "Animation"), Triple("99", "Документальные", "Documentary"),
+            Triple("28", "Боевик", "Action"), Triple("12", "Приключения", "Adventure"),
+            Triple("16", "Мультфильм", "Animation"), Triple("35", "Комедия", "Comedy"),
+            Triple("80", "Криминал", "Crime"), Triple("99", "Документальный", "Documentary"),
+            Triple("18", "Драма", "Drama"), Triple("10751", "Семейный", "Family"),
+            Triple("14", "Фэнтези", "Fantasy"), Triple("36", "История", "History"),
+            Triple("27", "Ужасы", "Horror"), Triple("10402", "Музыка", "Music"),
+            Triple("9648", "Детектив", "Mystery"), Triple("10749", "Мелодрама", "Romance"),
+            Triple("878", "Фантастика", "Science fiction"), Triple("10770", "Телевизионный фильм", "TV movie"),
+            Triple("53", "Триллер", "Thriller"), Triple("10752", "Военный", "War"), Triple("37", "Вестерн", "Western"),
+        )
+        private val KEYWORD_ROWS = listOf(
+            Triple("9663", "Сиквел", "Sequel"), Triple("9717", "По комиксам", "Based on comics"),
+            Triple("9882", "Космос", "Space"), Triple("10349", "Выживание", "Survival"),
+            Triple("12377", "Зомби", "Zombie"), Triple("10873", "Школа", "School"),
+            Triple("9748", "Месть", "Revenge"), Triple("703", "Детектив", "Detective"),
+            Triple("14544", "Роботы", "Robots"), Triple("3133", "Вампиры", "Vampires"),
+            Triple("9951", "Инопланетяне", "Aliens"), Triple("6149", "Полиция", "Police"),
+            Triple("5484", "Перерождение", "Reincarnation"), Triple("470", "Шпион", "Spy"),
+            Triple("10617", "Катастрофа", "Disaster"),
         )
         private val ENGLISH_SECTION_TITLES = mapOf(
-            "trending" to "Trending this week", "movie_now" to "Now in local theaters",
-            "movie_popular" to "Popular movies in the region", "tv_popular" to "Popular series worldwide",
+            "trending" to "Trending this week", "movie_now" to "Watching now",
+            "movie_trend_day" to "Trending today", "movie_trend_week" to "Trending this week",
+            "movie_upcoming" to "Upcoming movies",
+            "movie_popular" to "Popular movies", "tv_popular" to "Popular series",
             "movie_top" to "Top rated movies", "tv_top" to "Top rated series",
             "movie_ru_new" to "New Russian movies", "tv_ru_recent" to "Russian series with new episodes",
             "movie_foreign_new" to "New international movies", "tv_foreign_recent" to "International series with new episodes",
@@ -642,10 +703,12 @@ class TmdbCatalogProvider(
             "tv_foreign_popular" to "Popular international series this year",
             "movie_digital" to "Recent digital, disc and TV releases", "movie_year_top" to "Best movies this year",
             "tv_year_top" to "Best series this year", "movie_su_classics" to "Soviet film classics",
-        ) + GENRE_ROWS.associate { (id, _, en) -> "genre_$id" to en }
+        ) + GENRE_ROWS.associate { (id, _, en) -> "genre_$id" to en } + KEYWORD_ROWS.associate { (id, _, en) -> "keyword_$id" to en }
 
         // Lampa kp_ru: a deliberately curated set of origins (US, UK, South Korea, France), not
         // every country outside Russia. TMDB interprets pipe-separated country codes as OR.
+        private val FRESH_IDS = setOf("tv_ru_recent", "movie_ru_new", "tv_foreign_recent", "movie_foreign_new")
+        private val LEGACY_APPROXIMATIONS = setOf("movie_ru_popular", "tv_ru_popular", "movie_foreign_popular", "tv_foreign_popular", "movie_year_top", "tv_year_top", "movie_su_classics", "movie_digital", "trending")
         private const val INTERNATIONAL_ORIGINS = "US|GB|KR|FR"
         private const val NON_FICTION_TV_FORMATS = "10763,10764,10767" // News, Reality, Talk.
 
@@ -707,11 +770,14 @@ class TmdbCatalogProvider(
          */
         val SECTIONS = listOf(
             SectionDef(CatalogSection("trending", "В тренде за неделю", null), "trending/all/week"),
-            recentEpisodes("tv_ru_recent", "Российские сериалы: новые серии", "RU"),
-            recentFilms("movie_ru_new", "Российские фильмы: недавно вышли", "RU", 90),
-            recentEpisodes("tv_foreign_recent", "Зарубежные сериалы: новые серии", INTERNATIONAL_ORIGINS),
-            recentFilms("movie_foreign_new", "Зарубежные фильмы: недавно вышли", INTERNATIONAL_ORIGINS, 60),
-            SectionDef(CatalogSection("movie_now", "Сейчас в кино", MediaType.MOVIE), "movie/now_playing", regional = true),
+            recentEpisodes("tv_ru_recent", "Русские сериалы — новые серии", "RU"),
+            recentFilms("movie_ru_new", "Русские фильмы — недавно вышли", "RU", 90),
+            recentEpisodes("tv_foreign_recent", "Зарубежные сериалы — новые серии", INTERNATIONAL_ORIGINS),
+            recentFilms("movie_foreign_new", "Зарубежные фильмы — недавно вышли", INTERNATIONAL_ORIGINS, 60),
+            SectionDef(CatalogSection("movie_now", "Сейчас смотрят", MediaType.MOVIE), "movie/now_playing"),
+            SectionDef(CatalogSection("movie_trend_day", "Сегодня в тренде", MediaType.MOVIE), "trending/movie/day"),
+            SectionDef(CatalogSection("movie_trend_week", "В тренде за неделю", MediaType.MOVIE), "trending/movie/week"),
+            SectionDef(CatalogSection("movie_upcoming", "Смотрите в кинозалах", MediaType.MOVIE), "movie/upcoming"),
             discoverShelf("movie_digital", "Недавние релизы: цифра, диск и ТВ", MediaType.MOVIE) { today, _ ->
                 // Lampa-style release types: digital, physical, TV; not a streaming-provider check.
                 dateWindow("release_date", today.minusDays(89), today)
@@ -722,20 +788,26 @@ class TmdbCatalogProvider(
             popularYear("tv_ru_popular", "Популярные российские сериалы за год", MediaType.SERIES, "RU"),
             popularYear("movie_foreign_popular", "Популярные зарубежные фильмы за год", MediaType.MOVIE, INTERNATIONAL_ORIGINS),
             popularYear("tv_foreign_popular", "Популярные зарубежные сериалы за год", MediaType.SERIES, INTERNATIONAL_ORIGINS),
-            SectionDef(CatalogSection("movie_popular", "Популярные фильмы в регионе", MediaType.MOVIE), "movie/popular", regional = true),
-            SectionDef(CatalogSection("tv_popular", "Популярные сериалы мира", MediaType.SERIES), "tv/popular"),
+            SectionDef(CatalogSection("movie_popular", "Популярные фильмы", MediaType.MOVIE), "movie/popular"),
+            SectionDef(CatalogSection("tv_popular", "Популярные сериалы", MediaType.SERIES), "trending/tv/week"),
             topYear("movie_year_top", "Лучшие фильмы за год", MediaType.MOVIE),
             topYear("tv_year_top", "Лучшие сериалы за год", MediaType.SERIES),
             discoverShelf("movie_su_classics", "Советская классика", MediaType.MOVIE, "SU") { _, _ ->
                 addQueryParameter("primary_release_date.lte", "1991-12-26")
                 addQueryParameter("sort_by", "popularity.desc")
             },
-            SectionDef(CatalogSection("movie_top", "Лучшие фильмы", MediaType.MOVIE), "movie/top_rated", regional = true),
-            SectionDef(CatalogSection("tv_top", "Лучшие сериалы", MediaType.SERIES), "tv/top_rated"),
+            SectionDef(CatalogSection("movie_top", "Топ фильмы", MediaType.MOVIE), "movie/top_rated"),
+            SectionDef(CatalogSection("tv_top", "Топ сериалы", MediaType.SERIES), "tv/top_rated"),
         ) + GENRE_ROWS.map { (id, ru, _) ->
             SectionDef(CatalogSection("genre_$id", ru, MediaType.MOVIE, genreId = id), "discover/movie", params = { _, _ ->
                 addQueryParameter("include_adult", "false")
                 addQueryParameter("with_genres", id)
+                addQueryParameter("sort_by", "popularity.desc")
+            })
+        } + KEYWORD_ROWS.map { (id, ru, _) ->
+            SectionDef(CatalogSection("keyword_$id", ru, MediaType.MOVIE), "discover/movie", params = { _, _ ->
+                addQueryParameter("include_adult", "false")
+                addQueryParameter("with_keywords", id)
                 addQueryParameter("sort_by", "popularity.desc")
             })
         }

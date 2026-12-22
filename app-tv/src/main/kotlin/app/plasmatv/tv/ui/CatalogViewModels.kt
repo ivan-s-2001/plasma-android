@@ -333,6 +333,9 @@ class HomeViewModel(container: AppContainer) : ViewModel() {
             feed.configure(sections, keepRows, app.plasmatv.tv.ui.home.GenreOrdering(
                 { (loadState { provider.genres(MediaType.MOVIE) } as? LoadState.Content)?.value.orEmpty() },
                 recommendations.latest.map { it?.genreProfile.orEmpty() }.distinctUntilChanged()), source, invalidate = invalidate)
+            // Optional Lampa actor collections never delay or replace initial rows.
+            val actors = try { provider.extraHomeSections() } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
+            feed.appendSections(actors, source)
         }
     }
 }
@@ -394,7 +397,7 @@ class DetailsViewModel internal constructor(
             kotlinx.coroutines.flow.flow {
                 val settings = (cfg as? CatalogConfigSlot)?.settings ?: container.settings.current()
                 val observed = container.catalog(settings).observeDetails(id)
-                val stream = if (id.namespace == MediaId.TMDB) container.catalogMetadataCache(settings).details(id, observed) else observed
+                val stream = container.catalogMetadataCache(settings).details(id, observed)
                 stream.collect { emit(it) }
             }
         },
@@ -406,7 +409,7 @@ class DetailsViewModel internal constructor(
             kotlinx.coroutines.flow.flow {
                 val settings = (cfg as? CatalogConfigSlot)?.settings ?: container.settings.current()
                 val observed = container.catalog(settings).observeEpisodes(id, season)
-                val stream = if (id.namespace == MediaId.TMDB) container.catalogMetadataCache(settings).episodes(id, season, observed) else observed
+                val stream = container.catalogMetadataCache(settings).episodes(id, season, observed)
                 stream.collect { emit(it) }
             }
         },

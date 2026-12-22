@@ -24,7 +24,7 @@ enum class CatalogSort { FOR_YOU, POPULAR, RATING, NEWEST }
 
 /**
  * Browse filter. Years are inclusive; [country] is ISO 3166-1 alpha-2 of the production/origin
- * country. [minRating]: provider rating from this value (TMDB 0–10). [runtimeFrom]/[runtimeTo]:
+ * country, or FOREIGN for the Lampa international selection. [minRating]: provider rating from this value (TMDB 0–10). [runtimeFrom]/[runtimeTo]:
  * minutes, inclusive; for series the episode runtime. [subgenreId] comes from [Subgenre.id] of the
  * same [genreId]; a provider that does not know it answers a contract error, never an empty page.
  */
@@ -84,6 +84,9 @@ interface CatalogProvider {
 
     /** Home rows in display order. Cheap: no network. */
     fun homeSections(): List<CatalogSection> = emptyList()
+
+    /** Optional late-bound rows (e.g. current popular actors) must not delay normal shelves. */
+    suspend fun extraHomeSections(): List<CatalogSection> = emptyList()
 
     /**
      * Home section id whose pages serve [searchSuggestions] (e.g. `"trending"` for TMDB), or null

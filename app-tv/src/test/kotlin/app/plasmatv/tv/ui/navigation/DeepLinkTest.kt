@@ -15,6 +15,12 @@ class DeepLinkTest {
         assertEquals(MediaId.tmdb(MediaType.SERIES, 1399), title("plasma://title/tmdb:tv:1399"))
     }
 
+    @Test fun kinopoiskUsesItsOwnNamespace() {
+        val id = MediaId(MediaId.KINOPOISK, MediaType.MOVIE, "123")
+        assertEquals(id, title(DeepLink.title(id)))
+        assertInvalid("plasma://title/kinopoisk:movie:0123")
+    }
+
     @Test fun keyIsTheMediaIdKey() {
         val id = MediaId.tmdb(MediaType.SERIES, 42)
         assertEquals("plasma://title/tmdb:tv:42", DeepLink.title(id))

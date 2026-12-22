@@ -55,7 +55,9 @@ jobs:
           ./gradlew --no-configuration-cache --max-workers=2 -PcinemaBuild="$GITHUB_RUN_NUMBER" \
             :providers:catalog:tmdb:test :core:catalog:test :engine:torrserver:test \
             :app-tv:testDebugUnitTest --tests 'app.plasmatv.tv.data.update.*' --tests 'app.plasmatv.tv.playback.*' \
-            --tests 'app.plasmatv.tv.ui.files.*' :app-tv:assembleRelease
+            --tests 'app.plasmatv.tv.ui.files.*' --tests 'app.plasmatv.tv.data.home.*' \
+            --tests 'app.plasmatv.tv.ui.home.*' --tests 'app.plasmatv.tv.ui.catalog.*' \
+            --tests 'app.plasmatv.tv.remote.settings.*' --tests 'app.plasmatv.tv.ui.navigation.DeepLinkTest' :app-tv:assembleRelease
       - uses: actions/upload-artifact@v4
         if: steps.plan.outputs.publish == 'yes'
         with:

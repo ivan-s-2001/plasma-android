@@ -20,6 +20,7 @@ class Catalog<Config>(
     fun capabilities(): Set<CatalogCapability> = active().capabilities
 
     fun homeSections() = active().homeSections()
+    suspend fun extraHomeSections() = active().extraHomeSections()
     suspend fun section(id: String, page: Int = 1) = active().section(id, page)
     suspend fun discover(filter: CatalogFilter, page: Int = 1) = active().discover(filter, page)
     suspend fun genres(type: MediaType) = active().genres(type)

@@ -210,7 +210,7 @@ class RecommendationsRepository internal constructor(
             latestLanguage = initialSettings.language
             val initialConfig = ConfigSlice(
                 initialSettings.recoUseHistory, initialSettings.recoResetAtMs, initialSettings.language,
-                initialSettings.tmdbSources, initialSettings.catalogAdapter, initialSettings.tmdbKey.hashCode(),
+                initialSettings.tmdbSources, initialSettings.catalogAdapter, 31 * initialSettings.tmdbKey.hashCode() + initialSettings.kinopoiskKey.hashCode(),
                 initialSettings.serviceManifest?.issued, initialSettings.tmdbApiCacheSuffix(),
             )
             latestConfigKey = initialConfig.configKey
@@ -222,7 +222,7 @@ class RecommendationsRepository internal constructor(
             // [kick] re-reads the same state: the follow-up round of the collection stage runs through the same gates as any other.
             val snapshots = combine(historyFlow, favorites,
                 settings.map {
-                    ConfigSlice(it.recoUseHistory, it.recoResetAtMs, it.language, it.tmdbSources, it.catalogAdapter, it.tmdbKey.hashCode(), it.serviceManifest?.issued, it.tmdbApiCacheSuffix())
+                    ConfigSlice(it.recoUseHistory, it.recoResetAtMs, it.language, it.tmdbSources, it.catalogAdapter, 31 * it.tmdbKey.hashCode() + it.kinopoiskKey.hashCode(), it.serviceManifest?.issued, it.tmdbApiCacheSuffix())
                 }.distinctUntilChanged(), kick) { (progress, watched), favs, cfg, _ ->
                 if (latestConfigKey.isNotEmpty() && latestConfigKey != cfg.configKey) clearCatalogCaches()
                 latestLanguage = cfg.language

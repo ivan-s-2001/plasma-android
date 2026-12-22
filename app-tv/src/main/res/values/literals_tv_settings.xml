@@ -50,4 +50,8 @@
     <string name="tv_settings_reco_requests">%1$d запросов TMDB</string>
     <string name="tv_settings_reco_paused">Идёт воспроизведение: пересчёт приостановлен</string>
     <string name="tv_settings_reco_debug">Рекомендации (отладка)</string>
+    <string name="tv_settings_kinopoisk_key">Ключ API Кинопоиска</string>
+    <string name="tv_settings_kinopoisk_hint">Личный ключ Kinopoisk API Unofficial</string>
+    <string name="tv_settings_kinopoisk_note">При добавлении ключа главная использует подборки Lampa с Кинопоиска. Без ключа работает TMDB.</string>
+    <string name="browse_country_foreign">Зарубежное (Lampa)</string>
 </resources>

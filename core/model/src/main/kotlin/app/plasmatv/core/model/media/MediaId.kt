@@ -20,6 +20,7 @@ data class MediaId(val namespace: String, val type: MediaType, val value: String
 
     companion object {
         const val TMDB = "tmdb"
+        const val KINOPOISK = "kinopoisk"
 
         fun tmdb(type: MediaType, id: Long) = MediaId(TMDB, type, id.toString())
 

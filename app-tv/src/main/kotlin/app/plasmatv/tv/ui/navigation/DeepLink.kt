@@ -6,7 +6,7 @@ import app.plasmatv.core.model.media.MediaId
  * Links into the app (18-design-system.md, section 14; docs/25-navigation.md «Вход по ссылке»).
  * Pure Kotlin, so every case is unit-tested without Android.
  *
- * The only accepted form is `plasma://title/<MediaId.key>` with a TMDB key:
+ * The only accepted form is `plasma://title/<MediaId.key>` with a registered TMDB or Kinopoisk key:
  * `plasma://title/tmdb:movie:157336`, `plasma://title/tmdb:tv:1399`. Any app may send such a link,
  * so it can only open a title card: no other action, no playback, no settings.
  */
@@ -36,9 +36,9 @@ object DeepLink {
         val segment = rest.substring(slash + 1).removeSuffix("/").replace("%3A", ":").replace("%3a", ":")
         if (segment.isEmpty() || '/' in segment) return Result.Invalid
         val id = MediaId.parse(segment) ?: return Result.Invalid
-        if (id.namespace != MediaId.TMDB) return Result.Invalid
+        if (id.namespace !in setOf(MediaId.TMDB, MediaId.KINOPOISK)) return Result.Invalid
         val number = id.value.toLongOrNull() ?: return Result.Invalid
         if (number <= 0 || id.value != number.toString()) return Result.Invalid
-        return Result.Title(MediaId.tmdb(id.type, number))
+        return Result.Title(id)
     }
 }
