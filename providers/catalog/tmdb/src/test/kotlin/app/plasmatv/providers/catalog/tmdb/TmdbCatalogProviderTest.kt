@@ -83,6 +83,17 @@ class TmdbCatalogProviderTest {
         assertEquals(3, requests.size)
     }
 
+    @Test fun successfulPageDoesNotRequireWorkingGenreEndpoints() = runBlocking {
+        val original = server.dispatcher
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse =
+                if (request.url.encodedPath.contains("/genre/")) MockResponse.Builder().code(503).build()
+                else original.dispatch(request)
+        }
+        val first = provider().section("movie_popular").items.first()
+        assertEquals(listOf("Приключения", "Триллер"), first.genres)
+    }
+
     @Test fun apiAndArtworkUseSeparateBasePaths() = runBlocking {
         forced = 200 to fixture("movie-157336.json")
         val apiBase = server.url("/custom/3/")

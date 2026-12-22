@@ -41,8 +41,8 @@ fun PosterCard(item: MediaSummary, onClick: () -> Unit, modifier: Modifier = Mod
             ?: WatchState.None
     } else watch
     val focused = remember(item.id) { mutableStateOf(false) }
-    if (focused.value) {
-        val app = LocalContext.current.applicationContext as? app.plasmatv.tv.PlasmaApp
+    val app = LocalContext.current.applicationContext as? app.plasmatv.tv.PlasmaApp
+    if (focused.value && app?.container?.constrainedPlaybackDevice == false) {
         LaunchedEffect(app, item.id) {
             if (app == null) return@LaunchedEffect
             delay(350)

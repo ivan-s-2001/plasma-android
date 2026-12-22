@@ -95,6 +95,7 @@ import okhttp3.OkHttpClient
  */
 class AppContainer(context: Context) {
     internal val applicationContext: Context = context.applicationContext
+    internal val constrainedPlaybackDevice by lazy { app.plasmatv.tv.playback.constrainedTv(applicationContext) }
     private val database = HistoryDatabase.open(context)
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + kotlinx.coroutines.CoroutineExceptionHandler { _, e ->
         if (e is app.plasmatv.core.sync.SyncFailure) sync.reportFailure(e)

@@ -503,6 +503,19 @@ class AutoPickTest {
         assertEquals(listOf(dvTight, hdr10Safe), picked(AutoPick.choose(listOf(hdr10Safe, dvTight), p4k, hdrTv)))
     }
 
+    @Test fun `Cinema stability prioritizes a safe same quality release without silently reducing resolution`() {
+        val p4k = prefs.copy(qualities = setOf(VideoResolution.UHD_4K))
+        val heavy = release("4K DV | Дубляж", VideoResolution.UHD_4K, setOf(DynamicRange.DOLBY_VISION),
+            VideoCodec.HEVC, seeders = 120, videoBitrateBps = 56_500_000L)
+        val safe4k = release("4K HDR10 | Дубляж", VideoResolution.UHD_4K, setOf(DynamicRange.HDR10),
+            VideoCodec.HEVC, seeders = 120, videoBitrateBps = 26_000_000L)
+        val safeHd = release(codec = VideoCodec.H264, seeders = 120, videoBitrateBps = 10_000_000L)
+        val ctx = AutoPickContext(measuredSpeedMbps = 54.0, preferStablePlayback = true)
+        assertEquals(safe4k, picked(AutoPick.choose(listOf(heavy, safe4k, safeHd), p4k, hdrTv, context = ctx)).first())
+        assertEquals(heavy, picked(AutoPick.choose(listOf(heavy, safeHd), p4k, hdrTv, context = ctx)).first())
+        assertEquals(heavy, picked(AutoPick.choose(listOf(heavy), p4k, hdrTv, context = ctx)).first())
+    }
+
     @Test
     fun `owner rule 1 - DV exceeding V_eff drops below playable HDR10 and SDR`() {
         val p4k = prefs.copy(qualities = setOf(VideoResolution.UHD_4K))

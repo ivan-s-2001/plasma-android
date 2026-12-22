@@ -21,6 +21,8 @@ import app.plasmatv.core.network.NetworkCounters
 import app.plasmatv.core.network.NetworkCounters.Operation
 import app.plasmatv.core.network.NetworkCounters.Outcome
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -121,6 +123,7 @@ class CachingCatalogProvider(
         var readers: Int = 0,
         var keep: Boolean = false,
         var background: Boolean = false,
+        val partial: CompletableDeferred<Any> = CompletableDeferred(),
     )
     private val requests = mutableMapOf<Key, Pending>()
 
@@ -263,6 +266,9 @@ class CachingCatalogProvider(
         if (delegate !is DeferredCollectionCatalog) return runLeaf(pending) { delegate.details(id) }
         val base = runLeaf(pending) { delegate.detailsWithoutCollection(id) }
         val ref = base.collection ?: return base
+        // A first-time screen can display the card now; optional collection parts follow.
+        // Synchronous details() readers still receive the completed collection and share this load.
+        pending.partial.complete(base)
         // Permit is already released before awaiting the nested collection key (prevents gate deadlock).
         val loaded = try {
             if (synchronized(lock) { pending.background }) withContext(BackgroundCatalogLoad) { collection(ref.id) }
@@ -481,6 +487,14 @@ class CachingCatalogProvider(
                             var outcome = if (snapshot.joined) Outcome.JOIN else Outcome.MISS
                             var completed = false
                             try {
+                                if (snapshot.previous == null && key is Key.Details) {
+                                    val partial = select<T?> {
+                                        snapshot.pending.deferred.onAwait { null }
+                                        snapshot.pending.partial.onAwait { it as T }
+                                    }
+                                    if (partial != null) emit(TaggedEmission(snapshot.generation, CatalogEntryState(
+                                        value = partial, updatedAtMs = nowMs(), refreshing = true)))
+                                }
                                 val result = snapshot.pending.deferred.await() as T
                                 val state = synchronized(lock) {
                                     if (generation != snapshot.generation) return@transformLatest

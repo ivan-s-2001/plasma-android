@@ -120,6 +120,7 @@ internal fun autoPickContext(
             ?.associate { it.number to it.episodeCount }
             .orEmpty(),
         measuredSpeedMbps = measuredSpeedMbps,
+        preferStablePlayback = true,
         episode = episode,
         releaseYear = details?.seasons?.firstOrNull { it.number == season }?.airDate?.year
             ?: details?.summary?.year ?: details?.releaseDate?.year,

@@ -39,6 +39,8 @@ data class AutoPickContext(
     val episode: Int? = null,
     /** Release year of the requested season, falling back to the title year. */
     val releaseYear: Int? = null,
+    /** Cinema: prefer sources with a bandwidth margin over HDR/quality priorities within accepted preferences. */
+    val preferStablePlayback: Boolean = false,
 )
 
 /** What this device can show and decode; probed on the device, never assumed. */
@@ -227,14 +229,17 @@ object AutoPick {
         }
 
         var nearestFailure: AutoPickResult? = null
+        val stableOrder = compareByDescending<Evaluated> { it.playable }.then(rankingOrder)
         for (tier in resolutionTiers(ordinary, prefs.qualities) + resolutionTiers(upscaled, prefs.qualities)) {
             if (tier.isEmpty()) continue
             val voiced = if (prefs.voices.isEmpty()) tier else tier.filter { voiceRank(it, prefs) != null }
             val seeded = if (prefs.minSeeders <= 0) voiced else voiced.filter { (it.seeders ?: -1) >= prefs.minSeeders }
             if (seeded.isNotEmpty()) {
-                return AutoPickResult.Picked(seeded
-                    .map { evaluate(it, prefs, tv, season, context) }
-                    .sortedWith(rankingOrder)
+                val evaluated = seeded.map { evaluate(it, prefs, tv, season, context) }
+                // Keep the user's resolution tier: stability changes ordering within it, not the
+                // selected quality. Lower tiers remain the existing fallback for absent releases.
+                return AutoPickResult.Picked(evaluated
+                    .sortedWith(if (context.preferStablePlayback) stableOrder else rankingOrder)
                     .map { it.candidate })
             }
             if (nearestFailure == null) {

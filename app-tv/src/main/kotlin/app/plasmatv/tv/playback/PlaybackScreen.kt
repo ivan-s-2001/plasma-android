@@ -294,7 +294,7 @@ internal fun PlaybackScreen(
             val stats = latestStats
             health.sample(android.os.SystemClock.elapsedRealtime(), sample.positionMs, sample.bufferedMs,
                 sample.durationMs, ready.file.sizeBytes, sample.player?.playbackParameters?.speed ?: 1f,
-                stats?.downloadSpeedBytesPerSecond, sample.playing, stats?.preloadedBytes.takeIf { ready.handle.embedded })
+                stats?.downloadSpeedBytesPerSecond, sample.playing, null) // Nuvio reports the file prefix, not reader-ahead bytes.
             controller.adaptive?.atRisk = sample.buffering || (health.runway ?: Double.MAX_VALUE) < 30
             surplus = health.surplus
             delay(1000)
@@ -420,6 +420,7 @@ internal fun PlaybackScreen(
     }) {
         if (state.error == null) AndroidView(factory = { ctx -> PlayerView(ctx).apply {
             useController = false
+            setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER) // Compose owns the only loading indicator.
             // Bars around a scaled video stay pure black (PlasmaColors.Video), also before the first frame.
             setBackgroundColor(android.graphics.Color.BLACK)
             setShutterBackgroundColor(android.graphics.Color.BLACK)
@@ -497,7 +498,7 @@ internal fun PlaybackScreen(
                     PlayerPanelKind.TUNE -> TunePanel(speed, frame, { changeDefaults(keep, frame, it) }, { changeDefaults(keep, it, speed) }, ::dismissPanel,
                         keep, { changeDefaults(it, frame, speed) }, settings?.nextEpisodeAutoPlay, { enabled ->
                             scope.launch { container.settings.set(app.plasmatv.tv.data.SettingKeys.NEXT_EPISODE_AUTO_PLAY, enabled.toString()) }
-                        }, state, controller, target.media, engineLabel, health, torrent)
+                        }, state, controller, target.media, engineLabel, health, torrent, ready.handle.embedded)
                     null -> Unit
                 }
                 if (nextVisible) NextEpisodeCard(upcoming, ended, counting = shouldCountNextEpisode(settings?.nextEpisodeAutoPlay == true, upcoming.reliable, countdownStopped),
@@ -582,15 +583,12 @@ internal fun playbackStatItems(bufferAheadMs: Long?, stats: TorrentStats?, text:
     (stats?.activePeers ?: stats?.totalPeers)?.takeIf { it >= 0 }?.let { StatItem(peersWord(it, text), PlayerIcon.StatPeers) },
 )
 
-/** Догрузка (8.7): ring and the refill bar over a 35% dim; no controls of its own. */
+/** Догрузка (8.7): one determinate ring over a 35% dim, no second progress indicator. */
 @Composable
 private fun BufferingLayer(state: PlaybackUiState, refillMs: Float) {
     val ahead = (state.bufferedMs - state.positionMs).coerceAtLeast(0)
     Box(Modifier.fillMaxSize().background(PlasmaColors.Bg.copy(alpha = PlasmaScrim.BufferingDim)), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PlasmaSpace.x3)) {
-            BufferingRing(ahead.toFloat() / refillMs)
-            ThinBar(ahead.toFloat() / refillMs, PlasmaSize.BufferBar, PlasmaColors.Focus)
-        }
+        BufferingRing(ahead.toFloat() / refillMs)
     }
 }
 
@@ -831,7 +829,7 @@ internal fun formatPlaybackSpeed(speed: Float, languageTag: String): String =
 private fun TunePanel(
     speed: Float, frame: FrameMode, onSpeed: (Float) -> Unit, onFrame: (FrameMode) -> Unit,
     onDismiss: () -> Unit, keep: Boolean, onKeep: (Boolean) -> Unit, auto: Boolean?, onAuto: (Boolean) -> Unit,
-    state: PlaybackUiState, controller: PlaybackController, media: app.plasmatv.core.model.media.MediaId?, engineLabel: String, health: PlaybackHealth, stats: TorrentStats?,
+    state: PlaybackUiState, controller: PlaybackController, media: app.plasmatv.core.model.media.MediaId?, engineLabel: String, health: PlaybackHealth, stats: TorrentStats?, embedded: Boolean,
 ) {
     val first = remember { FocusRequester() }
     val language = LocalUiLanguage.current
@@ -861,7 +859,8 @@ private fun TunePanel(
                 clock(ahead), reserve, stats?.activePeers?.toString() ?: "—",
                 stats?.preloadedBytes?.let { (it / MIB).toString() } ?: "—",
                 (memory?.allocatedBytes ?: 0) / MIB, (memory?.budget ?: 0) / MIB,
-                policy.stalls, clock(total), policy.lastMs, controller.startupMs?.toString() ?: "—", controller.droppedFrames)
+                policy.stalls, clock(total), policy.lastMs, controller.startupMs?.toString() ?: "—", controller.droppedFrames,
+                text(if (embedded) R.string.cinema_file_prefix else R.string.cinema_preloaded))
             Text(info, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(PlasmaSpace.x3))
             SettingRow("QR", null, { qr = listOfNotNull("Plasma " + app.plasmatv.tv.BuildConfig.VERSION_NAME,
                 engineLabel, state.videoFormat, state.audioFormat, clock(state.positionMs)).joinToString(" / ") },

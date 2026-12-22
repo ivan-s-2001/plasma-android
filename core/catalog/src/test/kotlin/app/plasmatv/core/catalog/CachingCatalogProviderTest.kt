@@ -670,6 +670,26 @@ class CachingCatalogProviderTest {
         assertEquals(1, fake.interrupted)
     }
 
+    @Test fun `cold details observer displays the card while optional collection is still loading`() = runTest {
+        val fake = Fake(movieCollections = mapOf(movie to 77L), collectionParts = mapOf(77L to listOf(movie)))
+        val gate = CompletableDeferred<Unit>()
+        fake.collectionGate = gate
+        val cached = cache(fake)
+        val states = mutableListOf<CatalogEntryState<MediaDetails>>()
+        val job = launch { cached.observeDetails(movie).take(3).toList(states) }
+        runCurrent()
+        assertEquals(2, states.size)
+        assertTrue(states.last().refreshing)
+        assertEquals(movie, states.last().value?.id)
+        assertTrue(states.last().value!!.collection!!.parts.isEmpty())
+        gate.complete(Unit)
+        job.join()
+        assertEquals(listOf(movie), states.last().value!!.collection!!.parts.map { it.id })
+        assertTrue(!states.last().refreshing)
+        assertEquals(1, fake.calls["details:${movie.key}"])
+        assertEquals(1, fake.calls["collection:77"])
+    }
+
     @Test
     fun `observeDetails and observeEpisodes invalidate only their own keys`() = runTest {
         val series = MediaId.tmdb(MediaType.SERIES, 42)

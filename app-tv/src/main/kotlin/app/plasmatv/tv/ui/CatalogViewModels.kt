@@ -98,7 +98,9 @@ class HomeViewModel(container: AppContainer) : ViewModel() {
     private val container = container
     init { container.cancelWithProfile(checkNotNull(viewModelScope.coroutineContext[Job])) }
     private val recommendations = container.recommendations
-    private val feed = app.plasmatv.tv.ui.home.CatalogFeed(viewModelScope)
+    private val feed = if (container.constrainedPlaybackDevice) {
+        app.plasmatv.tv.ui.home.CatalogFeed(viewModelScope, initialRows = 2, ahead = 1, maxConcurrent = 2, maxCards = 2048)
+    } else app.plasmatv.tv.ui.home.CatalogFeed(viewModelScope)
     /** The catalog itself is not usable (no provider, no sections): one row says so instead of the feed. */
     private val _catalogMessage = MutableStateFlow<HomeRow?>(null)
     private val _continueRow = MutableStateFlow<HomeRow?>(null)

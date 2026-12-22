@@ -36,6 +36,8 @@ import java.time.LocalDate
 import java.util.Locale
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -197,6 +199,7 @@ class TmdbCatalogProvider(
     private val genreLock = Mutex()
     private val failover = TmdbHostFailover(clock)
     @Volatile private var genres: Map<MediaType, Map<Int, String>>? = null
+    @Volatile private var optionalGenreRetryAtMs = 0L
 
     override fun homeSections(): List<CatalogSection> = SECTIONS.map { definition ->
         val section = definition.section
@@ -430,10 +433,22 @@ class TmdbCatalogProvider(
         return Page(items, dto.page, dto.totalPages.coerceAtMost(MAX_TMDB_PAGES))
     }
 
-    // Fetch the page and the two shared dictionaries in one round trip on cold start.
-    private suspend fun pageWithGenres(path: String, params: HttpUrl.Builder.() -> Unit) = coroutineScope {
-        val names = async { genreNames() }
-        getWithFailover(path, TmdbPage.serializer(), params) to names.await()
+    // Dictionaries are optional labels, not a prerequisite for returning a successful page.
+    // On a slow or failing dictionary endpoint, return known labels and keep the catalog usable.
+    private suspend fun pageWithGenres(path: String, params: HttpUrl.Builder.() -> Unit) = supervisorScope {
+        val cachedNames = genres
+        val now = TimeUnit.NANOSECONDS.toMillis(System.nanoTime())
+        val names = if (cachedNames == null && now >= optionalGenreRetryAtMs) async {
+            try { genreNames() } catch (_: CatalogException) { null }
+        } else null
+        try {
+            val page = getWithFailover(path, TmdbPage.serializer(), params)
+            val labels = cachedNames ?: genres ?: names?.let { withTimeoutOrNull(750L) { it.await() } }
+            if (labels == null && names != null) optionalGenreRetryAtMs = now + 60_000L
+            page to (labels ?: fallbackGenreNames(config.language))
+        } finally {
+            names?.cancel()
+        }
     }
 
     private suspend fun genreNames(): Map<MediaType, Map<Int, String>> {
