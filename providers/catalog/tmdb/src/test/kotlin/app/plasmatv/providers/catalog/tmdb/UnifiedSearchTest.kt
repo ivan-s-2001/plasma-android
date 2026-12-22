@@ -28,6 +28,40 @@ class UnifiedSearchTest {
         assertEquals(1, mergeSearchResults(listOf(primary.copy(externalImdbId = "tt1234567")), listOf(kp.copy(title = "Other translation", externalImdbId = "tt1234567"))).size)
     }
 
+    @Test fun unifiedWorldBrowseAndPopularShelfMergeCardsAndKeepSourceRank() = runBlocking {
+        MockWebServer().use { server ->
+            val seen = java.util.Collections.synchronizedList(mutableListOf<RecordedRequest>())
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    seen += request
+                    val body = when (request.url.encodedPath) {
+                        "/3/discover/movie", "/3/movie/popular" -> """{"page":1,"total_pages":2,"total_results":50,"results":[{"id":11,"title":"Название","original_title":"Title","release_date":"2024-01-03","vote_average":7.7},{"id":12,"title":"Only TMDB","release_date":"2025-01-01"}]}"""
+                        "/3/genre/movie/list", "/3/genre/tv/list" -> """{"genres":[]}"""
+                        "/api/v2.2/films", "/api/v2.2/films/collections" -> """{"totalPages":3,"total":60,"items":[{"kinopoiskId":41,"type":"FILM","nameRu":"Название","nameOriginal":"Title","year":2024,"ratingKinopoisk":8.4},{"kinopoiskId":42,"type":"FILM","nameRu":"Только КП","year":2025}]}"""
+                        else -> return MockResponse.Builder().code(404).build()
+                    }
+                    return MockResponse.Builder().code(200).body(body).build()
+                }
+            }
+            server.start()
+            val client = OkHttpClient()
+            val kp = KinopoiskHomeProvider("test-kp", client, base = server.url("/"))
+            val provider = TmdbCatalogProvider(TmdbConfig("0123456789abcdef0123456789abcdef", apiHosts = listOf(server.url("/3/"))), client, kinopoiskHome = kp)
+            for (page in listOf(provider.discover(CatalogFilter(MediaType.MOVIE), 1), provider.section("movie_popular", 1))) {
+                assertEquals(listOf("11", "12", "42"), page.items.map { it.id.value })
+                assertEquals(3, page.totalPages)
+                assertNull(page.totalResults)
+                assertEquals(8.4, page.items[0].ratingFrom("Кинопоиск")!!.value, 0.01)
+                assertTrue(MediaId(MediaId.KINOPOISK, MediaType.MOVIE, "41") in page.items[0].searchAliases)
+            }
+            assertFalse(provider.homeSections().any { it.id == "kp_popular_movies" || it.id == "kp_top_movies" })
+            assertEquals(1, seen.count { it.url.encodedPath == "/3/discover/movie" })
+            assertEquals(1, seen.count { it.url.encodedPath == "/api/v2.2/films" })
+            assertEquals(1, seen.count { it.url.encodedPath == "/3/movie/popular" })
+            assertEquals(1, seen.count { it.url.encodedPath == "/api/v2.2/films/collections" })
+        }
+    }
+
     @Test fun existingCatalogSearchUsesBothConfiguredSourcesAndOneRequestEach() = runBlocking {
         MockWebServer().use { server ->
             val seen = java.util.Collections.synchronizedList(mutableListOf<RecordedRequest>())

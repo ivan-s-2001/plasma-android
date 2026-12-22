@@ -416,7 +416,7 @@ class AppContainer(context: Context) {
     }
     /** What a stored answer depends on besides the section: adapter, catalog language and region (TMDB: [TmdbConfig.DEFAULT_REGION]). */
     internal fun homePageCache(s: AppSettings) = app.plasmatv.tv.data.home.HomePageCache(catalogStore,
-        "${selectedCatalog(s).id}/${s.language}/${TmdbConfig.DEFAULT_REGION}${s.tmdbApiCacheSuffix()}/lampa-v4-${if (combinedCatalog(s)) "combined" else "single"}")
+        "${selectedCatalog(s).id}/${s.language}/${TmdbConfig.DEFAULT_REGION}${s.tmdbApiCacheSuffix()}/lampa-v5-${if (combinedCatalog(s)) "combined" else "single"}")
 
     internal fun catalogMetadataCache(s: AppSettings): app.plasmatv.tv.data.home.CatalogMetadataCache {
         val started = catalogCacheReset.revision
@@ -451,8 +451,7 @@ class AppContainer(context: Context) {
             if (s.profileId != null && s.profileId != currentProfile.id.value) throw CancellationException("Profile changed")
         },
     )
-    private fun catalogChoice(s: AppSettings) = app.plasmatv.tv.data.CatalogChoice.fromStored(s.catalogAdapter)
-    private fun combinedCatalog(s: AppSettings) = catalogChoice(s).combine(
+    private fun combinedCatalog(s: AppSettings) = app.plasmatv.tv.data.CatalogAvailability.combined(
         tmdbCredentials.effective(s.tmdbKey).isNotBlank(), s.kinopoiskKey.isNotBlank())
     internal fun tmdbDataRoute(s: AppSettings): kotlinx.coroutines.flow.StateFlow<okhttp3.HttpUrl?>? =
         if (tmdbCredentials.effective(s.tmdbKey).isBlank()) null
@@ -480,12 +479,12 @@ class AppContainer(context: Context) {
         return winner
     }
 
-    fun selectedCatalog(s: AppSettings) = catalogs.selected(catalogChoice(s).activeNamespace(
+    fun selectedCatalog(s: AppSettings) = catalogs.selected(app.plasmatv.tv.data.CatalogAvailability.activeNamespace(
         tmdbCredentials.effective(s.tmdbKey).isNotBlank(), s.kinopoiskKey.isNotBlank()))
 
     suspend fun catalog() = catalog(settings.current())
     fun catalog(s: AppSettings) = catalogs.catalog(s, selectedCatalog(s).id)
-    fun catalogConfiguration(s: AppSettings) = "${catalogChoice(s).stored}/${selectedCatalog(s).id}/${s.language}/${s.tmdbSources}/${s.serviceManifest?.issued}" to (tmdbCredentials.effective(s.tmdbKey) + "\u0000" + s.kinopoiskKey)
+    fun catalogConfiguration(s: AppSettings) = "${selectedCatalog(s).id}/${s.language}/${s.tmdbSources}/${s.serviceManifest?.issued}" to (tmdbCredentials.effective(s.tmdbKey) + "\u0000" + s.kinopoiskKey)
 
     /** Single reset point for all catalog/language-dependent caches on catalog configuration change. */
     internal val catalogCacheReset by lazy {

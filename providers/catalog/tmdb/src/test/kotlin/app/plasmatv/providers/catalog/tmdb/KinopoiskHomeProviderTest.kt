@@ -154,12 +154,12 @@ class KinopoiskHomeProviderTest {
         val tmdb = TmdbCatalogProvider(TmdbConfig("test-key"), OkHttpClient(), clock = clock, kinopoiskHome = kp())
         assertEquals(listOf("tv_ru_recent", "movie_ru_new", "tv_foreign_recent", "movie_foreign_new",
             "kp_ru_movies", "kp_ru_series", "kp_ru_mini", "kp_foreign_movies", "kp_foreign_series",
-            "kp_premieres", "kp_popular_movies", "kp_popular_series", "kp_year_best", "kp_top_movies", "kp_top_series"),
-            tmdb.homeSections().take(15).map { it.id })
-        assertEquals(listOf("movie_now","movie_trend_day","movie_trend_week","movie_upcoming","movie_popular","tv_popular","movie_top","tv_top"), tmdb.homeSections().drop(15).take(8).map { it.id })
+            "kp_premieres", "kp_year_best"),
+            tmdb.homeSections().take(11).map { it.id })
+        assertEquals(listOf("movie_now","movie_trend_day","movie_trend_week","movie_upcoming","movie_popular","tv_popular","movie_top","tv_top"), tmdb.homeSections().drop(11).take(8).map { it.id })
         assertEquals(8, tmdb.homeSections().count { it.id.startsWith("genre_") })
         assertEquals(3, tmdb.homeSections().count { it.id.startsWith("keyword_") })
-        assertEquals(48, tmdb.homeSections().size)
+        assertEquals(44, tmdb.homeSections().size)
         assertTrue(requests.isEmpty())
     }
 

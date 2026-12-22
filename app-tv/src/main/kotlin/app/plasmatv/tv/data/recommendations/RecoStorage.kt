@@ -39,17 +39,19 @@ internal data class StoredTitle(
     val genres: List<String> = emptyList(), val poster: String? = null, val backdrop: String? = null,
     val rating: Double? = null, val votes: Int? = null, val ratingSource: String = "TMDB",
     val additionalRatings: List<StoredRating> = emptyList(), val imdbId: String? = null, val releaseDate: String? = null,
+    val aliases: List<String> = emptyList(),
 ) {
     fun toSummary(): MediaSummary? = MediaId.parse(id)?.let { media ->
         MediaSummary(media, title, original, year, overview, genres, rating?.let { Rating(ratingSource, it, votes) }, Artwork(poster, backdrop),
-            additionalRatings.map { it.toRating() }, imdbId, releaseDate?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }).storedArtwork()
+            additionalRatings.map { it.toRating() }, imdbId, releaseDate?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() },
+            aliases.mapNotNull(MediaId::parse).filter { it.type == media.type && it.namespace != media.namespace }.toSet()).storedArtwork()
     }
 
     companion object {
         fun of(summary: MediaSummary): StoredTitle {
             val s = summary.storedArtwork()
             return StoredTitle(s.id.key, s.title, s.originalTitle, s.year, s.overview, s.genres,
-            s.artwork.posterUrl, s.artwork.backdropUrl, s.rating?.value, s.rating?.votes, s.rating?.source ?: "TMDB", s.additionalRatings.map(StoredRating::of), s.externalImdbId, s.releaseDate?.toString())
+            s.artwork.posterUrl, s.artwork.backdropUrl, s.rating?.value, s.rating?.votes, s.rating?.source ?: "TMDB", s.additionalRatings.map(StoredRating::of), s.externalImdbId, s.releaseDate?.toString(), s.searchAliases.map { it.key })
         }
     }
 }

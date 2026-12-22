@@ -2,21 +2,11 @@ package app.plasmatv.tv.data
 
 import app.plasmatv.core.model.media.MediaId
 
-/** The old "tmdb" setting meant the only available catalog, including KP shelves when configured.
- * Preserve that behavior on upgrade; explicit single-source choices are independent. */
-enum class CatalogChoice(val stored: String) {
-    AUTO("auto"), TMDB("tmdb-only"), KINOPOISK(MediaId.KINOPOISK);
+/** The viewer never picks a catalog; available credentials determine the sources. */
+object CatalogAvailability {
+    fun activeNamespace(tmdbConfigured: Boolean, kinopoiskConfigured: Boolean): String =
+        if (!tmdbConfigured && kinopoiskConfigured) MediaId.KINOPOISK else MediaId.TMDB
 
-    fun activeNamespace(tmdbConfigured: Boolean, kinopoiskConfigured: Boolean): String = when (this) {
-        TMDB -> MediaId.TMDB
-        KINOPOISK -> MediaId.KINOPOISK
-        AUTO -> if (!tmdbConfigured && kinopoiskConfigured) MediaId.KINOPOISK else MediaId.TMDB
-    }
-
-    fun combine(tmdbConfigured: Boolean, kinopoiskConfigured: Boolean): Boolean =
-        this == AUTO && tmdbConfigured && kinopoiskConfigured
-
-    companion object {
-        fun fromStored(value: String): CatalogChoice = entries.firstOrNull { it.stored == value } ?: AUTO
-    }
+    fun combined(tmdbConfigured: Boolean, kinopoiskConfigured: Boolean): Boolean =
+        tmdbConfigured && kinopoiskConfigured
 }

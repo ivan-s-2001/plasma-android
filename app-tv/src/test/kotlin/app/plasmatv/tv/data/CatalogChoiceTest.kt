@@ -7,24 +7,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CatalogChoiceTest {
-    @Test fun legacyAndDefaultUseBothWithSingleSourceFallback() {
-        for (stored in listOf("", "tmdb", "auto")) {
-            val choice = CatalogChoice.fromStored(stored)
-            assertEquals(CatalogChoice.AUTO, choice)
-            assertTrue(choice.combine(true, true))
-            assertFalse(choice.combine(false, true))
-            assertEquals(MediaId.KINOPOISK, choice.activeNamespace(false, true))
-            assertEquals(MediaId.TMDB, choice.activeNamespace(true, false))
+    @Test fun availableCredentialsSelectSourcesAutomatically() {
+        for ((tmdb, kp) in listOf(false to false, true to false, false to true, true to true)) {
+            assertEquals(tmdb && kp, CatalogAvailability.combined(tmdb, kp))
+            assertEquals(if (!tmdb && kp) MediaId.KINOPOISK else MediaId.TMDB,
+                CatalogAvailability.activeNamespace(tmdb, kp))
         }
-    }
-
-    @Test fun explicitSourcesAreIndependent() {
-        assertEquals(MediaId.TMDB, CatalogChoice.TMDB.activeNamespace(false, true))
-        assertEquals(MediaId.KINOPOISK, CatalogChoice.KINOPOISK.activeNamespace(true, false))
-        assertFalse(CatalogChoice.TMDB.combine(true, true))
-        assertFalse(CatalogChoice.KINOPOISK.combine(true, true))
-        assertEquals(CatalogChoice.TMDB, CatalogChoice.fromStored(CatalogChoice.TMDB.stored))
-        assertEquals(CatalogChoice.KINOPOISK, CatalogChoice.fromStored(CatalogChoice.KINOPOISK.stored))
     }
 
     @Test fun storedCredentialsDoNotOverwriteEachOther() {

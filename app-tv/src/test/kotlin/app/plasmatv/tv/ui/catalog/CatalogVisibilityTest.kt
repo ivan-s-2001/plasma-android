@@ -34,6 +34,13 @@ class CatalogVisibilityTest {
         assertEquals(listOf(unfinished, series, unknown), filter.apply(listOf(watched, unfinished, series, unknown)))
     }
 
+    @Test fun `watched movie from the matched source is hidden too`() {
+        val kp = MediaId(MediaId.KINOPOISK, MediaType.MOVIE, "123")
+        val item = title(1).copy(searchAliases = setOf(kp))
+        val filter = CatalogVisibility(hideWatched = true, watched = mapOf(kp.key to WatchState.Watched(100)))
+        assertFalse(filter.shows(item))
+    }
+
     @Test fun `rating filter retains unknown scores and includes threshold`() {
         val filter = CatalogVisibility(minRating = 7)
         val below = title(1).copy(rating = Rating("TMDB", 6.9, 100))

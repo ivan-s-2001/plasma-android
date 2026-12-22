@@ -210,9 +210,12 @@ class Pager(private val scope: kotlinx.coroutines.CoroutineScope, private val me
         val base = if (next == 1) emptyList() else before.items.take(before.cachedPageStart ?: before.items.size)
         val seen = seenOf(base)
         val fresh = page.items.filter { seen.add(it.id).also { added -> if (added) idsHashed++ } }
-        val merged = if (mergeAcrossSources && !refreshing && refreshError == null)
-            app.plasmatv.core.model.media.mergeSearchResults(base, page.items) else base + fresh
-        seenCount = if (mergeAcrossSources) -1 else merged.size
+        val namespace = base.firstOrNull()?.id?.namespace ?: page.items.firstOrNull()?.id?.namespace
+        val mixed = mergeAcrossSources && namespace != null &&
+            (base.any { it.id.namespace != namespace || it.searchAliases.isNotEmpty() } ||
+                page.items.any { it.id.namespace != namespace || it.searchAliases.isNotEmpty() })
+        val merged = if (mixed) app.plasmatv.core.model.media.mergeSearchResults(base, page.items) else base + fresh
+        seenCount = if (mixed) -1 else merged.size
         val staleResult = refreshing || refreshError != null
         _state.update { old ->
             old.copy(
@@ -439,7 +442,7 @@ class CatalogBrowseViewModel internal constructor(private val source: CatalogBro
     val genres = _genres.asStateFlow()
     private val _subgenres = MutableStateFlow<SubgenreRow?>(null)
     val subgenres = _subgenres.asStateFlow()
-    val pager = Pager(viewModelScope)
+    val pager = Pager(viewModelScope, mergeAcrossSources = true)
     private var genresJob: Job? = null
     private var subgenresJob: Job? = null
     /** Focus restore after details/back. */

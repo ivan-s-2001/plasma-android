@@ -226,7 +226,7 @@ class TmdbCatalogProvider(
         // of SURS-style shelves replaces redundant keyword/genre shelves on Home;
         // the existing section definitions remain addressable and browse still has all genres.
         return sections.filter { it.section.id in FRESH_IDS }.map(::local) +
-            kinopoiskHome?.homeSections().orEmpty() +
+            kinopoiskHome?.homeSections().orEmpty().filterNot { it.id in MATCHED_SHELVES.values } +
             sections.filterNot { it.section.id in FRESH_IDS }.map(::local) +
             TmdbCuratedHome.franchises.map { it.section(config.language) }
     }
@@ -255,6 +255,14 @@ class TmdbCatalogProvider(
         catch (e: CatalogException) { kinopoiskHome?.searchSuggestions(page) ?: throw e }
 
     override suspend fun section(sectionId: String, page: Int): Page<MediaSummary> {
+        val kp = kinopoiskHome
+        val matching = MATCHED_SHELVES[sectionId]
+        if (kp != null && matching != null)
+            return combinedPage(page, { sectionTmdb(sectionId, page) }, { kp.section(matching, page) })
+        return sectionTmdb(sectionId, page)
+    }
+
+    private suspend fun sectionTmdb(sectionId: String, page: Int): Page<MediaSummary> {
         TmdbCuratedHome.franchises.firstOrNull { it.sectionId == sectionId }?.let { franchise ->
             if (page > 1) return Page(emptyList(), page, 1)
             val collection = getWithFailover("collection/${franchise.tmdbId}", TmdbCollection.serializer())
@@ -459,13 +467,10 @@ class TmdbCatalogProvider(
         val kp = kinopoiskHome
         if (filter.genreId?.startsWith("kp:") == true)
             return kp?.discover(filter, page) ?: throw CatalogException(CatalogError.Unsupported)
-        if (kp != null) {
-            try { kp.browseOrNull(filter, page)?.let { return it } }
-            catch (_: CatalogException) { /* A bad KP key or quota must not disable TMDB. */ }
-        }
-        return try { discoverTmdb(filter, page) } catch (e: CatalogException) {
-            kp?.browseOrNull(filter, page, allowWorld = true) ?: throw e
-        }
+        if (kp == null || filter.runtimeFrom != null || filter.runtimeTo != null || filter.subgenreId != null)
+            return discoverTmdb(filter, page)
+        return combinedPage(page, { discoverTmdb(filter, page) },
+            { kp.browseOrNull(filter, page, allowWorld = true) }, kpFirst = filter.country == "RU", sort = filter.sort)
     }
 
     private suspend fun discoverTmdb(filter: CatalogFilter, page: Int): Page<MediaSummary> {
@@ -509,40 +514,63 @@ class TmdbCatalogProvider(
             dto.totalPages.coerceAtMost(MAX_TMDB_PAGES), dto.totalResults?.takeIf { it >= 0 })
     }
 
-    override suspend fun search(query: String, page: Int): Page<MediaSummary> = supervisorScope {
+    override suspend fun search(query: String, page: Int): Page<MediaSummary> {
         val q = query.trim().take(100)
-        if (q.isEmpty()) return@supervisorScope Page(emptyList(), 1, 1)
-        val kp = kinopoiskHome ?: return@supervisorScope searchTmdb(q, page)
-        val secondary = async {
-            try { kp.search(q, page) } catch (_: CatalogException) { null }
-        }
+        if (q.isEmpty()) return Page(emptyList(), 1, 1)
+        val kp = kinopoiskHome ?: return searchTmdb(q, page)
+        return combinedPage(page, { searchTmdb(q, page) }, { kp.search(q, page) })
+    }
+
+    /** At most one page per source, with bounded waiting for the slower API. A source error never
+     * invalidates a successful page from the other. The total is unknown after deduplication. */
+    private suspend fun combinedPage(page: Int, tmdb: suspend () -> Page<MediaSummary>,
+                                     kp: suspend () -> Page<MediaSummary>?, kpFirst: Boolean = false,
+                                     sort: CatalogSort? = null): Page<MediaSummary> = supervisorScope {
         val primary = async {
-            try { Result.success(searchTmdb(q, page)) } catch (e: CatalogException) { Result.failure(e) }
+            try { Result.success(tmdb()) } catch (e: CatalogException) { Result.failure(e) }
+        }
+        val secondary = async {
+            try { Result.success(kp()) } catch (e: CatalogException) { Result.failure(e) }
         }
         try {
-            // Let the first source finish. A healthy provider is not blocked by a stalled one.
-            // If KP is empty/failed, TMDB is still allowed to finish normally.
-            val (tmdbResult, extra) = select<Pair<Result<Page<MediaSummary>>?, Page<MediaSummary>?>> {
+            val (left, right) = select<Pair<Result<Page<MediaSummary>>?, Result<Page<MediaSummary>?>?>> {
                 primary.onAwait { result ->
-                    val kpPage = if (result.getOrNull()?.items?.isNotEmpty() == true)
+                    result to if (result.getOrNull()?.items?.isNotEmpty() == true)
                         withTimeoutOrNull(1_500L) { secondary.await() } else secondary.await()
-                    result to kpPage
                 }
                 secondary.onAwait { result ->
-                    val tmdb = if (result?.items?.isNotEmpty() == true)
-                        withTimeoutOrNull(2_500L) { primary.await() } else primary.await()
-                    tmdb to result
+                    (if (result.getOrNull()?.items?.isNotEmpty() == true)
+                        withTimeoutOrNull(1_500L) { primary.await() } else primary.await()) to result
                 }
             }
-            val tmdb = tmdbResult?.getOrNull()
-            if (tmdb == null && extra == null)
-                throw (tmdbResult?.exceptionOrNull() ?: CatalogException(CatalogError.Timeout))
-            if (tmdb == null) return@supervisorScope extra!!
-            if (extra == null) return@supervisorScope tmdb
-            Page(mergeSearchResults(tmdb.items, extra.items), page, maxOf(tmdb.totalPages, extra.totalPages))
+            val a = left?.getOrNull()
+            val b = right?.getOrNull()
+            if (a == null && b == null)
+                throw (left?.exceptionOrNull() ?: right?.exceptionOrNull() ?: CatalogException(CatalogError.Timeout))
+            if (a == null) return@supervisorScope b!!
+            if (b == null) return@supervisorScope a
+
+            // TMDB remains the canonical visible ID when both entries match; source rank is
+            // interleaved independently of identity. Never sum provider totals (they overlap).
+            val merged = mergeSearchResults(a.items.distinctBy { it.id }, b.items.distinctBy { it.id })
+            val byId = merged.flatMap { item -> (item.searchAliases + item.id).map { it to item } }.toMap()
+            val ordered = buildList {
+                val (first, second) = if (kpFirst) b.items to a.items else a.items to b.items
+                for (i in 0 until maxOf(first.size, second.size)) {
+                    first.getOrNull(i)?.let { byId[it.id] }?.let(::add)
+                    second.getOrNull(i)?.let { byId[it.id] }?.let(::add)
+                }
+            }.distinctBy { it.id }
+            val sorted = when (sort) {
+                CatalogSort.RATING -> ordered.sortedByDescending { it.rating?.value ?: 0.0 }
+                CatalogSort.NEWEST -> ordered.sortedWith(compareByDescending<MediaSummary> { it.year ?: Int.MIN_VALUE }
+                    .thenByDescending { it.releaseDate ?: LocalDate.MIN })
+                else -> ordered
+            }
+            Page(sorted, page, maxOf(a.totalPages, b.totalPages))
         } finally {
-            secondary.cancel()
             primary.cancel()
+            secondary.cancel()
         }
     }
 
@@ -796,6 +824,10 @@ class TmdbCatalogProvider(
 
         // Lampa kp_ru: a deliberately curated set of origins (US, UK, South Korea, France), not
         // every country outside Russia. TMDB interprets pipe-separated country codes as OR.
+        private val MATCHED_SHELVES = mapOf(
+            "movie_popular" to "kp_popular_movies", "tv_popular" to "kp_popular_series",
+            "movie_top" to "kp_top_movies", "tv_top" to "kp_top_series",
+        )
         private val FRESH_IDS = setOf("tv_ru_recent", "movie_ru_new", "tv_foreign_recent", "movie_foreign_new")
         private val LEGACY_APPROXIMATIONS = setOf("movie_ru_popular", "tv_ru_popular", "movie_foreign_popular", "tv_foreign_popular", "movie_year_top", "tv_year_top", "movie_su_classics", "movie_digital", "trending")
         private const val INTERNATIONAL_ORIGINS = "US|GB|KR|FR"

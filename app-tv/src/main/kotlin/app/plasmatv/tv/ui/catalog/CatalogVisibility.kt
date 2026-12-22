@@ -24,7 +24,7 @@ internal data class CatalogVisibility(
         if (hideUpcoming && (item.releaseDate?.let { it > today }
                 ?: (item.year?.let { it > today.year } == true))) return false
         // Episode completion is not series completion: the bulk catalog cannot prove all episodes are watched.
-        if (hideWatched && item.id.type == MediaType.MOVIE && watched[item.id.key] is WatchState.Watched) return false
+        if (hideWatched && item.id.type == MediaType.MOVIE && (watched[item.id.key] is WatchState.Watched || item.searchAliases.any { watched[it.key] is WatchState.Watched })) return false
         // Unknown/zero scores do not mean a bad title. Use only a known score from the selected catalog.
         if (minRating > 0 && item.rating?.value?.let { it > 0.0 && it < minRating } == true) return false
         return true

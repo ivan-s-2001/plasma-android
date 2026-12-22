@@ -33,6 +33,13 @@ class HomePageCacheTest {
         assertNull(cache.read("movie_top"))
     }
 
+    @Test fun `merged cards retain cross-source identities after a cold start`() = runBlocking {
+        val cache = HomePageCache(MemoryStore(), "combined") { 1_000L }
+        val kp = MediaId(MediaId.KINOPOISK, MediaType.MOVIE, "123")
+        cache.write("movie_popular", Page(listOf(item(1).copy(searchAliases = setOf(kp))), 1, 2))
+        assertEquals(setOf(kp), cache.read("movie_popular")!!.items.single().searchAliases)
+    }
+
     @Test fun `language and region are part of the key`() = runBlocking {
         val store = MemoryStore()
         HomePageCache(store, "tmdb/ru-RU/RU") { 1L }.write("trending", Page(listOf(item(1)), 1, 1))

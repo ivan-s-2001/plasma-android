@@ -79,7 +79,7 @@ class CatalogFeed(
     val rows: StateFlow<List<HomeRow>> = _rows.asStateFlow()
 
     private inner class Entry(val section: CatalogSection, var source: FeedSource) {
-        val pager = Pager(scope)
+        val pager = Pager(scope, mergeAcrossSources = true)
         var watcher: Job? = null
         var startJob: Job? = null
         /** A retry of a failed page is running: its tile stays where it is (focus must not be lost). */

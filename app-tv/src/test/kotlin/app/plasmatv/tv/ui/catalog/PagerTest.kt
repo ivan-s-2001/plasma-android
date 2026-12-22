@@ -52,6 +52,19 @@ class PagerTest {
         assertEquals(2, pager.state.value.page)
     }
 
+    @Test fun `combined catalog does not duplicate a title arriving from another source on a later page`() = runTest {
+        val tmdb = item(1).copy(title = "Фильм", originalTitle = "Film", year = 2025, rating = Rating("TMDB", 7.5, 100))
+        val kp = tmdb.copy(id = MediaId(MediaId.KINOPOISK, MediaType.MOVIE, "123"),
+            rating = Rating("Кинопоиск", 8.0, 100))
+        val pager = Pager(this, mergeAcrossSources = true)
+        pager.reset { page -> Page(if (page == 1) listOf(tmdb) else listOf(kp, item(2)), page, 2) }
+        runCurrent()
+        pager.loadMore(); runCurrent()
+        assertEquals(listOf(tmdb.id, item(2).id), pager.state.value.items.map { it.id })
+        assertEquals(8.0, pager.state.value.items.first().ratingFrom("Кинопоиск")!!.value, 0.0)
+        assertTrue(kp.id in pager.state.value.items.first().searchAliases)
+    }
+
     @Test fun `a new query cancels the old one and its result never lands`() = runTest {
         val pager = Pager(this)
         val slow = CompletableDeferred<Page<MediaSummary>>()
