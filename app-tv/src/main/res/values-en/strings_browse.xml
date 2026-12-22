@@ -16,7 +16,7 @@
     <string name="browse_sort_for_you_soon">Appears after the first views</string>
     <string name="browse_sort_for_you_hint">Based on your history and favorites</string>
     <string name="browse_filter_country">Country</string>
-    <string name="browse_filter_rating">TMDB rating</string>
+    <string name="browse_filter_rating">Rating</string>
     <string name="browse_filter_runtime">Runtime</string>
     <string name="browse_filter_years">Years</string>
     <string name="browse_filter_reset">Reset</string>

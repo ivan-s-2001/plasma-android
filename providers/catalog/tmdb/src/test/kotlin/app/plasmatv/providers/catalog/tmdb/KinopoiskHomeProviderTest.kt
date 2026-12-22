@@ -33,7 +33,7 @@ class KinopoiskHomeProviderTest {
                     "/3/person/1/combined_credits" -> """{"cast":[${(1..7).joinToString(","){ "{\"id\":$it,\"title\":\"Title $it\",\"media_type\":\"movie\",\"release_date\":\"202$it-01-01\",\"vote_count\":21,\"backdrop_path\":\"/p.jpg\"}" }}]}"""
                     "/3/genre/movie/list", "/3/genre/tv/list" -> """{"genres":[]}"""
                     "/3/discover/movie" -> """{"page":1,"total_pages":100,"results":[{"id":12,"title":"Has poster","poster_path":"/p.jpg"},{"id":13,"title":"No poster"}]}"""
-                    "/api/v2.2/films/filters" -> """{"countries":[{"id":34,"country":"Россия"},{"id":1,"country":"США"},{"id":2,"country":"Великобритания"},{"id":3,"country":"Корея Южная"},{"id":4,"country":"Франция"}]}"""
+                    "/api/v2.2/films/filters" -> """{"countries":[{"id":34,"country":"Россия"},{"id":1,"country":"США"},{"id":2,"country":"Великобритания"},{"id":3,"country":"Корея Южная"},{"id":4,"country":"Франция"}],"genres":[{"id":7,"genre":"драма"},{"id":8,"genre":"для взрослых"}]}"""
                     "/api/v2.2/films" -> """{"total":40,"totalPages":2,"items":[{"kinopoiskId":${country * 100 + 1},"type":"$type","nameRu":"Первый","ratingKinopoisk":8.4},{"kinopoiskId":${country * 100 + 2},"type":"$type","nameRu":"Второй","ratingKinopoisk":6.2}]}"""
                     "/api/v2.2/films/collections" -> """{"totalPages":2,"items":[{"kinopoiskId":90,"nameRu":"Хит","type":"FILM","ratingKinopoisk":8.5}]}"""
                     "/api/v2.2/films/premieres" -> """{"items":[{"kinopoiskId":91,"nameRu":"Премьера","premiereRu":"2026-12-26"}]}"""
@@ -49,6 +49,59 @@ class KinopoiskHomeProviderTest {
     }
     @After fun tearDown() = server.close()
     private fun kp(key: String = "test-key") = KinopoiskHomeProvider(key, OkHttpClient(), clock = clock, base = server.url("/"))
+
+    @Test fun standaloneWorldCatalogHasItsOwnGenresAndCredentials() = runBlocking {
+        val p = kp()
+        assertTrue(CatalogCapability.DISCOVER in p.capabilities)
+        assertTrue(CatalogCapability.GENRES in p.capabilities)
+        assertFalse(CatalogCapability.RUNTIME_FILTER in p.capabilities)
+        assertEquals(listOf(Genre("kp:7", "Драма")), p.genres(MediaType.MOVIE))
+        val page = p.discover(CatalogFilter(MediaType.MOVIE, genreId = "kp:7",
+            yearFrom = 2020, minRating = 7.0, sort = CatalogSort.RATING), 1)
+        assertTrue(page.items.all { it.id.namespace == MediaId.KINOPOISK })
+        val request = requests.last()
+        assertEquals("7", request.url.queryParameter("genres"))
+        assertNull(request.url.queryParameter("countries"))
+        assertEquals("2020", request.url.queryParameter("yearFrom"))
+        assertEquals("7.0", request.url.queryParameter("ratingFrom"))
+        assertEquals("RATING", request.url.queryParameter("order"))
+        assertEquals("test-key", request.headers["X-API-KEY"])
+        assertNull(request.url.queryParameter("api_key"))
+        assertTrue(p.searchSuggestions(1).items.isNotEmpty())
+    }
+
+    @Test fun aRejectedKinopoiskKeyDoesNotBreakCombinedRegionalBrowse() = runBlocking {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                requests += request
+                if (request.url.encodedPath.startsWith("/api/")) return MockResponse.Builder().code(401).build()
+                val body = if (request.url.encodedPath.contains("/genre/")) "{\"genres\":[]}" else
+                    """{"page":1,"total_pages":1,"results":[{"id":12,"title":"TMDB title"}]}"""
+                return MockResponse.Builder().code(200).body(body).build()
+            }
+        }
+        val p = TmdbCatalogProvider(TmdbConfig("0123456789abcdef0123456789abcdef",
+            apiHosts = listOf(server.url("/3/"))), OkHttpClient(), kinopoiskHome = kp())
+        val result = p.discover(CatalogFilter(MediaType.MOVIE, country = "RU"), 1)
+        assertEquals(MediaId.TMDB, result.items.single().id.namespace)
+        assertTrue(requests.filter { it.url.encodedPath.startsWith("/3/") }.all { it.headers["X-API-KEY"] == null })
+    }
+
+    @Test fun aRejectedTmdbKeyDoesNotBreakKinopoiskWorldBrowse() = runBlocking {
+        val original = server.dispatcher
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if (request.url.encodedPath.startsWith("/3/")) return MockResponse.Builder().code(401).build()
+                return original.dispatch(request)
+            }
+        }
+        val p = TmdbCatalogProvider(TmdbConfig("0123456789abcdef0123456789abcdef",
+            apiHosts = listOf(server.url("/3/"))), OkHttpClient(), kinopoiskHome = kp())
+        val result = p.discover(CatalogFilter(MediaType.MOVIE), 1)
+        assertTrue(result.items.isNotEmpty())
+        assertTrue(result.items.all { it.id.namespace == MediaId.KINOPOISK })
+        assertTrue(requests.all { it.headers["X-API-KEY"] == "test-key" })
+    }
 
     @Test fun exactRussianShelvesUseVotesAndSeparateMiniSeries() = runBlocking {
         val p = kp()

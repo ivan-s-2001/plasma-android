@@ -20,6 +20,7 @@ dependencies {
     api(project(":core:network"))
     implementation(libs.kotlinx.serialization.json)
 
+    testImplementation(project(":core:catalog"))
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.okhttp.tls)

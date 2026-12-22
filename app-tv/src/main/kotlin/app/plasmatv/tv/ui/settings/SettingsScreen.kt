@@ -133,8 +133,7 @@ fun SettingsScreen(
     // «Источники TMDB» — страница шелла под «Каталог» (владелец 2026-12-20): отдельного раздела нет,
     // пункт живёт внутри настроек выбранного провайдера и виден, только пока провайдер — TMDB.
     var tmdbSourcesNav by rememberSaveable(stateSaver = TmdbSourcesNav.Saver) { mutableStateOf(TmdbSourcesNav()) }
-    val tmdbSourcesPage = tmdbSourcesNav.open && pageSection == Section.CATALOG && s != null &&
-        container.selectedCatalog(s).id == MediaId.TMDB
+    val tmdbSourcesPage = tmdbSourcesNav.open && pageSection == Section.CATALOG && s != null
     // Entry focus: the section asked for, or the one restored after process death.
     val initial = remember { section }
     var error by remember { mutableStateOf<Int?>(null) }
@@ -297,7 +296,7 @@ fun SettingsScreen(
                 val profileCount = profiles.size
                 Section.entries.forEach { item ->
                     val (status, level) = if (item == Section.SYNC) sync
-                        else s?.let { menuStatus(item, it, probe, container.selectedCatalog(it).title, profileCount, menuText::invoke) } ?: (null to null)
+                        else s?.let { menuStatus(item, it, probe, catalogChoiceLabel(CatalogChoice.fromStored(it.catalogAdapter), menuText::invoke), profileCount, menuText::invoke) } ?: (null to null)
                     SettingsNavItem(item.icon, menuText(item.title), item == section,
                         onClick = { sectionName = item.name },
                         modifier = Modifier.then(if (item == initial) Modifier.focusRequester(first) else Modifier)
@@ -454,12 +453,21 @@ internal fun menuStatus(section: Section, s: AppSettings, probe: Probe, catalogT
 internal fun tmdbSourcesSummary(s: AppSettings, text: (Int) -> String): String =
     text(s.tmdbSources.mode.titleRes)
 
+private fun catalogChoiceLabel(choice: CatalogChoice, text: (Int) -> String) = when (choice) {
+    CatalogChoice.AUTO -> text(R.string.tv_settings_catalog_both)
+    CatalogChoice.TMDB -> "TMDB"
+    CatalogChoice.KINOPOISK -> text(R.string.tv_settings_catalog_kp)
+}
+
+private fun isKinopoiskKey(value: String) = value.matches(Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"))
+private fun isTmdbKey(value: String) = value.matches(Regex("[0-9a-fA-F]{32}")) || value.startsWith("eyJ")
+
 @Composable
 private fun CatalogSection(s: AppSettings, container: AppContainer, first: FocusRequester,
                             save: (Map<SettingDefinition, String>) -> Unit,
                             onOpenTmdbSources: () -> Unit, returnToTmdbSources: Boolean, onReturned: () -> Unit) {
     val text = rememberProfileText()
-    val selected = container.selectedCatalog(s)
+    val selected = CatalogChoice.fromStored(s.catalogAdapter)
     var choosing by remember { mutableStateOf(false) }
     val proxyRow = remember { FocusRequester() }
     LaunchedEffect(returnToTmdbSources) {
@@ -468,38 +476,37 @@ private fun CatalogSection(s: AppSettings, container: AppContainer, first: Focus
     SettingsPage(text(R.string.settings_section_catalog)) {
         SettingRow(text(R.string.tv_settings_catalog_source), null, { choosing = true },
             Modifier.focusRequester(first), icon = PlasmaIcon.Catalog) {
-            Text(selected.title, style = MaterialTheme.typography.bodyMedium)
+            Text(catalogChoiceLabel(selected, text::invoke), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.width(PlasmaSpace.x2))
             PlasmaIconImage(PlasmaIcon.Chevron)
         }
         if (choosing) OptionSheet(text(R.string.tv_settings_catalog_source), { choosing = false }) {
-            container.catalogOptions.forEach { option ->
-                OptionRow(option.title, null, option.id == selected.id, {
-                    save(mapOf(SettingKeys.CATALOG_ADAPTER to option.id))
+            CatalogChoice.entries.forEach { option ->
+                OptionRow(catalogChoiceLabel(option, text::invoke), null, option == selected, {
+                    save(mapOf(SettingKeys.CATALOG_ADAPTER to option.stored))
                     choosing = false
                 })
             }
-            if (selected.id == MediaId.TMDB) {
-                val credentials = container.tmdbCredentials
-                when (credentials.source(s.tmdbKey)) {
-                    TmdbKeySource.APP -> StatusCard(StatusLevel.Ok, text(R.string.tv_settings_app_key), text(R.string.tv_settings_app_key_hint))
-                    TmdbKeySource.PERSONAL -> StatusCard(StatusLevel.Ok, text(R.string.tv_settings_own_key), text(R.string.tv_settings_own_key_hint))
-                    TmdbKeySource.NONE -> StatusCard(StatusLevel.Error, text(R.string.tv_settings_no_key), text(R.string.tv_settings_no_key_hint))
-                }
-                SettingField(text(R.string.tv_settings_personal_key), s.tmdbKey, { save(mapOf(SettingKeys.TMDB_KEY to it.trim())) },
-                    icon = PlasmaIcon.SearchKey, secret = true, empty = text(R.string.tv_settings_unused), hint = text(R.string.tv_settings_key_hint))
-                if (s.tmdbKey.isNotBlank() && credentials.hasAppKey) Row {
-                    GhostButton(onClick = { save(mapOf(SettingKeys.TMDB_KEY to "")) }) { Text(text(R.string.tv_settings_use_app_key)) }
-                }
-                Footnote(text(R.string.tv_settings_key_storage))
-            }
         }
+        val credentials = container.tmdbCredentials
+        when (credentials.source(s.tmdbKey)) {
+            TmdbKeySource.APP -> StatusCard(StatusLevel.Ok, text(R.string.tv_settings_app_key), text(R.string.tv_settings_app_key_hint))
+            TmdbKeySource.PERSONAL -> StatusCard(StatusLevel.Ok, text(R.string.tv_settings_own_key), text(R.string.tv_settings_own_key_hint))
+            TmdbKeySource.NONE -> StatusCard(StatusLevel.Warning, text(R.string.tv_settings_no_key), text(R.string.tv_settings_no_key_hint))
+        }
+        SettingField(text(R.string.tv_settings_personal_key), s.tmdbKey, { save(mapOf(SettingKeys.TMDB_KEY to it.trim())) },
+            icon = PlasmaIcon.SearchKey, secret = true, empty = text(R.string.tv_settings_unused), hint = text(R.string.tv_settings_key_hint),
+            validate = { if (isKinopoiskKey(it.trim())) text(R.string.tv_settings_wrong_tmdb_key) else null })
+        if (s.tmdbKey.isNotBlank() && credentials.hasAppKey) Row {
+            GhostButton(onClick = { save(mapOf(SettingKeys.TMDB_KEY to "")) }) { Text(text(R.string.tv_settings_use_app_key)) }
+        }
+        Footnote(text(R.string.tv_settings_key_storage))
         SettingField(text(R.string.tv_settings_kinopoisk_key), s.kinopoiskKey,
             { save(mapOf(SettingKeys.KINOPOISK_KEY to it.trim())) },
             icon = PlasmaIcon.SearchKey, secret = true, empty = text(R.string.tv_settings_unused),
-            hint = text(R.string.tv_settings_kinopoisk_hint))
+            hint = text(R.string.tv_settings_kinopoisk_hint),
+            validate = { if (isTmdbKey(it.trim())) text(R.string.tv_settings_wrong_kp_key) else null })
         Footnote(text(R.string.tv_settings_kinopoisk_note))
-        if (selected.id != MediaId.TMDB) return@SettingsPage
         SettingRow(text(R.string.settings_section_tmdb_proxy), null, onOpenTmdbSources,
             Modifier.focusRequester(proxyRow)) {
             Text(tmdbSourcesSummary(s, text::invoke), style = MaterialTheme.typography.bodyMedium)

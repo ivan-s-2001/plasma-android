@@ -72,7 +72,7 @@ data class CatalogEntryState<out T>(
 )
 
 /** Optional operations; details and search are always supported. */
-enum class CatalogCapability { DISCOVER, GENRES, EPISODES, SUBGENRES }
+enum class CatalogCapability { DISCOVER, GENRES, EPISODES, SUBGENRES, RUNTIME_FILTER }
 
 /**
  * Metadata catalog (TMDB in R1). Main-safe, cancellable; failures are [CatalogException].

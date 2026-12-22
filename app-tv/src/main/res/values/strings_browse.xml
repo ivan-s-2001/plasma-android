@@ -16,7 +16,7 @@
     <string name="browse_sort_for_you_soon">Появится после первых просмотров</string>
     <string name="browse_sort_for_you_hint">По вашей истории и избранному</string>
     <string name="browse_filter_country">Страна</string>
-    <string name="browse_filter_rating">Рейтинг TMDB</string>
+    <string name="browse_filter_rating">Рейтинг</string>
     <string name="browse_filter_runtime">Длительность</string>
     <string name="browse_filter_years">Годы</string>
     <string name="browse_filter_reset">Сбросить</string>

@@ -42,6 +42,7 @@ private fun Chip(label: String, selected: Boolean, onClick: () -> Unit, modifier
 fun CatalogScreen(vm: CatalogBrowseViewModel, onDetails: (MediaId) -> Unit, onBack: () -> Unit, onSettings: (() -> Unit)? = null, settings: app.plasmatv.tv.data.AppSettings? = null) {
     val text = rememberProfileText()
     val filter by vm.filter.collectAsState()
+    val runtimeSupported by vm.runtimeSupported.collectAsState()
     val genres by vm.genres.collectAsState()
     val subgenres by vm.subgenres.collectAsState()
     val rawPaged by vm.pager.state.collectAsState()
@@ -137,7 +138,7 @@ fun CatalogScreen(vm: CatalogBrowseViewModel, onDetails: (MediaId) -> Unit, onBa
                 }
             }
         }
-        "filters" -> CatalogFilterPanel(filter, paged, vm::update, close)
+        "filters" -> CatalogFilterPanel(filter, paged, vm::update, close, runtimeSupported)
     }
 }
 
@@ -159,7 +160,7 @@ private val countryChoices: List<String?> = listOf<String?>(null) + COUNTRY_CODE
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun CatalogFilterPanel(filter: BrowseFilter, paged: PagedItems, update: ((BrowseFilter) -> BrowseFilter) -> Unit, onClose: () -> Unit) {
+private fun CatalogFilterPanel(filter: BrowseFilter, paged: PagedItems, update: ((BrowseFilter) -> BrowseFilter) -> Unit, onClose: () -> Unit, runtimeSupported: Boolean = true) {
     var nested by remember { mutableStateOf<FilterRow?>(null) }
     val rows = remember { FilterRow.entries.associateWith { FocusRequester() } }
     var returnTo by remember { mutableStateOf<FilterRow?>(null) }
@@ -197,7 +198,7 @@ private fun CatalogFilterPanel(filter: BrowseFilter, paged: PagedItems, update: 
                         Chip(text(y.label), filter.years == y, { update { it.copy(years = if (it.years == y) YearRange.ANY else y) } })
                     }
                 }
-                FilterRow.entries.forEach { row ->
+                FilterRow.entries.filter { runtimeSupported || it != FilterRow.RUNTIME }.forEach { row ->
                     val value = when (row) {
                         FilterRow.COUNTRY -> filter.country?.let { countryName(it, text) } ?: text(R.string.browse_any)
                         FilterRow.RATING -> text(filter.rating.label)

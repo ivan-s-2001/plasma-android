@@ -43,7 +43,9 @@ class KinopoiskHomeProvider(
     private var filters: Filters? = null
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
-    override val capabilities = setOf(CatalogCapability.EPISODES)
+    override val capabilities = setOf(CatalogCapability.DISCOVER, CatalogCapability.GENRES, CatalogCapability.EPISODES)
+    override val searchSuggestionsSectionId = "kp_popular_movies"
+    override suspend fun searchSuggestions(page: Int) = section(searchSuggestionsSectionId, page)
     override fun homeSections() = SHELVES.map { (id, ru, en, type) -> CatalogSection(id, if (english) en else ru, type) }
 
     private fun title(vararg names: String?) = names.firstOrNull { !it.isNullOrBlank() }?.trim()
@@ -182,21 +184,39 @@ class KinopoiskHomeProvider(
     override suspend fun episodes(series: MediaId, season: Int): List<EpisodeSummary> =
         seasons(series).firstOrNull { it.number == season }?.episodes(series).orEmpty()
 
-    /** Native catalog filters use Kinopoisk NUM_VOTE/RATING/YEAR when an origin is selected.
-     * Runtime and keyword subgenres stay with TMDB, whose documented filters support them. */
-    suspend fun browseOrNull(filter: CatalogFilter, page: Int): Page<MediaSummary>? {
-        if (filter.country == null || filter.runtimeFrom != null || filter.runtimeTo != null || filter.subgenreId != null) return null
+    override suspend fun genres(type: MediaType): List<Genre> =
+        getFilters().genres.mapNotNull { item ->
+            val id = item.id ?: return@mapNotNull null
+            val name = item.genre?.takeIf { it.isNotBlank() && it != "для взрослых" } ?: return@mapNotNull null
+            Genre("kp:$id", name.replaceFirstChar { it.uppercase() })
+        }.distinctBy { it.id }
+
+    override suspend fun discover(filter: CatalogFilter, page: Int): Page<MediaSummary> =
+        browseOrNull(filter, page, allowWorld = true) ?: throw CatalogException(CatalogError.Unsupported)
+
+    /** In combined mode prefer KP for regional queries. Standalone KP also browses the entire world.
+     * Native genre IDs are namespaced; translated TMDB IDs are only accepted when a mapping exists. */
+    suspend fun browseOrNull(filter: CatalogFilter, page: Int, allowWorld: Boolean = false): Page<MediaSummary>? {
+        if ((!allowWorld && filter.country == null) || filter.runtimeFrom != null || filter.runtimeTo != null || filter.subgenreId != null) return null
         val country = COUNTRY_NAMES[filter.country]
-        if (country == null && filter.country != "FOREIGN") return null
+        if (country == null && filter.country != null && filter.country != "FOREIGN") return null
         val genre = filter.genreId?.let { id ->
-            val names = GENRE_NAMES[id] ?: return null
-            getFilters().genres.firstOrNull { it.genre in names }?.id ?: return null
+            if (id.startsWith("kp:")) {
+                val native = id.removePrefix("kp:").toIntOrNull() ?: return null
+                getFilters().genres.firstOrNull { it.id == native && it.genre != "для взрослых" }?.id ?: return null
+            } else {
+                val names = GENRE_NAMES[id] ?: return null
+                getFilters().genres.firstOrNull { it.genre in names }?.id ?: return null
+            }
         }
         val type = if (filter.type == MediaType.MOVIE) "FILM" else "TV_SERIES"
-        return if (filter.country == "FOREIGN") foreign(page, type, filter, genre)
-        else {
-            val id = countryIds(listOf(country!!)).firstOrNull() ?: return null
-            films(page, type, id, browse = filter, genre = genre)
+        return when {
+            filter.country == "FOREIGN" -> foreign(page, type, filter, genre)
+            country == null -> films(page, type, browse = filter, genre = genre)
+            else -> {
+                val id = countryIds(listOf(country)).firstOrNull() ?: return null
+                films(page, type, id, browse = filter, genre = genre)
+            }
         }
     }
 

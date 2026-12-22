@@ -433,6 +433,8 @@ class CatalogBrowseViewModel internal constructor(private val source: CatalogBro
 
     private val _filter = MutableStateFlow(BrowseFilter())
     val filter = _filter.asStateFlow()
+    private val _runtimeSupported = MutableStateFlow(true)
+    val runtimeSupported = _runtimeSupported.asStateFlow()
     private val _genres = MutableStateFlow<LoadState<List<Genre>>>(LoadState.Loading)
     val genres = _genres.asStateFlow()
     private val _subgenres = MutableStateFlow<SubgenreRow?>(null)
@@ -490,6 +492,9 @@ class CatalogBrowseViewModel internal constructor(private val source: CatalogBro
         configuration = next
         language = settings.language
         catalog = source.catalog(settings)
+        _runtimeSupported.value = try { CatalogCapability.RUNTIME_FILTER in checkNotNull(catalog).capabilities() }
+            catch (_: CatalogException) { false }
+        if (!_runtimeSupported.value) _filter.value = _filter.value.copy(runtime = RuntimeRange.ANY)
         _genres.value = LoadState.Loading
         // Genre ids belong to the previous configuration, and so does the subgenre row.
         clearSubgenres()

@@ -52,6 +52,10 @@
     <string name="tv_settings_reco_debug">Рекомендации (отладка)</string>
     <string name="tv_settings_kinopoisk_key">Ключ API Кинопоиска</string>
     <string name="tv_settings_kinopoisk_hint">Личный ключ Kinopoisk API Unofficial</string>
-    <string name="tv_settings_kinopoisk_note">При добавлении ключа главная использует подборки Lampa с Кинопоиска. Без ключа работает TMDB.</string>
+    <string name="tv_settings_kinopoisk_note">Ключи независимы. Можно использовать один или оба источника.</string>
     <string name="browse_country_foreign">Зарубежное (Lampa)</string>
+    <string name="tv_settings_catalog_both">Оба источника (авто)</string>
+    <string name="tv_settings_catalog_kp">Кинопоиск</string>
+    <string name="tv_settings_wrong_tmdb_key">Это ключ Кинопоиска. Введите его в поле Кинопоиска.</string>
+    <string name="tv_settings_wrong_kp_key">Это ключ TMDB. Введите его в поле TMDB.</string>
 </resources>

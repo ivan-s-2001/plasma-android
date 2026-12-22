@@ -186,7 +186,7 @@ class TmdbCatalogProvider(
     private val kinopoiskHome: KinopoiskHomeProvider? = null,
 ) : DeferredCollectionCatalog, RelatedTitlesSource, CollectionSource {
 
-    override val capabilities = setOf(CatalogCapability.DISCOVER, CatalogCapability.GENRES, CatalogCapability.EPISODES, CatalogCapability.SUBGENRES)
+    override val capabilities = setOf(CatalogCapability.DISCOVER, CatalogCapability.GENRES, CatalogCapability.EPISODES, CatalogCapability.SUBGENRES, CatalogCapability.RUNTIME_FILTER)
 
     private val usedRoute = kotlinx.coroutines.flow.MutableStateFlow<HttpUrl?>(null)
     val lastRequestedRoute: kotlinx.coroutines.flow.StateFlow<HttpUrl?> = usedRoute
@@ -248,9 +248,11 @@ class TmdbCatalogProvider(
         return Page(cards.takeIf { it.size > 5 }.orEmpty(), 1, 1)
     }
 
-    override val searchSuggestionsSectionId: String = "trending"
+    override val searchSuggestionsSectionId: String? get() = if (kinopoiskHome == null) "trending" else null
 
-    override suspend fun searchSuggestions(page: Int) = section(searchSuggestionsSectionId, page)
+    override suspend fun searchSuggestions(page: Int) =
+        try { section("trending", page) }
+        catch (e: CatalogException) { kinopoiskHome?.searchSuggestions(page) ?: throw e }
 
     override suspend fun section(sectionId: String, page: Int): Page<MediaSummary> {
         TmdbCuratedHome.franchises.firstOrNull { it.sectionId == sectionId }?.let { franchise ->
@@ -441,7 +443,8 @@ class TmdbCatalogProvider(
     }
 
     override suspend fun genres(type: MediaType): List<Genre> =
-        genreNames()[type].orEmpty().map { (id, name) -> Genre(id.toString(), name) }
+        try { genreNames()[type].orEmpty().map { (id, name) -> Genre(id.toString(), name) } }
+        catch (e: CatalogException) { kinopoiskHome?.genres(type) ?: throw e }
 
     /** Built-in curated rows (no network); Russian by default, English (capitalized, like genre names) for an en* catalog language. */
     override suspend fun subgenres(type: MediaType, genreId: String): List<Subgenre> {
@@ -453,7 +456,19 @@ class TmdbCatalogProvider(
     }
 
     override suspend fun discover(filter: CatalogFilter, page: Int): Page<MediaSummary> {
-        kinopoiskHome?.browseOrNull(filter, page)?.let { return it }
+        val kp = kinopoiskHome
+        if (filter.genreId?.startsWith("kp:") == true)
+            return kp?.discover(filter, page) ?: throw CatalogException(CatalogError.Unsupported)
+        if (kp != null) {
+            try { kp.browseOrNull(filter, page)?.let { return it } }
+            catch (_: CatalogException) { /* A bad KP key or quota must not disable TMDB. */ }
+        }
+        return try { discoverTmdb(filter, page) } catch (e: CatalogException) {
+            kp?.browseOrNull(filter, page, allowWorld = true) ?: throw e
+        }
+    }
+
+    private suspend fun discoverTmdb(filter: CatalogFilter, page: Int): Page<MediaSummary> {
         val movie = filter.type == MediaType.MOVIE
         val dateField = if (movie) "primary_release_date" else "first_air_date"
         // The subgenre set is built in: an unknown id is a contract error before any network request or key check.
