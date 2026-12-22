@@ -43,7 +43,7 @@ abstract class ResolveEmbeddedEngineAar : DefaultTask() {
                 Files.copy(override.toPath(), temporary, StandardCopyOption.REPLACE_EXISTING)
             } else {
                 val version = releaseVersion.get()
-                val url = URI("https://github.com/plasma-media/nuvio-engine/releases/download/v$version/nuvio-engine-android-$version.aar")
+                val url = URI("https://github.com/ivan-s-2001/nuvio-engine/releases/download/v$version/nuvio-engine-android-$version.aar")
                 val connection = url.toURL().openConnection().apply {
                     connectTimeout = 15_000
                     readTimeout = 60_000

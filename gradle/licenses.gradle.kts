@@ -254,8 +254,8 @@ abstract class GenerateLicenseNotices : DefaultTask() {
         ).filter { it in metaInfTexts } + metaInfTexts.keys.filter { it !in setOf("NUVIO_ENGINE_LICENSE.txt", "NUVIO_ENGINE_THIRD_PARTY_NOTICES.md", "LIBTORRENT_LICENSE.txt", "OPENSSL_LICENSE.txt", "BOOST_LICENSE_1_0.txt", "TRY_SIGNAL_LICENSE.txt") }
 
         val text = buildString {
-            appendLine("nuvio-engine (plasma-media/nuvio-engine fork, v$engineVer)")
-            appendLine("URL: https://github.com/plasma-media/nuvio-engine")
+            appendLine("nuvio-engine (ivan-s-2001/nuvio-engine fork of plasma-media/nuvio-engine, v$engineVer)")
+            appendLine("URL: https://github.com/ivan-s-2001/nuvio-engine")
             appendLine("License: GPL-3.0-or-later (with libtorrent BSD-3-Clause, OpenSSL Apache-2.0, Boost BSL-1.0, try_signal BSD-3-Clause)")
             orderedKeys.forEach { key ->
                 appendLine()
@@ -268,7 +268,7 @@ abstract class GenerateLicenseNotices : DefaultTask() {
         entries.add(
             mapOf(
                 "id" to id,
-                "name" to "nuvio-engine (plasma-media/nuvio-engine)",
+                "name" to "nuvio-engine (ivan-s-2001/nuvio-engine)",
                 "version" to engineVer,
                 "license" to "GPL-3.0-or-later",
                 "assets" to listOf(relPath),

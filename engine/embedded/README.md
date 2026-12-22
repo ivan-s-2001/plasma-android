@@ -12,8 +12,8 @@ HTTP-поток слушает только `127.0.0.1`; BitTorrent слушае
 
 ## Закреплённый артефакт
 
-Gradle загружает `nuvio-engine-android-0.1.9-plasma.2.aar` из GitHub Release v0.1.9-plasma.2
-форка `plasma-media/nuvio-engine`. Версия и SHA-256 хранятся в
+Gradle загружает `nuvio-engine-android-0.1.10-plasma.1.aar` из GitHub Release v0.1.10-plasma.1
+форка `ivan-s-2001/nuvio-engine`. Версия и SHA-256 хранятся в
 [gradle/engine.properties](../../gradle/engine.properties). Задача
 `:resolveEmbeddedEngineAar` проверяет SHA-256 при каждой сборке. После
 первой загрузки кеш `.gradle/embedded-engine/` доступен с `--offline`.
@@ -29,17 +29,11 @@ plasma.engineAarSha256=<64 шестнадцатеричных символа в 
 Одноимённые Gradle properties имеют приоритет. Чтобы вернуться к релизному
 артефакту, уберите оба локальных свойства.
 
-База форка — NuvioMedia/nuvio-engine v0.1.7
-(`371c9fa4f57cd8f025f3fec69d609fb44fee41c6`). Схема тегов форка — `vX.Y.Z-plasma.N`
-(решение 2026-12-07); API движка возвращает версию из тега, `0.1.9-plasma.2`.
-Тег `v0.1.9-plasma.2` указывает на коммит `5964a412cc76e47b9f65e7184771531318128889`.
-[Релиз v0.1.9-plasma.2](https://github.com/plasma-media/nuvio-engine/releases/tag/v0.1.9-plasma.2),
-[отчёт ENG-TAGS](https://github.com/plasma-media/nuvio-engine/blob/main/docs/reports/ENG-TAGS.md),
-[отчёт FIX-ENG](https://github.com/plasma-media/nuvio-engine/blob/cd6f22a7d1a198f8965093cf915c71e7774e08f8/docs/reports/FIX-ENG.md).
-
-SHA-256 AAR — `3f34ec31fb6daf5ee20dac5106d21674ca6a23f0ce104425e83762a5f725901a`
-(совпал с `.sha256` релиза). Прежний релиз `v0.1.8` удалён: тег мог совпасть с upstream.
-[build-results.json](https://github.com/plasma-media/nuvio-engine/releases/download/v0.1.8/build-results.json).
+Ветка Cinema в `ivan-s-2001/nuvio-engine` основана на `plasma-media/nuvio-engine` v0.1.9-plasma.2
+(`5964a412cc76e47b9f65e7184771531318128889`), чей upstream — NuvioMedia/nuvio-engine v0.1.7.
+Тег `v0.1.10-plasma.1` указывает на `c0c924b6236ce0349f101990f4daf4a03eb43e6b`.
+[Релиз v0.1.10-plasma.1](https://github.com/ivan-s-2001/nuvio-engine/releases/tag/v0.1.10-plasma.1), [результаты воспроизводимой сборки](https://github.com/ivan-s-2001/nuvio-engine/releases/download/v0.1.10-plasma.1/build-results.json).
+SHA-256 AAR — `70b4bf0856b4a8360ced335f4c2af09e926746b4f960dd67fcea730987b3fa4b`.
 
 NDK 29.0.14206865, CMake 4.1.2, libtorrent 2.0.16, OpenSSL 3.5.10,
 Boost 1.86.0; ABI armeabi-v7a, arm64-v8a, x86, x86_64, ELF 16 КиБ.
@@ -48,14 +42,14 @@ Boost 1.86.0; ABI armeabi-v7a, arm64-v8a, x86, x86_64, ELF 16 КиБ.
 `classes.jar/META-INF` внутри AAR и опубликованы отдельно в релизе.
 При распространении необходимы соответствующие исходники и выполнение GPL,
 включая исходники приложения. Полный пакет исходников проверяется в A16.
-[Лицензия движка](https://github.com/plasma-media/nuvio-engine/releases/download/v0.1.8/NUVIO_ENGINE_LICENSE.txt),
-[уведомления о сторонних компонентах](https://github.com/plasma-media/nuvio-engine/releases/download/v0.1.8/NUVIO_ENGINE_THIRD_PARTY_NOTICES.md).
+[Лицензия движка](https://github.com/ivan-s-2001/nuvio-engine/releases/download/v0.1.10-plasma.1/NUVIO_ENGINE_LICENSE.txt),
+[уведомления о сторонних компонентах](https://github.com/ivan-s-2001/nuvio-engine/releases/download/v0.1.10-plasma.1/NUVIO_ENGINE_THIRD_PARTY_NOTICES.md).
 
 ## Кеш
 
-Поток хранится только в RAM (`EmbeddedEngineConfig.kt`). Сервис по-прежнему
-очищает payload после закрытия последней сессии infohash и перед запуском
-движка: там могут остаться файлы прежнего дискового режима. Объёмы и режим
+По умолчанию используется RAM. При явном включении USB поток может использовать
+дисковый кеш в отдельной папке приложения. Сервис очищает временные данные
+после последней сессии infohash и при запуске. Объёмы и режим
 отдачи описаны в [спецификации](../../docs/06-torrents.md#сессия-и-поток).
 Созданный конфиг пишется в logcat с тегом `PlasmaEngine`.
 
