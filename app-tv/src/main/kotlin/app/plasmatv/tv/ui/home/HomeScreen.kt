@@ -20,6 +20,10 @@ import coil3.BitmapImage
 import coil3.compose.LocalPlatformContext
 import coil3.imageLoader
 import coil3.request.ImageRequest
+import coil3.request.CachePolicy
+import app.plasmatv.tv.playback.artworkWidth
+import app.plasmatv.tv.playback.constrainedTv
+import kotlin.math.roundToInt
 import coil3.request.SuccessResult
 import coil3.size.Scale
 import androidx.compose.foundation.lazy.*
@@ -352,12 +356,15 @@ private data class HomeBanner(val item: MediaSummary, val artwork: ImageBitmap?)
 
 @Composable
 private fun HomePreview(rows: List<HomeRow>, section: State<String?>, id: State<String?>, scrolling: () -> Boolean) {
-    val reduced = LocalReducedMotion.current
     var banner by remember { mutableStateOf<HomeBanner?>(null) }
     val context = LocalPlatformContext.current
-    val width = LocalWindowInfo.current.containerSize.width.coerceAtLeast(1)
-    val height = with(LocalDensity.current) { PlasmaSize.ArtworkHeight.roundToPx() }
-    val fadeEndX = with(LocalDensity.current) { (PlasmaSize.HeroTextWidth + PlasmaSpace.x16 + PlasmaSpace.x8).toPx() }
+    val constrained = remember(context) { constrainedTv(context) }
+    val reduced = LocalReducedMotion.current || constrained
+    val displayWidth = LocalWindowInfo.current.containerSize.width.coerceAtLeast(1)
+    val width = artworkWidth(displayWidth, constrained)
+    val scale = width.toFloat() / displayWidth
+    val height = with(LocalDensity.current) { (PlasmaSize.ArtworkHeight.toPx() * scale).roundToInt().coerceAtLeast(1) }
+    val fadeEndX = with(LocalDensity.current) { (PlasmaSize.HeroTextWidth + PlasmaSpace.x16 + PlasmaSpace.x8).toPx() * scale }
     val firstItem = rows.firstNotNullOfOrNull { (it.state as? LoadState.Content)?.value?.firstOrNull() }
     val currentRows by rememberUpdatedState(rows)
     // The target is resolved inside the flow, not in composition: a focus move must not recompose the hero
@@ -375,7 +382,10 @@ private fun HomePreview(rows: List<HomeRow>, section: State<String?>, id: State<
             val image = target.artwork.backdropUrl?.let { url ->
                 // Software bitmap: the scrims are painted into a copy off the main thread (bakeBackdrop).
                 val request = ImageRequest.Builder(context).data(url).size(width, height).scale(Scale.FILL)
-                    .allowHardware(false).build()
+                    .allowHardware(false)
+                    // The baked copy already remains on-screen. Don't retain a second software bitmap on low RAM.
+                    .apply { if (constrained) memoryCachePolicy(CachePolicy.DISABLED) }
+                    .build()
                 val result = context.imageLoader.execute(request) as? SuccessResult
                 (result?.image as? BitmapImage)?.bitmap?.let { source ->
                     withContext(Dispatchers.Default) { bakeBackdrop(source, width, height, fadeEndX) }

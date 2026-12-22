@@ -35,7 +35,7 @@ sealed interface TorrentSelectionState {
         /** null uses legacy lookup; an empty list plays with file-only progress. */
         val playbackEpisodes: List<EpisodeRef>? = null,
     ) : TorrentSelectionState {
-        internal val streams: List<StreamHandle> get() = listOf(handle) + subtitles.map { it.handle }
+        internal val streams: List<StreamHandle> get() = listOf(handle) + subtitles.mapNotNull { it.preparedHandle }
     }
     data class Failed(val source: SourceCandidate, val message: UserMessage) : TorrentSelectionState
 }
@@ -156,11 +156,8 @@ class TorrentSelection(
         try {
             val handle = active.prepare(file.id).also(prepared::add)
             val candidates = withContext(parsingDispatcher) { ExternalSubtitleMatcher.match(file, files.metadata.files) }
-            val subtitles = candidates.mapNotNull { c ->
-                try {
-                    val stream = active.prepare(c.file.id).also(prepared::add)
-                    ExternalSubtitle(c.file, stream, c.language, c.label)
-                } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+            val subtitles = candidates.map { c ->
+                ExternalSubtitle(c.file, active, c.language, c.label)
             }
             currentCoroutineContext().ensureActive()
             return TorrentSelectionState.Ready(files, file, handle, subtitles, skippedFileList, playbackEpisodes)

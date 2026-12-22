@@ -12,8 +12,8 @@ import java.io.IOException
 import java.net.Proxy
 import java.util.concurrent.TimeUnit
 
-private const val PRIME_BYTES = 128L * 1024 * 1024
-private const val PRIME_TIMEOUT_MS = 30_000L
+private const val PRIME_BYTES = 512L * 1024 * 1024
+private const val PRIME_TIMEOUT_MS = 45_000L
 
 /** Only an explicitly active USB cache, new video from the beginning and the native loopback. */
 internal fun usbPrimeBytes(handle: StreamHandle, positionMs: Long, staged: Boolean): Long {
@@ -26,7 +26,7 @@ internal fun usbPrimeBytes(handle: StreamHandle, positionMs: Long, staged: Boole
 private val usbPrimeClient by lazy {
     OkHttpClient.Builder().proxy(Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).connectTimeout(3, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS).callTimeout(30, TimeUnit.SECONDS).build()
+        .readTimeout(15, TimeUnit.SECONDS).callTimeout(PRIME_TIMEOUT_MS, TimeUnit.MILLISECONDS).build()
 }
 
 /** Read through the native disk cache without allocating the media file in the Java heap.

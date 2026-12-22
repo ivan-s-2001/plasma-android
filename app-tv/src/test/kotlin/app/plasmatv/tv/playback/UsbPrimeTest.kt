@@ -17,7 +17,7 @@ class UsbPrimeTest {
     }
 
     @Test fun `only USB new starts prime bounded data`() {
-        assertEquals(128L * 1024 * 1024, usbPrimeBytes(handle(), 0, false))
+        assertEquals(512L * 1024 * 1024, usbPrimeBytes(handle(), 0, false))
         assertEquals(100L, usbPrimeBytes(handle(100), 0, false))
         assertEquals(0L, usbPrimeBytes(handle(), 1, false))
         assertEquals(0L, usbPrimeBytes(handle(), 0, true))

@@ -587,9 +587,6 @@ class HistoryProbe : Instrumentation() {
                 c.selectTrack(t.first { it.kind == TrackKind.AUDIO && it.language == "en" })
             }
             waitFor(10_000, "en selected") { selected(c, TrackKind.AUDIO)?.language == "en" }
-            // The external file was normalized to UTF-8 from windows-1251.
-            val text = targetContext.cacheDir.resolve("probe-subs").walkTopDown().first { it.isFile }.readText()
-            check(text.contains("Привет из внешних субтитров")) { "decoded subtitle" }
             runOnMainSync { c.close() }
             Thread.sleep(1_000)
             check(runBlocking { history.trackPreference(movie) }?.audioLanguage == "en")
@@ -613,6 +610,9 @@ class HistoryProbe : Instrumentation() {
                 }
                 error("no external cue: $dbg")
             }
+            // The external file was normalized to UTF-8 from windows-1251.
+            val text = targetContext.cacheDir.resolve("probe-subs").walkTopDown().first { it.isFile }.readText()
+            check(text.contains("Привет из внешних субтитров")) { "decoded subtitle" }
             runOnMainSync { report.append("pref: audio=${selected(c, TrackKind.AUDIO)?.label} cues=$cues\n"); c.subtitlesOff() }
             waitFor(10_000, "text off") { selected(c, TrackKind.TEXT) == null }
             runOnMainSync { c.close() }

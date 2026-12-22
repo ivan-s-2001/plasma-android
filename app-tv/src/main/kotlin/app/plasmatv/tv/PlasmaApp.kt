@@ -10,6 +10,8 @@ import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import app.plasmatv.tv.data.services.TmdbImageCachePolicy
 import app.plasmatv.tv.di.AppContainer
+import app.plasmatv.tv.playback.artworkMemoryBudgetBytes
+import app.plasmatv.tv.playback.constrainedTv
 
 class PlasmaApp : Application(), SingletonImageLoader.Factory {
     lateinit var container: AppContainer
@@ -32,7 +34,11 @@ class PlasmaApp : Application(), SingletonImageLoader.Factory {
                 add(TmdbImageCachePolicy(container::currentTmdbImageRoute))
                 add(OkHttpNetworkFetcherFactory(callFactory = { container.tmdbImages }))
             }
-            .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.15).build() }
+            .memoryCache {
+                MemoryCache.Builder().maxSizeBytes(
+                    artworkMemoryBudgetBytes(Runtime.getRuntime().maxMemory(), constrainedTv(this)),
+                ).build()
+            }
             .diskCache {
                 DiskCache.Builder()
                     .directory(cacheDir.resolve("images"))

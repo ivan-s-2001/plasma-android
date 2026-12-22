@@ -2,16 +2,40 @@ package app.plasmatv.tv.ui.files
 
 import app.plasmatv.core.model.torrent.StreamHandle
 import app.plasmatv.core.model.torrent.TorrentFile
+import app.plasmatv.core.model.torrent.TorrentSession
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
-/** A subtitle file of the same torrent attached to the selected video. */
-class ExternalSubtitle(
+/** A matched subtitle. Its native reader is created only while the selected sidecar downloads. */
+class ExternalSubtitle private constructor(
     val file: TorrentFile,
-    val handle: StreamHandle,
+    internal val preparedHandle: StreamHandle?,
+    private val session: TorrentSession?,
     /** BCP-47-ish code guessed from the path (`ru`, `en`, `uk`), null when unknown. */
     val language: String?,
-    /** Short label from the path, sanitized for display. */
     val label: String,
-)
+) {
+    constructor(file: TorrentFile, handle: StreamHandle, language: String?, label: String) :
+        this(file, handle, null, language, label)
+
+    internal constructor(file: TorrentFile, session: TorrentSession, language: String?, label: String) :
+        this(file, null, session, language, label)
+
+    internal suspend fun <T> withStream(read: suspend (StreamHandle) -> T): T {
+        preparedHandle?.let { return read(it) }
+        val owner = checkNotNull(session)
+        val handle = owner.prepare(file.id)
+        try {
+            return read(handle)
+        } finally {
+            // The file is local after download. Don't keep an auxiliary reader or its deadlines alive.
+            withContext(NonCancellable) {
+                try { owner.releaseStream(handle) }
+                catch (_: Exception) { /* Session may have been closed concurrently. */ }
+            }
+        }
+    }
+}
 
 /** A matched subtitle file before its stream is prepared. */
 data class SubtitleCandidate(val file: TorrentFile, val language: String?, val label: String)

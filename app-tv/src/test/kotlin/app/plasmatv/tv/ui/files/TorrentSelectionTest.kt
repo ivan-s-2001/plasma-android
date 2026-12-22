@@ -106,27 +106,27 @@ class TorrentSelectionTest {
         selection.clear(); runCurrent()
     }
 
-    @Test fun `cancelling subtitle preparation cleans up the partial candidate`() = runTest {
+    @Test fun `sidecars are prepared only when selected and released on cancellation`() = runTest {
         val session = Session()
-        val next = session.metadata.videoFiles.last()
-        val nextSubtitle = subtitle.copy(id = TorrentFileId(8), path = "S02E04.ru.srt")
-        session.getMetadata = { session.metadata.copy(files = session.metadata.files + nextSubtitle) }
-        val blocked = CompletableDeferred<Unit>()
-        session.getStream = {
-            if (session.prepared.last() == nextSubtitle.id) {
-                blocked.complete(Unit)
-                awaitCancellation()
-            }
-            session.newRoute()
-        }
+        session.getStream = { session.newRoute() }
         val selection = TorrentSelection(this, TorrentSessionHolder(backgroundScope), StandardTestDispatcher(testScheduler)) { Engine { session } }
         selection.select(source()); runCurrent()
         selection.prepare(video.id); runCurrent()
         val current = selection.state.value as TorrentSelectionState.Ready
-        val request = launch { selection.stage(current, source(), onSession = {}) { next } }
+        assertEquals(listOf(video.id), session.prepared)
+        val blocked = CompletableDeferred<Unit>()
+        val request = launch {
+            current.subtitles.single().withStream {
+                blocked.complete(Unit)
+                awaitCancellation()
+            }
+        }
         blocked.await()
+        assertEquals(listOf(video.id, subtitle.id), session.prepared)
         assertEquals(current.streams.size + 1, session.routes.size)
         request.cancelAndJoin()
+        assertEquals(current.streams.toSet(), session.routes)
+        current.subtitles.single().withStream { assertTrue(it in session.routes) }
         assertEquals(current.streams.toSet(), session.routes)
         selection.clear(); runCurrent()
     }
@@ -192,7 +192,7 @@ class TorrentSelectionTest {
         selection.select(source()); runCurrent()
         val ready = selection.state.value as TorrentSelectionState.Ready
         assertEquals(video, ready.file)
-        assertEquals(listOf(video.id, subtitle.id), session.prepared)
+        assertEquals(listOf(video.id), session.prepared)
         selection.back(); runCurrent()
         assertEquals(TorrentSelectionState.Idle, selection.state.value)
         assertEquals(1, session.closed)
@@ -224,7 +224,7 @@ class TorrentSelectionTest {
         selection.prepare(video.id); runCurrent()
         val ready = selection.state.value as TorrentSelectionState.Ready
         assertEquals(video, ready.file)
-        assertEquals(listOf(video.id, subtitle.id), session.prepared)
+        assertEquals(listOf(video.id), session.prepared)
         assertEquals(listOf(subtitle), ready.subtitles.map { it.file })
         selection.back()
         assertTrue(selection.state.value is TorrentSelectionState.Files)

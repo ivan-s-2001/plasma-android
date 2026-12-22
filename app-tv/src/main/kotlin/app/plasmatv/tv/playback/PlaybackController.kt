@@ -21,7 +21,6 @@ import app.plasmatv.tv.data.history.ResumeDecision
 import app.plasmatv.tv.data.history.SourceKey
 import app.plasmatv.tv.data.history.Viewing
 import app.plasmatv.tv.data.history.WatchHistory
-import android.net.Uri
 import android.view.Surface
 import app.plasmatv.core.model.media.EpisodeRef
 import androidx.media3.common.C
@@ -192,7 +191,6 @@ class PlaybackController internal constructor(
     private var chosenTracks: TrackPreference? = null
     private var tracksApplied = false
     private val subtitleDir = "subs-" + UUID.randomUUID()
-    private var subtitles: List<LoadedSubtitle> = emptyList()
 
     init {
         scope.launch {
@@ -230,11 +228,8 @@ class PlaybackController internal constructor(
         foreground = true
         when (val d = decision) {
             null -> if (resolveJob == null) resolveJob = scope.launch {
-                // External subtitles download in parallel; bounded, never fatal.
-                val subs = launch { subtitles = subtitleFetcher.fetchAll(ready.subtitles, subtitleDir) }
                 // History is local; a failure must never block playback.
                 val resolved = try { resolveHistory() } catch (e: CancellationException) { throw e } catch (_: Exception) { ResumeDecision.FromStart(0) }
-                subs.join()
                 val start = stage?.positionMs
                 apply(if (start != null && resolved is ResumeDecision.FromStart) ResumeDecision.Continue(start, resolved.generation) else resolved)
             }
@@ -421,9 +416,13 @@ class PlaybackController internal constructor(
         createdAt = usbPrimeStartedAt ?: android.os.SystemClock.elapsedRealtime()
         val p = ExoPlayer.Builder(context,
             PlaybackRenderers(context, systemAudio, excludedVideoDecoders, preferSoftwareMpeg4, audioAdjustments))
-            // DefaultDataSource: http(s) for the stream, file:// for downloaded external subtitles.
+            // Media3 1.11 declares single-track subtitle sources at prepare time without IO.
+            // Their custom URI downloads/normalizes only the selected sidecar on its loader.
             .setMediaSourceFactory(DefaultMediaSourceFactory(
-                androidx.media3.datasource.DefaultDataSource.Factory(context, DeferredOpenDataSource.Factory(http)),
+                LazySubtitleDataSource.Factory(
+                    androidx.media3.datasource.DefaultDataSource.Factory(context, DeferredOpenDataSource.Factory(http)),
+                    ready.subtitles, subtitleFetcher, subtitleDir,
+                ),
                 PlaybackExtractors(context, forceDolbyVisionBaseLayer),
             ).setLoadErrorHandlingPolicy(StreamLoadPolicy(remoteStream = !ready.handle.embedded)))
             .setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000)
@@ -554,12 +553,12 @@ class PlaybackController internal constructor(
         p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
             .setPreferredAudioLanguages(audioLanguage).build()
         p.setMediaItem(MediaItem.Builder().setUri(ready.handle.uri).setMimeType(ready.handle.mimeType)
-            .setSubtitleConfigurations(subtitles.mapIndexed { i, sub ->
-                MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(sub.file))
+            .setSubtitleConfigurations(ready.subtitles.mapIndexed { i, sub ->
+                MediaItem.SubtitleConfiguration.Builder(lazySubtitleUri(i))
                     .setId("$EXTERNAL_ID_PREFIX$i")
-                    .setMimeType(subtitleMime(sub.source.file.extension))
-                    .setLanguage(sub.source.language)
-                    .setLabel(sub.source.label)
+                    .setMimeType(subtitleMime(sub.file.extension))
+                    .setLanguage(sub.language)
+                    .setLabel(sub.label)
                     .build()
             }).build(), positionMs)
         p.playWhenReady = wantsPlay

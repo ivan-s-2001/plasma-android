@@ -9,9 +9,6 @@ import java.nio.charset.Charset
 import java.nio.charset.CodingErrorAction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
@@ -21,49 +18,53 @@ import okhttp3.Request
 class LoadedSubtitle(val source: ExternalSubtitle, val file: File)
 
 /**
- * Downloads subtitle files of the selected torrent before playback starts. Russian releases often
+ * Downloads a selected external subtitle on demand. Russian releases often
  * ship SRT/ASS in Windows-1251, which Media3 would show garbled, so text is normalized to UTF-8.
- * Bounded in size and time; anything not loaded in time is skipped, never blocking the video.
+ * Bounded in size and time; an unavailable optional sidecar is replaced with an empty subtitle.
  */
 class SubtitleFetcher(
     private val client: OkHttpClient,
     private val ioDispatcher: CoroutineDispatcher,
     private val cacheRoot: File,
 ) {
-    suspend fun fetchAll(subtitles: List<ExternalSubtitle>, directory: String, timeoutMs: Long = 8_000): List<LoadedSubtitle> {
-        if (subtitles.isEmpty()) return emptyList()
-        val dir = File(cacheRoot, directory)
-        return withContext(ioDispatcher) {
+    /** Called only when Media3 selects this sidecar; unselected files never download. */
+    internal suspend fun fetchOne(subtitle: ExternalSubtitle, directory: String, index: Int, timeoutMs: Long = 8_000): LoadedSubtitle? =
+        withContext(ioDispatcher) {
+            val dir = File(cacheRoot, directory)
             dir.mkdirs()
-            coroutineScope {
-                subtitles.mapIndexed { index, sub ->
-                    async { withTimeoutOrNull(timeoutMs) { fetch(sub, File(dir, "$index.${sub.file.extension}")) } }
-                }.awaitAll().filterNotNull()
-            }
+            val target = File(dir, "$index.${subtitle.file.extension}")
+            if (target.isFile && target.length() > 0) LoadedSubtitle(subtitle, target)
+            else withTimeoutOrNull(timeoutMs) { fetch(subtitle, target) }
         }
-    }
 
     /** Removes the files of one playback (called on close). */
     suspend fun delete(directory: String) = withContext(ioDispatcher) { File(cacheRoot, directory).deleteRecursively() }
 
     private suspend fun fetch(sub: ExternalSubtitle, target: File): LoadedSubtitle? = try {
-        val request = Request.Builder().url(sub.handle.uri).apply {
-            sub.handle.requestHeaders.forEach { (k, v) -> header(k, v) }
-        }.build()
-        val bytes = client.execute(request, ioDispatcher) { response ->
-            if (!response.isSuccessful) null else response.body.byteStream().use { input ->
-                // InputStream.readNBytes needs API 33; minSdk is 28.
-                val out = java.io.ByteArrayOutputStream()
-                val buffer = ByteArray(16 * 1024)
-                while (out.size() <= MAX_BYTES) {
-                    val n = input.read(buffer)
-                    if (n < 0) break
-                    out.write(buffer, 0, n)
+        val bytes = sub.withStream { handle ->
+            val request = Request.Builder().url(handle.uri).apply {
+                handle.requestHeaders.forEach { (k, v) -> header(k, v) }
+            }.build()
+            client.execute(request, ioDispatcher) { response ->
+                if (!response.isSuccessful) null else response.body.byteStream().use { input ->
+                    val out = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(16 * 1024)
+                    while (out.size() <= MAX_BYTES) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        out.write(buffer, 0, n)
+                    }
+                    out.toByteArray().takeIf { it.size <= MAX_BYTES }
                 }
-                out.toByteArray().takeIf { it.size <= MAX_BYTES }
             }
         }
-        bytes?.let { target.writeText(decodeSubtitle(it), Charsets.UTF_8); LoadedSubtitle(sub, target) }
+        bytes?.let {
+            val temp = File(target.parentFile, "${target.name}.part")
+            try {
+                temp.writeText(decodeSubtitle(it), Charsets.UTF_8)
+                if (temp.renameTo(target)) LoadedSubtitle(sub, target) else null
+            } finally { temp.delete() }
+        }
     } catch (e: CancellationException) { throw e
     } catch (_: Exception) { null } // URL/headers stay out of logs and UI.
 
