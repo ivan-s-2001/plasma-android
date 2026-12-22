@@ -12,11 +12,17 @@ data class EmbeddedEngineOptions(
     val memoryCacheMiB: Int = DEFAULT_MEMORY_MIB,
     /** Off, or on without a speed limit. */
     val upload: Boolean = true,
+    /** Opt-in quota on a removable device; zero preserves RAM-only playback. */
+    val usbCacheGiB: Int = 0,
 ) {
-    init { require(memoryCacheMiB in MEMORY_CHOICES_MIB) { "Unsupported memory cache size" } }
+    init {
+        require(memoryCacheMiB in MEMORY_CHOICES_MIB) { "Unsupported memory cache size" }
+        require(usbCacheGiB in USB_CHOICES_GIB) { "Unsupported USB cache size" }
+    }
 
     companion object {
         val MEMORY_CHOICES_MIB = listOf(128, 256, 512)
         const val DEFAULT_MEMORY_MIB = 256
+        val USB_CHOICES_GIB = listOf(0, 5, 10, 20)
     }
 }

@@ -40,6 +40,23 @@ class EmbeddedEngineConfigTest {
             assertEquals(NuvioTorrentProfile.Balanced, config(EmbeddedEngineOptions(51413, true, size, upload)).torrentProfile)
     }
 
+    @Test fun usbModeRequiresValidatedExternalDirectoryAndRemainsBounded() {
+        val options = EmbeddedEngineOptions(51413, true, memoryCacheMiB = 128, usbCacheGiB = 10)
+        assertEquals(NuvioStorageMode.Memory, config(options).storageMode)
+        val disk = embeddedEngineConfig(data, cache, options, usbCacheActive = true)
+        assertEquals(NuvioStorageMode.Disk, disk.storageMode)
+        assertEquals(10L * 1024 * 1024 * 1024, disk.diskCacheCapacityBytes)
+        assertEquals(32L * 1024 * 1024, disk.memoryCacheCapacityBytes)
+        assertEquals(NuvioStorageMode.Memory, embeddedEngineConfig(data, cache, EmbeddedEngineOptions(51413, true), true).storageMode)
+    }
+
+    @Test fun usbReservesOneGiBForOtherFiles() {
+        val gib = 1024L * 1024 * 1024
+        assertFalse(enoughUsbSpace(5 * gib, 5))
+        assertTrue(enoughUsbSpace(6 * gib, 5))
+        assertFalse(enoughUsbSpace(20 * gib, 0))
+    }
+
     @Test fun uploadPortAndMappingReachTheConfig() {
         assertEquals(NuvioUploadMode.Disabled, config(EmbeddedEngineOptions(1, true, upload = false)).uploadMode)
         val config = config(EmbeddedEngineOptions(6881, false))

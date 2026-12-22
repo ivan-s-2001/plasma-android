@@ -498,7 +498,9 @@ internal fun PlaybackScreen(
                     PlayerPanelKind.TUNE -> TunePanel(speed, frame, { changeDefaults(keep, frame, it) }, { changeDefaults(keep, it, speed) }, ::dismissPanel,
                         keep, { changeDefaults(it, frame, speed) }, settings?.nextEpisodeAutoPlay, { enabled ->
                             scope.launch { container.settings.set(app.plasmatv.tv.data.SettingKeys.NEXT_EPISODE_AUTO_PLAY, enabled.toString()) }
-                        }, state, controller, target.media, engineLabel, health, torrent, ready.handle.embedded)
+                        }, state, controller, target.media,
+                        if (ready.handle.usbCacheGiB > 0) text(R.string.player_engine_usb, ready.handle.usbCacheGiB) else engineLabel,
+                        health, torrent, ready.handle.embedded)
                     null -> Unit
                 }
                 if (nextVisible) NextEpisodeCard(upcoming, ended, counting = shouldCountNextEpisode(settings?.nextEpisodeAutoPlay == true, upcoming.reliable, countdownStopped),

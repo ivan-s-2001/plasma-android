@@ -25,6 +25,12 @@ class EngineSettingsTest {
         }
     }
 
+    @Test fun `USB quota is explicit and stays off by default`() {
+        assertEquals(0, read().options(1, true).usbCacheGiB)
+        assertEquals(10, read(SettingKeys.ENGINE_USB_CACHE to "10").options(1, true).usbCacheGiB)
+        assertEquals(0, read(SettingKeys.ENGINE_USB_CACHE to "100").options(1, true).usbCacheGiB)
+    }
+
     @Test fun `unknown values fall back to the defaults`() {
         assertEquals(EngineSettings(), read(SettingKeys.ENGINE_CACHE to "64", SettingKeys.ENGINE_UPLOAD to "yes"))
     }
@@ -42,7 +48,7 @@ class EngineSettingsTest {
     }
 
     @Test fun `engine settings stay on this device and are not edited from the phone`() {
-        listOf(SettingKeys.ENGINE_CACHE, SettingKeys.ENGINE_UPLOAD).forEach {
+        listOf(SettingKeys.ENGINE_CACHE, SettingKeys.ENGINE_UPLOAD, SettingKeys.ENGINE_USB_CACHE).forEach {
             assertEquals(SettingScope.DEVICE, it.scope)
             assertFalse(it.remoteWritable)
             assertTrue(it in SettingKeys.ALL)

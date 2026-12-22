@@ -55,11 +55,12 @@ class EmbeddedEngineService : Service() {
                     .also { require(it.size <= 4 * 1024 * 1024) }
             }
             val token = sessions.open(hash, a.getString("magnet"), bytes) {
-                val data = File(filesDir, "torrent-engine").apply { mkdirs() }
-                val cache = File(cacheDir, "torrent-engine").apply { mkdirs() }
-                val payload = EmbeddedPayloadCache(cache)
-                payload.clear()
                 val options = a.engineOptions()
+                // The user explicitly selected USB. A missing, ambiguous or full drive must
+                // never redirect gigabytes of payload writes to internal flash.
+                val usb = openUsbCacheDirectory(this@EmbeddedEngineService, options.usbCacheGiB)?.takeIf { dir ->
+                    runCatching { EmbeddedPayloadCache(dir).clear() }.isSuccess
+                }
                 val manager = getSystemService(android.app.ActivityManager::class.java)
                 val ram = android.app.ActivityManager.MemoryInfo()
                 manager?.getMemoryInfo(ram)
@@ -71,12 +72,31 @@ class EmbeddedEngineService : Service() {
                     freeMiB < 1024 -> 256
                     else -> 512
                 }
-                val config = embeddedEngineConfig(data, cache,
-                    options.copy(memoryCacheMiB = minOf(options.memoryCacheMiB, ceiling)))
-                Log.i("PlasmaEngine", "create storage=${config.storageMode} memory=${config.memoryStorageCapacityBytes} " +
-                    "disk=${config.diskCacheCapacityBytes} profile=${config.torrentProfile} upload=${config.uploadMode} " +
-                    "mapping=${config.enablePortMapping}")
-                NuvioNative(NuvioEngine.create(config), payload)
+                val bounded = options.copy(memoryCacheMiB = minOf(options.memoryCacheMiB, ceiling))
+                fun createNative(usbDirectory: File?): NuvioNative {
+                    val disk = usbDirectory != null
+                    val data = File(filesDir, if (disk) "torrent-engine-usb" else "torrent-engine").apply { mkdirs() }
+                    // The disk payload is transient, so don't restore states referring to old pieces.
+                    val resume = File(data, "nuvio-engine-state/resume")
+                    if (disk && resume.exists()) check(resume.deleteRecursively())
+                    val cache = usbDirectory ?: File(cacheDir, "torrent-engine").apply { mkdirs() }
+                    val payload = EmbeddedPayloadCache(cache)
+                    if (!disk) payload.clear()
+                    val config = embeddedEngineConfig(data, cache, bounded, usbCacheActive = disk)
+                    Log.i("PlasmaEngine", "create storage=${config.storageMode} memory=${config.memoryStorageCapacityBytes} " +
+                        "disk=${config.diskCacheCapacityBytes} profile=${config.torrentProfile} upload=${config.uploadMode} " +
+                        "mapping=${config.enablePortMapping}")
+                    return NuvioNative(NuvioEngine.create(config), payload, if (disk) options.usbCacheGiB else 0)
+                }
+                if (usb == null) createNative(null) else try {
+                    createNative(usb)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Unmount/unsupported filesystem: don't write to the TV flash, and keep RAM playback usable.
+                    Log.w("PlasmaEngine", "USB cache unavailable; using RAM")
+                    createNative(null)
+                }
             }
             result.putString("session", token)
             return result
@@ -99,6 +119,7 @@ class EmbeddedEngineService : Service() {
             "prepare" -> {
                 val stream = session.prepare(TorrentFileId(a.getInt("file")))
                 result.putString("uri", stream.uri); result.putLong("size", stream.sizeBytes)
+                result.putInt("usbCacheGiB", stream.usbCacheGiB)
             }
             "stats" -> {
                 val stats = session.stats()

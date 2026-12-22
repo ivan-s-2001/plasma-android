@@ -97,6 +97,8 @@ class StreamHandle(
     val mimeType: String?,
     val requestHeaders: Map<String, String> = emptyMap(),
     val embedded: Boolean = false,
+    /** Actual external cache quota selected by the native service, zero for RAM/external servers. */
+    val usbCacheGiB: Int = 0,
 ) {
     override fun toString(): String =
         "StreamHandle(uri=$uri, sizeBytes=$sizeBytes, mimeType=$mimeType, headers=${requestHeaders.keys})"

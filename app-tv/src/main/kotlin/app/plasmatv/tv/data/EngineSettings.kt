@@ -10,8 +10,9 @@ import app.plasmatv.engine.embedded.EmbeddedEngineOptions
 data class EngineSettings(
     val cacheMiB: Int = EmbeddedEngineOptions.DEFAULT_MEMORY_MIB,
     val upload: Boolean = true,
+    val usbCacheGiB: Int = 0,
 ) {
-    fun options(port: Int, portMapping: Boolean) = EmbeddedEngineOptions(port, portMapping, cacheMiB, upload)
+    fun options(port: Int, portMapping: Boolean) = EmbeddedEngineOptions(port, portMapping, cacheMiB, upload, usbCacheGiB)
 
     companion object {
         /** A missing or unknown stored value falls back to its default. */
@@ -21,6 +22,8 @@ data class EngineSettings(
                 cacheMiB = plain(SettingKeys.ENGINE_CACHE).toIntOrNull()?.takeIf { it in EmbeddedEngineOptions.MEMORY_CHOICES_MIB }
                     ?: defaults.cacheMiB,
                 upload = plain(SettingKeys.ENGINE_UPLOAD).toBooleanStrictOrNull() ?: defaults.upload,
+                usbCacheGiB = plain(SettingKeys.ENGINE_USB_CACHE).toIntOrNull()?.takeIf { it in EmbeddedEngineOptions.USB_CHOICES_GIB }
+                    ?: defaults.usbCacheGiB,
             )
         }
     }

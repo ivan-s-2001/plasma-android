@@ -85,7 +85,8 @@ private class BinderEmbeddedRpc(context: Context) : EmbeddedRpc {
 
     override suspend fun prepare(token: String, fileId: TorrentFileId): StreamHandle {
         val result = call("prepare", args(token).apply { putInt("file", fileId.value) })
-        return StreamHandle(requireNotNull(result.getString("uri")), result.getLong("size"), null, embedded = true)
+        return StreamHandle(requireNotNull(result.getString("uri")), result.getLong("size"), null, embedded = true,
+            usbCacheGiB = result.getInt("usbCacheGiB", 0))
     }
 
     override suspend fun stats(token: String): TorrentStats {

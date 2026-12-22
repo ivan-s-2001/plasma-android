@@ -162,6 +162,9 @@ class PlaybackController internal constructor(
     @Volatile private var frameRateAuto = false
     private var closed = false
     private var resolveJob: Job? = null
+    private var usbPrimeJob: Job? = null
+    private var usbPrimeAttempted = false
+    private var usbPrimeStartedAt: Long? = null
     private var decision: ResumeDecision? = null
 
     private var positionMs = 0L
@@ -292,6 +295,9 @@ class PlaybackController internal constructor(
 
     fun stop() {
         foreground = false
+        usbPrimeJob?.cancel()
+        usbPrimeJob = null
+        if (startupMs == null) usbPrimeStartedAt = null
         recovery.cancelPending()
         release(saveProgress = true)
     }
@@ -388,7 +394,18 @@ class PlaybackController internal constructor(
     }
 
     private fun createPlayer() {
-        if (player != null || closed || _state.value.error != null || _state.value.resumeOffer != null) return
+        if (player != null || closed || _state.value.error != null || _state.value.resumeOffer != null || usbPrimeJob?.isActive == true) return
+        val primeBytes = usbPrimeBytes(ready.handle, positionMs, stage != null)
+        if (!usbPrimeAttempted && primeBytes > 0) {
+            usbPrimeAttempted = true
+            usbPrimeStartedAt = android.os.SystemClock.elapsedRealtime()
+            usbPrimeJob = scope.launch {
+                primeUsbVideo(ready.handle, primeBytes)
+                usbPrimeJob = null
+                if (foreground && !closed) createPlayer()
+            }
+            return
+        }
         // Media3's default error logger can include source URLs. Never log private locators.
         androidx.media3.common.util.Log.setLogLevel(androidx.media3.common.util.Log.LOG_LEVEL_OFF)
         val http = DefaultHttpDataSource.Factory()
@@ -401,7 +418,7 @@ class PlaybackController internal constructor(
         val loadControl = PlasmaLoadControl(buffer, androidx.media3.exoplayer.upstream.DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE),
             { stage != null }, ::defaultHeapHeadroomBytes, budget, refill, constrained = low)
         adaptive = loadControl
-        createdAt = android.os.SystemClock.elapsedRealtime()
+        createdAt = usbPrimeStartedAt ?: android.os.SystemClock.elapsedRealtime()
         val p = ExoPlayer.Builder(context,
             PlaybackRenderers(context, systemAudio, excludedVideoDecoders, preferSoftwareMpeg4, audioAdjustments))
             // DefaultDataSource: http(s) for the stream, file:// for downloaded external subtitles.

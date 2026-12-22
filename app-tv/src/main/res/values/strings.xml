@@ -182,6 +182,15 @@
     <string name="engine_cache_size">Объём кеша в памяти</string>
     <string name="engine_cache_size_detail">Только оперативная память — флеш-память ТВ не изнашивается</string>
     <string name="engine_cache_mib">%1$d МиБ</string>
+    <string name="engine_usb_cache">Кеш на USB-диске</string>
+    <string name="engine_usb_cache_detail">Только доступный съёмный накопитель, не встроенная память ТВ. Применяется при новом запуске движка.</string>
+    <string name="engine_usb_off">Выкл.</string>
+    <string name="engine_usb_gib">%1$d ГиБ</string>
+    <string name="engine_usb_detected">Накопитель доступен</string>
+    <string name="engine_usb_free">Свободно %1$d ГиБ</string>
+    <string name="engine_usb_unavailable">USB-кеш недоступен</string>
+    <string name="engine_usb_unavailable_detail">Подключите один доступный для записи диск с достаточным свободным местом. Иначе используется ОЗУ.</string>
+    <string name="player_engine_usb">Встроенный • USB %1$d ГиБ</string>
     <string name="engine_upload">Отдача</string>
     <string name="engine_upload_on">Включена, без лимита скорости</string>
     <string name="engine_upload_off">Выключена</string>

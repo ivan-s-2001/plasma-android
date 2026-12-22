@@ -7,6 +7,7 @@ internal fun Bundle.putEngineOptions(options: EmbeddedEngineOptions) {
     putBoolean("mapping", options.portMapping)
     putInt("memoryMiB", options.memoryCacheMiB)
     putBoolean("upload", options.upload)
+    putInt("usbGiB", options.usbCacheGiB)
 }
 
 internal fun Bundle.engineOptions() = EmbeddedEngineOptions(
@@ -14,4 +15,5 @@ internal fun Bundle.engineOptions() = EmbeddedEngineOptions(
     portMapping = getBoolean("mapping"),
     memoryCacheMiB = getInt("memoryMiB"),
     upload = getBoolean("upload"),
+    usbCacheGiB = getInt("usbGiB", 0),
 )

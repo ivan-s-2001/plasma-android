@@ -23,6 +23,7 @@ internal interface NativeEngine {
 internal class NuvioNative(
     private val engine: NuvioEngine,
     private val payloadCache: EmbeddedPayloadCache,
+    private val usbCacheGiB: Int = 0,
 ) : NativeEngine {
     override suspend fun add(hash: String, magnet: String?, bytes: ByteArray?) =
         if (bytes != null) engine.addTorrent(bytes) else engine.addMagnet(requireNotNull(magnet))
@@ -33,14 +34,19 @@ internal class NuvioNative(
         val stream = engine.prepareStream(hash, file)
         val uri = URI(stream.url)
         check(uri.scheme == "http" && uri.host == "127.0.0.1" && uri.port in 1..65535)
-        return stream.id to StreamHandle(stream.url, stream.fileSize, null, embedded = true)
+        return stream.id to StreamHandle(stream.url, stream.fileSize, null, embedded = true, usbCacheGiB = usbCacheGiB)
     }
     override suspend fun stop(stream: String) { engine.stopStream(stream) }
     override suspend fun remove(hash: String) {
         try { engine.removeTorrent(hash) } catch (e: NuvioEngineException) {
             if (e.status != NUVIO_STATUS_NOT_FOUND) throw e
         }
-        payloadCache.remove(InfoHash.parse(hash) ?: error("Invalid native infohash"))
+        val infoHash = InfoHash.parse(hash) ?: error("Invalid native infohash")
+        if (usbCacheGiB > 0) {
+            // A drive can disappear while closing a stream. Native ownership has already ended;
+            // clean app-owned leftovers when this drive is selected again.
+            runCatching { payloadCache.remove(infoHash) }
+        } else payloadCache.remove(infoHash)
     }
     override suspend fun stats(hash: String, stream: String?): TorrentStats {
         val torrent = torrentStatsOrNull { engine.torrentStats(hash) }
