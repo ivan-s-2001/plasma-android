@@ -53,8 +53,13 @@ class UpdateCheckerTest {
     @Test fun httpFailuresAreSilent() = runBlocking {
         for (status in listOf(403, 404, 500, 503)) {
             val client = OkHttpClient.Builder().addInterceptor {
-                assertEquals("https://api.github.com/repos/ivan-s-2001/plasma-android/releases/latest", it.request().url.toString())
-                assertEquals("application/vnd.github+json", it.request().header("Accept"))
+                if (it.request().url.host == "api.github.com") {
+                    assertEquals("https://api.github.com/repos/ivan-s-2001/plasma-android/releases/latest", it.request().url.toString())
+                    assertEquals("application/vnd.github+json", it.request().header("Accept"))
+                } else {
+                    assertEquals("https://github.com/ivan-s-2001/plasma-android/releases/latest", it.request().url.toString())
+                    assertEquals("HEAD", it.request().method)
+                }
                 Response.Builder().request(it.request()).protocol(Protocol.HTTP_1_1).code(status)
                     .message("failure").body("failure".toResponseBody()).build()
             }.build()

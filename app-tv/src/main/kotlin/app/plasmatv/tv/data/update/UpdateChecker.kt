@@ -104,11 +104,34 @@ fun changeBullets(body: String): List<String> = withoutInlineMarkdown(body).line
 fun interface ReleaseTransport { suspend fun latest(): String? }
 
 class GithubReleaseTransport(client: OkHttpClient) : ReleaseTransport {
-    private val client = client.newBuilder().callTimeout(10, TimeUnit.SECONDS).build()
-    override suspend fun latest(): String? = client.execute(Request.Builder()
-        .url("https://api.github.com/repos/$PROJECT_REPOSITORY/releases/latest")
-        .header("Accept", "application/vnd.github+json").build(), Dispatchers.IO) {
-        if (it.isSuccessful) it.readUtf8Limited(1024 * 1024) else null
+    private val api = client.newBuilder().callTimeout(8, TimeUnit.SECONDS).followSslRedirects(false).build()
+    private val web = GithubWebReleaseTransport(client)
+    private val json = Json { ignoreUnknownKeys = true }
+
+    override suspend fun latest(): String? {
+        // Unauthenticated API requests can be rate-limited (or api.github.com unreachable
+        // while github.com still works). Never treat that condition as “up to date”.
+        val live = try {
+            api.execute(Request.Builder()
+                .url("https://api.github.com/repos/$PROJECT_REPOSITORY/releases/latest")
+                .header("Accept", "application/vnd.github+json").build(), Dispatchers.IO) {
+                if (it.isSuccessful) it.readUtf8Limited(1024 * 1024) else null
+            }
+        } catch (e: CancellationException) { throw e } catch (_: IOException) { null }
+        if (live != null) {
+            val usable = runCatching { json.decodeFromString<GithubReleaseResponse>(live).toRelease() }
+                .getOrNull()?.let { Version.parse(it.tag) != null && it.assets.any { asset ->
+                    asset.name.endsWith(".apk", true) && asset.size > 0 && safeAssetUrl(asset.url)
+                } } == true
+            if (usable) return live
+        }
+        // The website fallback independently validates the release tag, exact artifact names,
+        // checksum and Content-Length. Download/install still enforce SHA and APK signing identity.
+        val fallback = web.latest() ?: return null
+        return json.encodeToString(GithubReleaseResponse.serializer(), GithubReleaseResponse(
+            tag = fallback.tag, name = fallback.name, body = fallback.body, publishedAt = fallback.publishedAt,
+            assets = fallback.assets.map { GithubAsset(it.name, it.size, it.url, "sha256:${it.sha256}") },
+        ))
     }
 }
 
