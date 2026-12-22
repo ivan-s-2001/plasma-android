@@ -7,7 +7,10 @@ import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.LoadControl
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -28,6 +31,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.TrackSelectionOverride
 import app.plasmatv.tv.ui.files.TorrentSelectionState
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -177,6 +181,10 @@ class PlaybackController internal constructor(
     private var forceDolbyVisionBaseLayer = false
     private var preferSoftwareMpeg4 = true
     private val recovery = PlaybackRecovery()
+    private val stallWatchdog = StreamStallWatchdog()
+    // A counter belongs to one player; late callbacks from a released player cannot keep a
+    // new one alive. It counts only the actual media reader, not sidecars or torrent-wide speed.
+    private var videoBytesRead = AtomicLong()
 
     private var generation = 0
     private val sessionId = UUID.randomUUID().toString()
@@ -202,9 +210,45 @@ class PlaybackController internal constructor(
                         introVisible = it.started && introWindow.visible(it.introChapter, positionMs, android.os.SystemClock.elapsedRealtime(), introShownOnScreen)) }
                     val now = System.currentTimeMillis()
                     if (p.isPlaying && now - lastSavedAt >= ProgressPolicy.SAVE_INTERVAL_MS) positionEvents.tick()
+                    observeStreamProgress(p)
                 }
                 // Once a second: the bar and times change in steps, a faster tick only redraws the whole screen (6.1, rule 8).
                 delay(POSITION_TICK_MS)
+            }
+        }
+    }
+
+    /** Main thread: no extra polling, network calls or cache/engine restarts. */
+    private fun observeStreamProgress(p: ExoPlayer) {
+        val playbackState = p.playbackState
+        val active = foreground && stage == null && p.playWhenReady &&
+            p.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE &&
+            (playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_READY)
+        val action = stallWatchdog.sample(android.os.SystemClock.elapsedRealtime(), active,
+            playbackState == Player.STATE_BUFFERING, p.isPlaying, p.currentPosition.coerceAtLeast(0),
+            p.bufferedPosition.coerceAtLeast(0), videoBytesRead.get(), p.playbackParameters.speed)
+            ?: return
+        recoverStalledStream(action)
+    }
+
+    private fun recoverStalledStream(action: StallRecovery) {
+        when (action) {
+            StallRecovery.REOPEN -> {
+                android.util.Log.i(TAG, "recovery=StalledStreamReopen posMs=$positionMs")
+                _state.update { it.copy(buffering = true, recovery = text(app.plasmatv.tv.R.string.player_recovery_reopening)) }
+                // release before recreation; keep the Ready lease, cache, source identity,
+                // position, selected tracks and playback settings exactly as for codec recovery.
+                restartAfterFallback(1_000L)
+            }
+            StallRecovery.EXHAUSTED -> {
+                android.util.Log.w(TAG, "recovery=StalledStreamExhausted posMs=$positionMs")
+                release(saveProgress = true)
+                val failure = PlaybackFailure(
+                    text(app.plasmatv.tv.R.string.player_err_title_stall),
+                    text(app.plasmatv.tv.R.string.player_err_msg_stall),
+                    STREAM_STALLED, PlaybackErrorAction.SOURCES,
+                    text(app.plasmatv.tv.R.string.player_err_details_stall))
+                _state.update { it.copy(buffering = false, recovery = null, error = failure.message, failure = failure) }
             }
         }
     }
@@ -292,7 +336,7 @@ class PlaybackController internal constructor(
         foreground = false
         usbPrimeJob?.cancel()
         usbPrimeJob = null
-        if (startupMs == null) usbPrimeStartedAt = null
+        if (startupMs == null) { usbPrimeStartedAt = null; createdAt = 0L }
         recovery.cancelPending()
         release(saveProgress = true)
     }
@@ -328,18 +372,28 @@ class PlaybackController internal constructor(
     }
 
     fun togglePlay() {
-        val p = player ?: return
+        val p = player
+        if (p == null) {
+            if (foreground && _state.value.buffering && _state.value.error == null) wantsPlay = !wantsPlay
+            return
+        }
         if (p.playbackState == Player.STATE_ENDED) p.seekTo(0)
         p.playWhenReady = !p.playWhenReady
     }
-    fun play() { player?.play() }
+    fun play() {
+        if (player == null && foreground && _state.value.buffering && _state.value.error == null) wantsPlay = true
+        player?.play()
+    }
     /** Kept across stop/start (a recreated player gets it again). */
     fun setSpeed(value: Float) {
         speed = value
         player?.setPlaybackSpeed(value)
         _state.update { it.copy(speed = value) }
     }
-    fun pause() { player?.pause() }
+    fun pause() {
+        if (player == null && foreground && _state.value.buffering && _state.value.error == null) wantsPlay = false
+        player?.pause()
+    }
     internal fun setFrameRateAuto(enabled: Boolean, afrOwnsSurface: Boolean = false) {
         frameRateAuto = enabled
         player?.let { configureFrameRateHint(it, _state.value.videoFrameRate, afrOwnsSurface) }
@@ -382,6 +436,8 @@ class PlaybackController internal constructor(
     fun retry() {
         if (closed) return
         recovery.resetOnUserRetry()
+        stallWatchdog.resetOnUserRetry()
+        if (startupMs == null) { usbPrimeStartedAt = null; createdAt = 0L }
         _state.update { it.copy(error = null, failure = null, recovery = null) }
         wantsPlay = true
         release(saveProgress = false)
@@ -403,7 +459,18 @@ class PlaybackController internal constructor(
         }
         // Media3's default error logger can include source URLs. Never log private locators.
         androidx.media3.common.util.Log.setLogLevel(androidx.media3.common.util.Log.LOG_LEVEL_OFF)
+        val videoUri = android.net.Uri.parse(ready.handle.uri)
+        val bytes = AtomicLong()
+        videoBytesRead = bytes
         val http = DefaultHttpDataSource.Factory()
+            .setTransferListener(object : TransferListener {
+                override fun onTransferInitializing(source: DataSource, spec: DataSpec, network: Boolean) = Unit
+                override fun onTransferStart(source: DataSource, spec: DataSpec, network: Boolean) = Unit
+                override fun onBytesTransferred(source: DataSource, spec: DataSpec, network: Boolean, count: Int) {
+                    if (network && spec.uri == videoUri) bytes.addAndGet(count.toLong())
+                }
+                override fun onTransferEnd(source: DataSource, spec: DataSpec, network: Boolean) = Unit
+            })
             .setDefaultRequestProperties(ready.handle.requestHeaders.toMap())
             .setConnectTimeoutMs(15_000).setReadTimeoutMs(30_000)
         val low = constrainedTv(context)
@@ -413,7 +480,8 @@ class PlaybackController internal constructor(
         val loadControl = PlasmaLoadControl(buffer, androidx.media3.exoplayer.upstream.DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE),
             { stage != null }, ::defaultHeapHeadroomBytes, budget, refill, constrained = low)
         adaptive = loadControl
-        createdAt = usbPrimeStartedAt ?: android.os.SystemClock.elapsedRealtime()
+        // Measure the whole automated startup (including recovery), not just its last attempt.
+        if (createdAt == 0L) createdAt = usbPrimeStartedAt ?: android.os.SystemClock.elapsedRealtime()
         val p = ExoPlayer.Builder(context,
             PlaybackRenderers(context, systemAudio, excludedVideoDecoders, preferSoftwareMpeg4, audioAdjustments))
             // Media3 1.11 declares single-track subtitle sources at prepare time without IO.
@@ -427,7 +495,8 @@ class PlaybackController internal constructor(
             ).setLoadErrorHandlingPolicy(StreamLoadPolicy(remoteStream = !ready.handle.embedded)))
             .setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000)
             .setLoadControl(loadControl)
-            // Slow torrents and imprecise container durations trigger false stuck-buffering/not-ending errors in Media3.
+            // Media3's fixed stuck timers misjudge slow torrents and imprecise durations. The
+            // controller watches actual playback, buffer and video bytes instead.
             .setStuckBufferingDetectionTimeoutMs(Int.MAX_VALUE)
             .setStuckPlayingNotEndingTimeoutMs(Int.MAX_VALUE)
             // Give slow TV hardware decoders (Amlogic/Tegra) extra time to release the surface on background/switch.
@@ -526,7 +595,14 @@ class PlaybackController internal constructor(
                 _state.update { it.copy(playing = isPlaying) }
             }
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-                if (player === p) positionEvents.playWhenReadyChanged(playWhenReady, p.playbackState)
+                if (player === p) {
+                    stallWatchdog.resetObservation()
+                    positionEvents.playWhenReadyChanged(playWhenReady, p.playbackState)
+                }
+            }
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                if (player === p && (reason == Player.DISCONTINUITY_REASON_SEEK ||
+                    reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT)) stallWatchdog.resetObservation()
             }
             override fun onRenderedFirstFrame() {
                 if (player === p) {
@@ -608,6 +684,16 @@ class PlaybackController internal constructor(
             restartAfterFallback()
             return
         }
+        if (foreground && stage == null && player?.playWhenReady == true &&
+            e.errorCode in setOf(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+                PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT)) {
+            // Once this shared budget is exhausted, preserve the actual network code/details
+            // in the normal error screen rather than claiming a watchdog-detected freeze.
+            if (stallWatchdog.recover() == StallRecovery.REOPEN) {
+                recoverStalledStream(StallRecovery.REOPEN)
+                return
+            }
+        }
         when (val action = recovery.nextAction(e, started = s.started)) {
             is RecoveryAction.StartupRetry -> {
                 android.util.Log.i(TAG, "recovery=StartupRetry attempt=${action.attempt} delayMs=${action.delayMs}")
@@ -645,6 +731,7 @@ class PlaybackController internal constructor(
     }
 
     private fun release(saveProgress: Boolean) {
+        stallWatchdog.resetObservation()
         introWindow.suspendClock()
         val p = player ?: return
         positionMs = p.currentPosition.coerceAtLeast(0)
@@ -754,6 +841,8 @@ internal fun subtitleMime(extension: String): String = when (extension.lowercase
     "vtt" -> MimeTypes.TEXT_VTT
     else -> MimeTypes.APPLICATION_SUBRIP
 }
+
+private const val STREAM_STALLED = 1_000_002
 
 private const val POSITION_TICK_MS = 1_000L
 

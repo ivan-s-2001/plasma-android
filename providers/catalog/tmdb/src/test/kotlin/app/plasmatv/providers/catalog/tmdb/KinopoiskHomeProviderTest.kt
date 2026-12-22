@@ -84,6 +84,10 @@ class KinopoiskHomeProviderTest {
             apiHosts = listOf(server.url("/3/"))), OkHttpClient(), kinopoiskHome = kp())
         val result = p.discover(CatalogFilter(MediaType.MOVIE, country = "RU"), 1)
         assertEquals(MediaId.TMDB, result.items.single().id.namespace)
+        assertEquals(CatalogError.Unauthorized, result.partialError)
+        val kpCalls = requests.count { it.url.encodedPath.startsWith("/api/") }
+        repeat(3) { p.discover(CatalogFilter(MediaType.MOVIE, country = "RU"), it + 1) }
+        assertEquals(kpCalls, requests.count { it.url.encodedPath.startsWith("/api/") })
         assertTrue(requests.filter { it.url.encodedPath.startsWith("/3/") }.all { it.headers["X-API-KEY"] == null })
     }
 
@@ -100,6 +104,7 @@ class KinopoiskHomeProviderTest {
         val result = p.discover(CatalogFilter(MediaType.MOVIE), 1)
         assertTrue(result.items.isNotEmpty())
         assertTrue(result.items.all { it.id.namespace == MediaId.KINOPOISK })
+        assertEquals(CatalogError.Unauthorized, result.partialError)
         assertTrue(requests.all { it.headers["X-API-KEY"] == "test-key" })
     }
 

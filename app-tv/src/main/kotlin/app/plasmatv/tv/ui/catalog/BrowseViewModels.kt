@@ -221,7 +221,7 @@ class Pager(private val scope: kotlinx.coroutines.CoroutineScope, private val me
             old.copy(
                 items = merged,
                 page = if (staleResult) old.page else next,
-                hasMore = staleResult || (page.hasMore && page.items.isNotEmpty()),
+                hasMore = staleResult || (page.hasMore && (page.items.isNotEmpty() || page.partialError != null)),
                 loading = refreshing,
                 stale = false,
                 error = refreshError?.toStaleCatalogMessage(),

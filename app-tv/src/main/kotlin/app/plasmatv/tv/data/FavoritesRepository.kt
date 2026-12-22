@@ -3,6 +3,7 @@ package app.plasmatv.tv.data
 import android.content.Context
 import app.plasmatv.core.model.profile.ProfileId
 import app.plasmatv.core.sync.LEGACY_PROFILE_ID
+import app.plasmatv.core.sync.Address
 import app.plasmatv.core.sync.profileSection
 import app.plasmatv.tv.data.profile.CurrentProfile
 import app.plasmatv.tv.data.profile.profileSection
@@ -26,6 +27,8 @@ class FavoritesRepository(
     context: Context,
     private val profile: CurrentProfile = CurrentProfile(),
     database: app.plasmatv.tv.data.history.HistoryDatabase = app.plasmatv.tv.data.history.HistoryDatabase.open(context),
+    private val identity: MediaIdentityRepository = MediaIdentityRepository(database),
+    private val configuredNamespaces: () -> Flow<Set<String>> = { flowOf(setOf(MediaId.TMDB, MediaId.KINOPOISK)) },
 ) {
     private val store = context.applicationContext.favoritesStore
     private val shared = SharedData(database)
@@ -43,7 +46,7 @@ class FavoritesRepository(
     internal fun entriesFor(id: ProfileId): Flow<List<FavoriteEntry>> = entriesFor(flowOf(id))
 
     private fun entriesFor(profileIds: Flow<ProfileId?>): Flow<List<FavoriteEntry>> = flow {
-        emitAll(combine(shared.observe(), store.data, profileIds) { records, prefs, id ->
+        emitAll(combine(shared.observe(), store.data, profileIds, identity.identities, configuredNamespaces()) { records, prefs, id, ids, configured ->
             if (id == null) return@combine emptyList()
             val events = records.filter { it.profileSection() == (id.value to "favorites") }
                 .groupBy { it.address.entity }.values.mapNotNull { it.maxByOrNull { event -> event.changed } }
@@ -54,22 +57,50 @@ class FavoritesRepository(
                     MediaSummary(id, id.key, null, null, null, emptyList(), null, Artwork(null, null))
                 }
                 summary?.let { FavoriteEntry(it, e.changed.timeMs, cached = e.address.entity in cache) }
-            }
+            }.groupBy { ids.canonical(it.summary.id) }.values.map { group ->
+                // Keep a real provider ID and its artwork on the bookmark. The canonical key is
+                // only the grouping key, not a way to rewrite another provider's metadata.
+                val chosen = group.maxWith(compareBy<FavoriteEntry>({ it.summary.id.namespace in configured }, { it.cached }, { it.addedAtMs }))
+                val navigation = ids.navigation(chosen.summary.id, configured)
+                val added = group.maxOf { it.addedAtMs }
+                if (navigation == chosen.summary.id) chosen.copy(addedAtMs = added)
+                else {
+                    val cachedAlternative = cache[navigation.key]?.summary()
+                    val replacement = cachedAlternative ?: chosen.summary.copy(id = navigation, artwork = Artwork(null, null))
+                    FavoriteEntry(replacement, added, cached = cachedAlternative != null)
+                }
+            }.sortedByDescending { it.addedAtMs }
         })
     }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
     val items: Flow<List<MediaSummary>> = entries.map { list -> list.map { it.summary } }
 
+    /** Membership includes both verified provider IDs while the list above has only one card. */
+    val memberKeys: Flow<Set<String>> = combine(entries, identity.identities) { favorites, ids ->
+        favorites.flatMap { ids.aliases(it.summary.id) }.mapTo(hashSetOf()) { it.key }
+    }.distinctUntilChanged()
+
+    suspend fun find(id: MediaId): MediaSummary? {
+        val aliases = identity.snapshot().aliases(id)
+        return items.first().firstOrNull { it.id in aliases }
+    }
+
     suspend fun toggle(item: MediaSummary): Unit = withContext(Dispatchers.Default) {
         val id = profile.requireId().value
         val key = key(id)
-        val present = shared.core.nonProgressRecords().filter {
-            it.profileSection() == (id to "favorites") && it.address.entity == item.id.key
-        }.maxByOrNull { it.changed }?.action == "put"
+        identity.recordVerified(item.id, item.externalImdbId)
+        val aliases = identity.snapshot().aliases(item.id).map { it.key }.toSet()
+        val active = shared.core.nonProgressRecords().filter {
+            it.profileSection() == (id to "favorites") && it.address.entity in aliases
+        }.groupBy { it.address.entity }.values.mapNotNull { it.maxByOrNull { record -> record.changed } }
+            .filter { it.action == "put" }
+        val present = active.isNotEmpty()
         val saved = SavedFavorite.of(item)
         // Metadata cache stays local and can be refreshed independently of shared membership.
         store.edit { prefs -> prefs[key] = json.encodeToString(decode(prefs[key]).filterNot { it.id == item.id.key } + saved) }
-        shared.set(profileSection(id, "favorites"), item.id.key, if (present) null else JsonPrimitive(true))
+        val section = profileSection(id, "favorites")
+        if (present) shared.core.changeAll(aliases.associate { Address(section, it) to null }, delete = true)
+        else shared.set(section, item.id.key, JsonPrimitive(true))
     }
     internal suspend fun removeLocalProfile(id: ProfileId) { store.edit { it.remove(key(id.value)) } }
 }

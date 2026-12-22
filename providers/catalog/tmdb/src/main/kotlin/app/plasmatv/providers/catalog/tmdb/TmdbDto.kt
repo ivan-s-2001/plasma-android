@@ -33,6 +33,12 @@ internal data class TmdbListItem(
 )
 
 @Serializable
+internal data class TmdbFind(
+    @SerialName("movie_results") val movies: List<TmdbListItem> = emptyList(),
+    @SerialName("tv_results") val tv: List<TmdbListItem> = emptyList(),
+)
+
+@Serializable
 internal data class TmdbGenre(val id: Int, val name: String)
 
 @Serializable

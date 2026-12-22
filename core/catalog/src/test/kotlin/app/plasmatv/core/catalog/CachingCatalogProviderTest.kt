@@ -49,6 +49,7 @@ class CachingCatalogProviderTest {
         var failNextCollection = false
         var nextFailure: Exception? = null
         var sectionRevision = 0
+        var sectionPartial: CatalogError? = null
         /** Requests that were stopped while they waited for the gate (the network call was interrupted). */
         var interrupted = 0
 
@@ -82,7 +83,7 @@ class CachingCatalogProviderTest {
         override suspend fun section(sectionId: String, page: Int): Page<MediaSummary> {
             hit("section:$sectionId:$page")
             sectionRevision++
-            return Page(listOf(summary(MediaId.tmdb(MediaType.MOVIE, sectionRevision.toLong()))), page, 1)
+            return Page(listOf(summary(MediaId.tmdb(MediaType.MOVIE, sectionRevision.toLong()))), page, 1, partialError = sectionPartial)
         }
 
         override suspend fun searchSuggestions(page: Int): Page<MediaSummary> = section("trending", page)
@@ -109,6 +110,21 @@ class CachingCatalogProviderTest {
     private fun TestScope.cache(fake: Fake, max: Int = 300) =
         CachingCatalogProvider(fake, CoroutineScope(StandardTestDispatcher(testScheduler) + SupervisorJob()),
             maxEntries = max, nowMs = { clock })
+
+    @Test fun `partial successful page is usable but refreshes after short TTL`() = runTest {
+        val fake = Fake().apply { sectionPartial = CatalogError.RateLimited(30) }
+        val cache = cache(fake)
+        val first = cache.section("mixed", 1)
+        assertEquals(CatalogError.RateLimited(30), first.partialError)
+        assertEquals(1, fake.calls["section:mixed:1"])
+        clock = CachingCatalogProvider.PARTIAL_LIST_TTL_MS - 1
+        assertEquals(first, cache.section("mixed", 1))
+        assertEquals(1, fake.calls["section:mixed:1"])
+        clock++
+        fake.sectionPartial = null
+        assertNull(cache.section("mixed", 1).partialError)
+        assertEquals(2, fake.calls["section:mixed:1"])
+    }
 
     @Test
     fun `search metrics contain only operation result and duration`() = runTest {

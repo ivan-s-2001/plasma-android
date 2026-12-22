@@ -57,6 +57,15 @@ class TmdbArtworkTest {
         assertNull(watchNextPoster(null, "https://new.example"))
     }
 
+    @Test fun mergedPosterIsNotLostOrSentToTheTmdbMirror() {
+        val kpPoster = "https://kinopoiskapiunofficial.tech/images/posters/kp/123.jpg"
+        val merged = title().copy(artwork = Artwork(kpPoster + "?token=discarded", null))
+        assertEquals(kpPoster, merged.storedArtwork().artwork.posterUrl)
+        assertEquals(kpPoster, merged.storedArtwork().currentArtwork("https://mirror.example").artwork.posterUrl)
+        assertEquals(kpPoster, merged.storedArtwork().currentArtwork(null).artwork.posterUrl)
+        assertNull(tmdbImagePath("https://unrelated.example/poster.jpg"))
+    }
+
     @Test fun nonTmdbAndMissingImagesKeepTheirContract() {
         val other = title().copy(id = MediaId("other", MediaType.MOVIE, "1"))
         assertEquals(other, other.storedArtwork().currentArtwork("https://new.example"))

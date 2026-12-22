@@ -3,7 +3,6 @@ package app.plasmatv.tv.ui.profile
 import android.view.KeyEvent
 import app.plasmatv.tv.R
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -13,25 +12,18 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.text.font.FontWeight
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.plasmatv.core.model.profile.ProfileColor
 import app.plasmatv.core.model.profile.ProfileId
-import app.plasmatv.core.model.source.AutoPickPreferences
 import app.plasmatv.core.model.source.VideoResolution
 import app.plasmatv.core.model.source.VoiceKind
 import app.plasmatv.design.*
-import app.plasmatv.tv.data.qualityNames
-import app.plasmatv.tv.data.toggleQuality
 import app.plasmatv.tv.data.AppSettings
 import app.plasmatv.tv.data.SettingDefinition
 import app.plasmatv.tv.data.SettingKeys
-import app.plasmatv.tv.data.SubtitleDefault
 import app.plasmatv.tv.data.encodeList
 import app.plasmatv.tv.data.profile.PinResult
-import app.plasmatv.tv.data.profile.ProfileRepository
-import app.plasmatv.tv.data.profile.onboardingPath
 import app.plasmatv.tv.di.AppContainer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
@@ -52,7 +44,6 @@ internal fun ProfileOnboarding(container: AppContainer, settings: AppSettings?) 
 @Composable
 private fun OnboardingSteps(container: AppContainer, settings: AppSettings?, language: String, onLanguage: (String) -> Unit) {
     val scope = rememberCoroutineScope()
-    val profiles by container.profiles.profiles.collectAsState(initial = emptyList())
     val startup by container.profiles.startup.collectAsState()
     val googleEnabled by container.googleSync.enabled.collectAsState()
     val oneDriveEnabled by container.oneDriveSync.enabled.collectAsState()
@@ -60,17 +51,21 @@ private fun OnboardingSteps(container: AppContainer, settings: AppSettings?, lan
     val plasmaEnabled by container.plasmaSync.enabled.collectAsState()
     val syncEnabled = googleEnabled || oneDriveEnabled || yandexEnabled || plasmaEnabled
     val alreadyRestored by container.profiles.onboardingRestored.collectAsState(initial = false)
+    // 1: welcome/language; 2: optional cloud sync; 3: new profile or existing picker;
+    // 4: optional existing-profile summary. A fresh setup only visits 1 and 3.
     var stage by rememberSaveable { mutableIntStateOf(1) }
     var restore by rememberSaveable { mutableStateOf(false) }
+    var visitedSync by rememberSaveable { mutableStateOf(false) }
+    var existingPicker by rememberSaveable { mutableStateOf(false) }
     val copy = rememberProfileText()
-    var firstId by rememberSaveable { mutableStateOf<String?>(null) }
+    var newProfileId by rememberSaveable { mutableStateOf<String?>(null) }
     var draft by rememberSaveable { mutableStateOf("") }
+    var defaultDraft by rememberSaveable { mutableStateOf("") }
     var color by rememberSaveable { mutableStateOf(ProfileColor.lavender.name) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val first = remember(stage) { FocusRequester() }
-    // ONB-FIX п.1 (F1): цель «вниз» с нижней карточки шага 4 — кнопка «Далее».
-    val next = remember { FocusRequester() }
+    val nameFocus = remember(stage) { FocusRequester() }
 
     fun run(action: suspend () -> Unit) {
         if (busy) return
@@ -86,146 +81,136 @@ private fun OnboardingSteps(container: AppContainer, settings: AppSettings?, lan
 
     fun back() {
         error = null
-        stage--
+        stage = when (stage) {
+            4 -> { existingPicker = true; 3 }
+            3 -> if (visitedSync) 2 else 1
+            else -> 1
+        }
     }
-    suspend fun useFirstProfile() {
-        val id = checkNotNull(firstId?.let(::ProfileId))
-        check(container.activateProfile(id) == PinResult.Accepted)
-        container.settings.setLanguage(id, language)
+
+    fun proceedToProfiles() = run {
+        val found = container.profiles.profiles.first()
+        // Existing local data (e.g. first launch was interrupted) has the same
+        // PIN-safe selection path as restored data, even without sync enabled.
+        val path = quickOnboardingPath(found, startup)
+        restore = path.restore
+        if (!restore) {
+            val defaultName = copy(R.string.profile_onb_default_name)
+            if (draft.isBlank() || draft == defaultDraft) draft = defaultName
+            defaultDraft = defaultName
+        }
+        val selected = path.autoSelect?.let { container.activateProfile(it) } == PinResult.Accepted
+        existingPicker = restore && !selected
+        stage = if (selected) 4 else 3
     }
-    fun saveProfile(next: Boolean) = run {
-        val name = draft.trim()
-        if (name.isNotEmpty()) {
-            if (!validProfileName(name)) { error = copy(R.string.profile_onb_name_length); return@run }
-            val id = container.profiles.create(name, ProfileColor.valueOf(color))
-            // Every profile made here speaks the language of step 1, not only the first one.
-            container.settings.setLanguage(id, language)
-            if (firstId == null) firstId = id.value
-            draft = ""
-            color = availableColor(container.profiles.profiles.first()).name
-        } else if (!next || firstId == null) {
-            error = copy(R.string.profile_onb_name_missing)
+
+    fun saveProfile() = run {
+        val existing = container.profiles.profiles.first()
+        // A retry after creating the profile must not create another one. Only
+        // this freshly created profile receives automatic initial preferences.
+        val newId = newProfileId?.let(::ProfileId)?.takeIf { id -> existing.any { it.id == id } }
+        if (newId == null && existing.isNotEmpty()) {
+            restore = true
+            existingPicker = true
+            stage = 3
             return@run
         }
-        if (next) {
-            useFirstProfile()
-            stage = 4
+        val name = draft.trim().ifEmpty { copy(R.string.profile_onb_default_name) }
+        if (!validProfileName(name)) {
+            error = copy(R.string.profile_onb_name_length)
+            return@run
         }
+        val id = newId ?: container.profiles.create(name, ProfileColor.valueOf(color)).also { newProfileId = it.value }
+        check(container.activateProfile(id) == PinResult.Accepted)
+        container.settings.setLanguage(id, language)
+        // The normal device default is the embedded engine. No device write here:
+        // interrupted/restored setups must keep their saved engine settings.
+        // On this newly created profile let AutoPick choose any supported quality.
+        container.settings.setAll(mapOf(SettingKeys.AUTOPICK_QUALITY to encodeList(emptyList())))
+        container.finishOnboarding()
     }
     val save: (Map<SettingDefinition, String>) -> Unit = { values -> run { container.settings.setAll(values) } }
 
     BackHandler(stage > 1 && !busy) { back() }
     if (stage == 3 && restore) {
-        ProfileScreen(container, root = true, restored = true, onCancel = ::back, onSelected = { stage = 4 })
+        ProfileScreen(container, root = true, restored = true,
+            onboardingProgress = quickOnboardingProgress(stage, visitedSync, existingPicker = true),
+            onCancel = ::back, onSelected = { existingPicker = true; stage = 4 })
         return
     }
 
     var entryFocusDone by remember(stage) { mutableStateOf(false) }
-    // ONB-FIX-2 п.3 (REV-ONB-2 F3): пользователь успел перевести фокус до поздней эмиссии настроек —
-    // входной запрос его не перехватывает.
     var entryFocusNavigated by remember(stage) { mutableStateOf(false) }
     LaunchedEffect(stage, settings) {
         if (entryFocusDone) return@LaunchedEffect
-        if (!restore && stage >= 4 && container.currentProfile.id.value == null && firstId != null) useFirstProfile()
-        if (restore && stage == 4 && container.currentProfile.id.value == null) stage = 3
-        // ONB-FIX п.3 (F3): при пересоздании шаг 4 может открыться до эмиссии настроек; цель входа —
-        // выбранная карточка движка, поэтому фокус ждёт эмиссии (эффект повторится с загруженными
-        // настройками), а не встаёт на карточку по умолчанию.
-        // ONB-FIX-2 п.3 (F3): запрос один и только пока пользователь не навигировал — поздняя эмиссия
-        // не перехватывает фокус, уже установленный пользователем.
+        // An older interrupted five-step setup may have saved step 4 or 5.
+        // Re-select its existing profile rather than assuming it is safe to open.
+        if (stage >= 4 && (!restore || container.currentProfile.id.value == null)) {
+            proceedToProfiles()
+            return@LaunchedEffect
+        }
         if (!entryFocusShouldRequest(stage, restore, settings != null, entryFocusNavigated)) return@LaunchedEffect
         withFrameNanos { }
         first.requestFocus()
         entryFocusDone = true
     }
 
-    val total = if (restore) 4 else 5
-    val restored = restore && stage == 4
+    val (step, total) = quickOnboardingProgress(stage, visitedSync, existingPicker)
+    val existingSummary = restore && stage == 4
+    val finish = stage == 3 || existingSummary
     val title = copy(when (stage) {
         1 -> R.string.profile_onb_welcome
         2 -> R.string.profile_onb_sync_title
         3 -> R.string.profile_onb_create
-        4 -> if (restore) R.string.profile_onb_restore else R.string.profile_onb_engine
-        else -> R.string.profile_onb_preferences
+        else -> R.string.profile_onb_restore
     })
     val description = copy(when (stage) {
         1 -> R.string.profile_onb_welcome_hint
         2 -> R.string.profile_onb_sync_hint
-        3 -> R.string.profile_onb_profile_hint
-        4 -> if (!restore) R.string.profile_onb_engine_hint
-            else when {
-                googleEnabled -> R.string.profile_onb_restore_hint
-                oneDriveEnabled -> R.string.onedrive_restore_hint
-                yandexEnabled -> R.string.yandex_restore_hint
-                plasmaEnabled -> R.string.sync_plasma_restore_hint
-                else -> R.string.profile_onb_restore_hint
-            }
-        else -> R.string.profile_onb_preferences_hint
+        3 -> R.string.profile_onb_quick_hint
+        else -> when {
+            googleEnabled -> R.string.profile_onb_restore_hint
+            oneDriveEnabled -> R.string.onedrive_restore_hint
+            yandexEnabled -> R.string.yandex_restore_hint
+            plasmaEnabled -> R.string.sync_plasma_restore_hint
+            else -> R.string.profile_onb_resume_hint
+        }
     })
-    // ONB-FIX-2 п.3 (REV-ONB-2 F3): навигационная клавиша — пользователь начал навигацию; поздний
-    // входной фокус не перехватывает его цель. Автофокус при входе клавишу не жмёт, поэтому обычный
-    // вход на шаг не затрагивается.
     val onboardingKeys = Modifier.onPreviewKeyEvent { event ->
         val native = event.nativeKeyEvent
         if (native.action == KeyEvent.ACTION_DOWN && native.keyCode in ENTRY_NAVIGATION_KEYS) entryFocusNavigated = true
         false
     }
     ProfileBackground(firstStart = true) {
-        OnboardingScaffold(stage, total, title, description, modifier = onboardingKeys, error = error, footer = {
-            if (stage > 1 && !restored) BackButton(::back, enabled = !busy)
-            if (stage == 3 && profiles.size < ProfileRepository.LIMIT - 1) {
-                OutlinedButton({ saveProfile(next = false) }, enabled = !busy) {
-                    PlasmaIconImage(PlasmaIcon.Add)
-                    Spacer(Modifier.width(PlasmaSpace.x2))
-                    Text(copy(R.string.profile_onb_add_more))
+        OnboardingScaffold(step, total, title, description, modifier = onboardingKeys, error = error, footer = {
+            if (stage > 1 && !existingSummary) BackButton(::back, enabled = !busy)
+            if (stage == 1) {
+                OutlinedButton({ visitedSync = true; stage = 2 }, enabled = !busy) {
+                    Text(copy(R.string.profile_onb_restore_action))
                 }
             }
             val advance: () -> Unit = {
-                when {
-                    stage == 2 -> run {
-                        val found = container.profiles.profiles.first()
-                        val path = onboardingPath(syncEnabled || alreadyRestored || container.profiles.onboardingRestored.first(), firstId != null, found, startup)
-                        restore = path.restore
-                        if (!restore && firstId == null && found.isNotEmpty()) firstId = found.first().id.value
-                        stage = if (path.autoSelect?.let { container.activateProfile(it) } == PinResult.Accepted) 4 else 3
-                    }
-                    stage == 3 -> saveProfile(next = true)
-                    stage == 5 || restore && stage == 4 -> run { container.finishOnboarding() }
-                    else -> stage++
+                when (stage) {
+                    1 -> { visitedSync = false; proceedToProfiles() }
+                    2 -> proceedToProfiles()
+                    3 -> saveProfile()
+                    else -> run { container.finishOnboarding() }
                 }
             }
             if (stage == 2 && !syncEnabled && !alreadyRestored) {
-                // The rightmost button of step 2, like «Далее» elsewhere.
                 OutlinedButton(advance, Modifier.focusProperties { right = FocusRequester.Cancel }, enabled = !busy) {
                     Text(copy(R.string.profile_onb_skip))
                 }
             } else {
-                val finish = stage == 5 || restored
-                // ONB-FIX п.1 (F1): на шаге 4 «Далее» — цель «вниз» с нижней карточки движка.
-                val nextModifier = when {
-                    stage == 5 || restored -> Modifier.focusRequester(first)
-                    stage == 4 && !restore -> Modifier.focusRequester(next)
-                    else -> Modifier
-                }
                 NextButton(copy(if (finish) R.string.profile_onb_start else R.string.profile_onb_next), advance,
-                    nextModifier, enabled = !busy, start = finish)
+                    if (finish) Modifier.focusRequester(first) else Modifier, enabled = !busy, start = finish)
             }
         }) {
             when (stage) {
                 1 -> LanguageStep(language, first, onLanguage)
                 2 -> SyncStep(container, first)
-                3 -> {
-                    if (profiles.isNotEmpty()) Row(Modifier.padding(bottom = PlasmaSpace.x3),
-                        horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x3)) {
-                        profiles.forEach { ProfileAvatar(it.name, it.color, PlasmaOnboarding.CreatedAvatar) }
-                    }
-                    ProfileStep(draft, { draft = it; error = null }, ProfileColor.valueOf(color), { color = it.name }, first)
-                }
-                4 -> if (restore) RestoredStep(container, settings, first, save)
-                    else TorrentStep(container, settings, first, next, busy, save)
-                5 -> settings?.takeIf { it.profileId?.value == firstId }?.let { current ->
-                    PreferencesStep(current.autoPick, current.subtitleDefault ?: SubtitleDefault.IF_AUDIO_DIFFERS, save)
-                }
+                3 -> ProfileStep(draft, { draft = it; error = null }, ProfileColor.valueOf(color), { color = it.name }, nameFocus)
+                4 -> if (existingSummary) RestoredStep(container, settings, first, save)
             }
         }
     }
@@ -269,52 +254,6 @@ private fun ProfileStep(name: String, onName: (String) -> Unit, color: ProfileCo
             Text(copy(R.string.profile_color), style = MaterialTheme.typography.bodySmall, color = PlasmaColors.TextSecondary)
             Spacer(Modifier.height(PlasmaSpace.x2))
             OnboardingColors(color, colorEntry, onColor)
-        }
-    }
-}
-
-/** Short set of the auto-pick rules (8.10, mockup onb-5-prefs); the rest stays in Settings. */
-@Composable
-private fun PreferencesStep(prefs: AutoPickPreferences, subtitles: SubtitleDefault,
-                            save: (Map<SettingDefinition, String>) -> Unit) {
-    val copy = rememberProfileText()
-    Column(verticalArrangement = Arrangement.spacedBy(PlasmaOnboarding.GroupGap)) {
-        val qualities = listOf(VideoResolution.UHD_4K, VideoResolution.FULL_HD, VideoResolution.HD, null)
-        ChipGroup(copy(R.string.profile_onb_quality), qualities,
-            label = { it?.let(::qualityLabel) ?: copy(R.string.profile_onb_quality_any) },
-            selected = { if (it == null) prefs.qualities.isEmpty() else it in prefs.qualities }) {
-            save(mapOf(SettingKeys.AUTOPICK_QUALITY to encodeList(qualityNames(toggleQuality(prefs.qualities, it)))))
-        }
-        val voices = listOf(VoiceKind.DUB, VoiceKind.MVO, VoiceKind.AVO, VoiceKind.ORIGINAL)
-        ChipGroup(copy(R.string.profile_onb_voice), voices, label = { voiceName(copy, it) },
-            selected = { it in prefs.voices }) { kind ->
-            val next = if (kind in prefs.voices) prefs.voices - kind else prefs.voices + kind
-            save(mapOf(SettingKeys.AUTOPICK_VOICES to encodeList(VoiceKind.entries.filter { it in next }.map { it.name })))
-        }
-        ChipGroup(copy(R.string.profile_onb_subtitles), SubtitleDefault.entries, label = {
-            copy(when (it) {
-                SubtitleDefault.OFF -> R.string.profile_onb_subtitles_off
-                SubtitleDefault.IF_AUDIO_DIFFERS -> R.string.profile_onb_subtitles_audio
-                SubtitleDefault.ALWAYS -> R.string.profile_onb_subtitles_always
-            })
-        }, selected = { it == subtitles }) { save(mapOf(SettingKeys.SUBTITLE_DEFAULT to it.name)) }
-    }
-}
-
-/** A titled row of chips. Entering from another row lands on the (first) selected chip. */
-@Composable
-private fun <T> ChipGroup(title: String, options: List<T>, label: (T) -> String, selected: (T) -> Boolean, onClick: (T) -> Unit) {
-    val entry = remember { FocusRequester() }
-    val target = options.indexOfFirst(selected).coerceAtLeast(0)
-    Column(verticalArrangement = Arrangement.spacedBy(PlasmaOnboarding.GroupLabelGap)) {
-        Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = PlasmaColors.TextSecondary)
-        Row(Modifier.focusProperties { onEnter = { entry.requestFocus() } }.focusGroup(),
-            horizontalArrangement = Arrangement.spacedBy(PlasmaOnboarding.ChipGap)) {
-            options.forEachIndexed { index, option ->
-                OnboardingChip(label(option), selected(option),
-                    if (index == target) Modifier.focusRequester(entry) else Modifier) { onClick(option) }
-            }
         }
     }
 }

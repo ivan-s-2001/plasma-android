@@ -78,6 +78,9 @@ class HomePageCacheTest {
         val store = MemoryStore()
         HomePageCache(store, "tmdb/ru-RU/RU") { 1L }.write("trending", Page(listOf(item(1)), 1, 1, refreshError = CatalogError.Unreachable))
         assertTrue(store.rows.isEmpty())
+        HomePageCache(store, "combined") { 1L }.write("trending",
+            Page(listOf(item(1)), 1, 1, partialError = CatalogError.Unreachable))
+        assertTrue(store.rows.isEmpty())
     }
 
     private companion object { const val DAY = 24L * 60 * 60 * 1000 }

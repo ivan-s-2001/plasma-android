@@ -3,6 +3,7 @@ package app.plasmatv.tv.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.plasmatv.core.catalog.ReleaseWhenUnused
+import app.plasmatv.core.catalog.enrichOpenedDetails
 import app.plasmatv.core.model.media.*
 import app.plasmatv.core.model.source.*
 import app.plasmatv.tv.data.currentArtwork
@@ -200,8 +201,10 @@ class HomeViewModel(container: AppContainer) : ViewModel() {
             ).collectLatest { (history, config) ->
                 val (progress, marks) = history
                 val recent = progress.take(200)
-                val entries = app.plasmatv.tv.data.history.continueEntries(recent, marks, 15)
-                val seeds = app.plasmatv.tv.data.history.WatchStates.upNextSeeds(recent, marks).take(10)
+                val identities = container.mediaIdentity.snapshot()
+                val configured = container.configuredCatalogNamespaces(container.settings.current())
+                val entries = app.plasmatv.tv.data.history.continueEntries(recent, marks, 15, identities, configured)
+                val seeds = app.plasmatv.tv.data.history.WatchStates.upNextSeeds(recent, marks, identities, configured).take(10)
                 val sameConfig = lastContinueConfig == config
                 if (!sameConfig) summaries.clear()
                 lastContinueConfig = config
@@ -403,7 +406,7 @@ class DetailsViewModel internal constructor(
         history = container.history,
         lastViewingFlow = container.history.observeLatestFor(id),
         autoPick = container.settings.settings.map { it.autoPick.enabled },
-        loadDetails = { container.catalog().details(id).also(container.recommendations::noteDetails) },
+        loadDetails = { container.detailsWithFallback(id).also(container.recommendations::noteDetails) },
         loadEpisodes = { season -> container.catalog().episodes(id, season) },
         onDetailsLoaded = container.recommendations::noteDetails,
         catalogConfiguration = container.settings.settings
@@ -412,9 +415,13 @@ class DetailsViewModel internal constructor(
         observeDetailsFor = { cfg ->
             kotlinx.coroutines.flow.flow {
                 val settings = (cfg as? CatalogConfigSlot)?.settings ?: container.settings.current()
-                val observed = container.catalog(settings).observeDetails(id)
+                val observed = try { container.catalog(settings).observeDetails(id) }
+                catch (e: CatalogException) { kotlinx.coroutines.flow.flowOf(CatalogEntryState<MediaDetails>(refreshError = e.error)) }
                 val stream = container.catalogMetadataCache(settings).details(id, observed)
-                stream.collect { emit(it) }
+                stream.enrichOpenedDetails(id,
+                    enrich = { base -> container.enrichCatalogDetails(settings, base) },
+                    fallback = { container.fallbackCatalogDetails(settings, id) },
+                ).collect { emit(it) }
             }
         },
         invalidateDetailsFor = { cfg ->
@@ -946,7 +953,7 @@ class SourcesViewModel(
     }
 
     private suspend fun loadDetails(): MediaDetails = detailsMutex.withLock {
-        _loadedDetails.value ?: container.catalog().details(mediaId).also {
+        _loadedDetails.value ?: container.detailsWithFallback(mediaId).also {
             currentCoroutineContext().ensureActive()
             _loadedDetails.value = it
             _title.value = it.summary.title

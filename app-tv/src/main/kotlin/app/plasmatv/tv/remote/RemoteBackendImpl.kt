@@ -236,7 +236,8 @@ class RemoteBackendImpl internal constructor(private val container: AppContainer
     private suspend fun dispatch(command: Command): CommandResult {
         val data = if (command.type.startsWith("catalog.") || command.type.startsWith("library.") || command.type == "releases.files")
             container.history.observeAll().first() else emptyList<ProgressEntity>() to emptyList<WatchedEntity>()
-        val watch = RemoteWatchSnapshot(data.first, data.second)
+        val watch = RemoteWatchSnapshot(data.first, data.second, if (data.first.isEmpty() && data.second.isEmpty())
+            app.plasmatv.core.model.media.MediaIdentityIndex() else container.mediaIdentity.snapshot())
         fun summary(item: app.plasmatv.core.model.media.MediaSummary) = item.remote(watch.progress(item.id.key))
         return when (val args = command.args) {
         is CatalogSearchArgs -> {
@@ -269,7 +270,7 @@ class RemoteBackendImpl internal constructor(private val container: AppContainer
             val details = container.catalog().details(mediaId(args.mediaKey))
             CatalogDetailsResult(MediaDetails(summary(details.summary), safeArtwork(details.summary.artwork.backdropUrl),
                 details.summary.overview.orEmpty(), details.summary.genres, details.runtimeMinutes?.toLong()?.times(60_000),
-                details.summary.rating?.value, favorite = container.favorites.items.first().any { it.id == details.id },
+                details.summary.rating?.value, favorite = container.favorites.find(details.id) != null,
                 seasons = details.seasons.map { it.number }, similar = details.recommendations.map { summary(it) }))
         }
         is CatalogSeasonArgs -> CatalogSeasonResult(container.catalog().episodes(mediaId(args.mediaKey), args.season).map {
@@ -281,13 +282,14 @@ class RemoteBackendImpl internal constructor(private val container: AppContainer
             playbackCommand(args, command.confirmed == true)
         }
         is LibraryContinueArgs -> {
-            val entries = continueEntries(watch.rows, watch.marks, Int.MAX_VALUE)
             val currentSettings = container.settings.current()
+            val entries = continueEntries(watch.rows, watch.marks, Int.MAX_VALUE, watch.identities,
+                container.configuredCatalogNamespaces(currentSettings))
             val expectedConfig = container.catalogConfiguration(currentSettings)
             container.catalogCacheReset.onConfiguration(currentSettings.profileId, expectedConfig)
             val startCatalogRev = container.catalogCacheReset.revision
             val startGen = container.currentProfile.generation
-            val upcoming = WatchStates.upNextSeeds(watch.rows.take(200), watch.marks).take(10).mapNotNull { seed ->
+            val upcoming = WatchStates.upNextSeeds(watch.rows.take(200), watch.marks, watch.identities, container.configuredCatalogNamespaces(currentSettings)).take(10).mapNotNull { seed ->
                 val airing = fetchRemoteAiringOrNull(
                     cache = container.recommendations.airing,
                     series = seed.series,
@@ -317,18 +319,19 @@ class RemoteBackendImpl internal constructor(private val container: AppContainer
             }, p, pages(all))
         }
         is LibraryHistoryArgs -> {
-            val all = WatchStates.history(watch.rows, watch.marks)
-            val language = container.settings.current().language
+            val currentSettings = container.settings.current()
+            val all = WatchStates.history(watch.rows, watch.marks, watch.identities, container.configuredCatalogNamespaces(currentSettings))
+            val language = currentSettings.language
             val p = page(args.page)
             LibraryHistoryResult(slice(all, p).map { libraryItem(it.media, it.title, watch, language).copy(episode = it.episode?.remote()) },
                 p, pages(all))
         }
         is FavoriteToggleArgs -> {
             val id = mediaId(args.mediaKey)
-            val existing = container.favorites.items.first().firstOrNull { it.id == id }
+            val existing = container.favorites.find(id)
             val item = existing ?: container.catalog().details(id).summary
             container.profiles.withRemoteProfile(command.expectedProfileRevision) { container.favorites.toggle(item) }
-            FavoriteToggleResult(existing == null)
+            FavoriteToggleResult(container.favorites.find(id) != null)
         }
         is HistoryRemoveArgs -> {
             container.profiles.withRemoteProfile(command.expectedProfileRevision) {

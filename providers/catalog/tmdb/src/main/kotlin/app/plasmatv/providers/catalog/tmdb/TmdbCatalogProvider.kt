@@ -22,6 +22,8 @@ import app.plasmatv.core.model.media.MediaSummary
 import app.plasmatv.core.model.media.MediaType
 import app.plasmatv.core.model.media.Page
 import app.plasmatv.core.model.media.Rating
+import app.plasmatv.core.model.media.ReleaseStatus
+import app.plasmatv.core.model.media.releaseStatus
 import app.plasmatv.core.model.media.SeasonSummary
 import app.plasmatv.core.model.media.Subgenre
 import app.plasmatv.core.model.recommendations.CollectionSource
@@ -202,6 +204,8 @@ class TmdbCatalogProvider(
     private val client = tmdbApiClient(client)
     private val genreLock = Mutex()
     private val failover = TmdbHostFailover(clock)
+    private val cooldown = ProviderCooldown(clock)
+    private val rankedBrowse = MixedBrowseWindows(clock)
     @Volatile private var genres: Map<MediaType, Map<Int, String>>? = null
     @Volatile private var optionalGenreRetryAtMs = 0L
 
@@ -252,7 +256,7 @@ class TmdbCatalogProvider(
 
     override suspend fun searchSuggestions(page: Int) =
         try { section("trending", page) }
-        catch (e: CatalogException) { kinopoiskHome?.searchSuggestions(page) ?: throw e }
+        catch (e: CatalogException) { kinopoiskHome?.searchSuggestions(page)?.copy(partialError = e.error) ?: throw e }
 
     override suspend fun section(sectionId: String, page: Int): Page<MediaSummary> {
         val kp = kinopoiskHome
@@ -298,7 +302,9 @@ class TmdbCatalogProvider(
                 "tv" -> MediaType.SERIES
                 else -> null // people in trending/all
             } ?: return@mapNotNull null
-            item.toSummary(type, names[type].orEmpty())
+            item.toSummary(type, names[type].orEmpty()).takeUnless {
+                sectionId in FRESH_IDS && it.releaseStatus(LocalDate.now(clock)) == ReleaseStatus.UPCOMING
+            }
         }
         return Page(items, dto.page, dto.totalPages.coerceAtMost(if (kinopoiskHome != null && sectionId in FRESH_IDS) 20 else MAX_TMDB_PAGES))
     }
@@ -340,6 +346,20 @@ class TmdbCatalogProvider(
         return getWithFailover("${id.type.key}/$tmdbId/external_ids", TmdbExternalIds.serializer()).imdbId?.takeIf { IMDB_ID.matches(it) }
     }
 
+    /** TMDB's external-id lookup, followed by a typed detail response that must
+     * independently identify the same IMDb title (no title/year heuristics). */
+    internal suspend fun detailsByImdb(type: MediaType, imdb: String): MediaDetails? {
+        val known = verifiedImdbId(imdb) ?: return null
+        val match = getWithFailover("find/$known", TmdbFind.serializer()) {
+            addQueryParameter("external_source", "imdb_id")
+        }
+        val candidates = if (type == MediaType.MOVIE) match.movies else match.tv
+        val item = candidates.filter { it.id > 0 && !it.adult }.distinctBy { it.id }.singleOrNull()
+            ?: return null
+        val details = detailsInternal(MediaId.tmdb(type, item.id), resolveCollection = false)
+        return details.takeIf { verifiedImdbId(it.imdbId) == known }
+    }
+
     override suspend fun details(id: MediaId): MediaDetails = detailsInternal(id, resolveCollection = true)
 
     override suspend fun detailsWithoutCollection(id: MediaId): MediaDetails = detailsInternal(id, resolveCollection = false)
@@ -349,12 +369,8 @@ class TmdbCatalogProvider(
         val isSeries = id.type == MediaType.SERIES
         val ratings = if (isSeries) "content_ratings" else "release_dates"
         val d = getWithFailover("${id.type.key}/$tmdbId", TmdbDetails.serializer()) { addQueryParameter("append_to_response", "external_ids,credits,recommendations,$ratings,images") }
+        if (d.id.toString() != tmdbId) throw CatalogException(CatalogError.InvalidResponse("mismatched detail id"))
         val knownImdbId = verifiedImdbId(d.externalIds?.imdbId ?: d.imdbId)
-        val additionalRatings = if (knownImdbId == null || kinopoiskHome == null) emptyList() else
-            withTimeoutOrNull(750L) {
-                try { kinopoiskHome.ratingsByImdb(id.type, knownImdbId) }
-                catch (_: CatalogException) { emptyList() }
-            }.orEmpty()
         val title = (if (isSeries) d.name else d.title).orEmpty()
         val original = if (isSeries) d.originalName else d.originalTitle
         val date = parseDate(if (isSeries) d.firstAirDate else d.releaseDate)
@@ -376,7 +392,6 @@ class TmdbCatalogProvider(
                 rating = rating(d.voteAverage, d.voteCount),
                 artwork = Artwork(image(d.posterPath, POSTER), image(d.backdropPath, BACKDROP)),
                 externalImdbId = knownImdbId,
-                additionalRatings = additionalRatings,
                 releaseDate = date,
             ),
             studios = d.productionCompanies.map { it.name.trim() }.filter(String::isNotEmpty).distinct(),
@@ -469,11 +484,16 @@ class TmdbCatalogProvider(
             return kp?.discover(filter, page) ?: throw CatalogException(CatalogError.Unsupported)
         if (kp == null || filter.runtimeFrom != null || filter.runtimeTo != null || filter.subgenreId != null)
             return discoverTmdb(filter, page)
-        return combinedPage(page, { discoverTmdb(filter, page) },
-            { kp.browseOrNull(filter, page, allowWorld = true) }, kpFirst = filter.country == "RU", sort = filter.sort)
+        suspend fun load(number: Int) = combinedPage(number, { discoverTmdb(filter, number) },
+            { kp.browseOrNull(filter, number, allowWorld = true) }, kpFirst = filter.country == "RU", sort = filter.sort)
+        return if (filter.sort == CatalogSort.NEWEST || filter.sort == CatalogSort.RATING)
+            rankedBrowse.page(filter, page, ::load) else load(page)
     }
 
     private suspend fun discoverTmdb(filter: CatalogFilter, page: Int): Page<MediaSummary> {
+        if (page > MAX_TMDB_PAGES) return Page(emptyList(), page, MAX_TMDB_PAGES)
+        val today = LocalDate.now(clock)
+        if (filter.sort == CatalogSort.NEWEST && (filter.yearFrom ?: Int.MIN_VALUE) > today.year) return Page(emptyList(), page, page)
         val movie = filter.type == MediaType.MOVIE
         val dateField = if (movie) "primary_release_date" else "first_air_date"
         // The subgenre set is built in: an unknown id is a contract error before any network request or key check.
@@ -489,8 +509,8 @@ class TmdbCatalogProvider(
             subgenreKeywords?.let { addQueryParameter("with_keywords", TmdbSubgenres.withKeywordsParameter(it)) }
             filter.yearFrom?.let { addQueryParameter("$dateField.gte", "%04d-01-01".format(it)) }
             // Never list unreleased titles under «newest»; an explicit year range still applies.
-            val upper = filter.yearTo?.let { "%04d-12-31".format(it) }
-                ?: LocalDate.now(clock).toString().takeIf { filter.sort == CatalogSort.NEWEST }
+            val explicitUpper = filter.yearTo?.let { "%04d-12-31".format(it) }
+            val upper = if (filter.sort == CatalogSort.NEWEST) minOf(explicitUpper ?: today.toString(), today.toString()) else explicitUpper
             upper?.let { addQueryParameter("$dateField.lte", it) }
             filter.country?.let { country ->
                 if (country == "FOREIGN") addQueryParameter("with_origin_country", INTERNATIONAL_ORIGINS)
@@ -510,7 +530,9 @@ class TmdbCatalogProvider(
             // (docs/11-decisions.md «Каталог и поиск»: 300 for movies, 150 for series).
             if (filter.sort == CatalogSort.RATING || filter.minRating != null) addQueryParameter("vote_count.gte", if (movie) "300" else "150")
         }
-        return Page(dto.results.map { it.toSummary(filter.type, names[filter.type].orEmpty()) }, dto.page,
+        val items = dto.results.filterNot { it.adult }.map { it.toSummary(filter.type, names[filter.type].orEmpty()) }
+            .filterNot { filter.sort == CatalogSort.NEWEST && it.releaseStatus(today) == ReleaseStatus.UPCOMING }
+        return Page(items, dto.page,
             dto.totalPages.coerceAtMost(MAX_TMDB_PAGES), dto.totalResults?.takeIf { it >= 0 })
     }
 
@@ -547,8 +569,13 @@ class TmdbCatalogProvider(
             val b = right?.getOrNull()
             if (a == null && b == null)
                 throw (left?.exceptionOrNull() ?: right?.exceptionOrNull() ?: CatalogException(CatalogError.Timeout))
-            if (a == null) return@supervisorScope b!!
-            if (b == null) return@supervisorScope a
+            val leftError = if (left == null) CatalogError.Timeout else (left.exceptionOrNull() as? CatalogException)?.error
+            val rightError = if (right == null) CatalogError.Timeout else (right.exceptionOrNull() as? CatalogException)?.error
+            if (a == null) return@supervisorScope b!!.copy(totalResults = null,
+                partialError = leftError ?: b.partialError)
+            // A successful null means the filter is unsupported by KP, not a failed source.
+            if (b == null) return@supervisorScope if (rightError == null) a else
+                a.copy(totalResults = null, partialError = rightError)
 
             // TMDB remains the canonical visible ID when both entries match; source rank is
             // interleaved independently of identity. Never sum provider totals (they overlap).
@@ -561,13 +588,9 @@ class TmdbCatalogProvider(
                     second.getOrNull(i)?.let { byId[it.id] }?.let(::add)
                 }
             }.distinctBy { it.id }
-            val sorted = when (sort) {
-                CatalogSort.RATING -> ordered.sortedByDescending { it.rating?.value ?: 0.0 }
-                CatalogSort.NEWEST -> ordered.sortedWith(compareByDescending<MediaSummary> { it.year ?: Int.MIN_VALUE }
-                    .thenByDescending { it.releaseDate ?: LocalDate.MIN })
-                else -> ordered
-            }
-            Page(sorted, page, maxOf(a.totalPages, b.totalPages))
+            val sorted = sortMixed(ordered, sort)
+            Page(sorted, page, maxOf(a.totalPages, b.totalPages),
+                partialError = a.partialError ?: b.partialError ?: a.refreshError ?: b.refreshError)
         } finally {
             primary.cancel()
             secondary.cancel()
@@ -697,7 +720,10 @@ class TmdbCatalogProvider(
      * shown, never failed over to a mirror. The credential goes only to the tried API host; image hosts
      * are never used here.
      */
-    private suspend fun <T> getWithFailover(path: String, strategy: DeserializationStrategy<T>, params: HttpUrl.Builder.() -> Unit = {}): T {
+    private suspend fun <T> getWithFailover(path: String, strategy: DeserializationStrategy<T>, params: HttpUrl.Builder.() -> Unit = {}): T =
+        cooldown.run { getWithFailoverUnchecked(path, strategy, params) }
+
+    private suspend fun <T> getWithFailoverUnchecked(path: String, strategy: DeserializationStrategy<T>, params: HttpUrl.Builder.() -> Unit): T {
         if (config.credential.isBlank()) throw CatalogException(CatalogError.NotConfigured)
         val elapsed = { TimeUnit.NANOSECONDS.toMillis(System.nanoTime()) }
         var last: CatalogException? = null
@@ -746,6 +772,8 @@ class TmdbCatalogProvider(
                 when (val code = response.code) {
                     in 200..299 -> Unit
                     401 -> throw CatalogException(CatalogError.Unauthorized)
+                    // A 403 can be a regional/mirror denial: allow AUTO to try another host.
+                    403 -> throw CatalogException(CatalogError.HttpError(403))
                     404 -> throw CatalogException(CatalogError.NotFound)
                     429 -> throw CatalogException(CatalogError.RateLimited(response.header("Retry-After")?.toLongOrNull()))
                     else -> throw CatalogException(CatalogError.HttpError(code))

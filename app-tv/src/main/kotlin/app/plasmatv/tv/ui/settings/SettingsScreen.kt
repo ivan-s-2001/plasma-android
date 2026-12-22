@@ -86,6 +86,7 @@ internal fun entryTarget(section: Section, enginePage: Boolean, serverParams: Bo
 
 /** Section names other screens may open (route [app.plasmatv.tv.ui.navigation.SettingsAt]). */
 object SettingsSection {
+    const val CATALOG = "CATALOG"
     const val PLAYBACK = "PLAYBACK"
     const val SEARCH = "SEARCH"
     const val REMOTE = "REMOTE"

@@ -88,7 +88,8 @@ private sealed interface ProfilePage {
 /** Owns profile routes while the background shell retains its navigation and focus on cancel. */
 @Composable
 internal fun ProfileScreen(container: AppContainer, root: Boolean, manage: Boolean = false,
-                           restored: Boolean = false, direct: Profile? = null, add: Boolean = false, onCancel: () -> Unit, onSelected: () -> Unit) {
+                           restored: Boolean = false, direct: Profile? = null, add: Boolean = false,
+                           onboardingProgress: Pair<Int, Int> = 3 to 4, onCancel: () -> Unit, onSelected: () -> Unit) {
     val copy = rememberProfileText()
     val observedProfiles by container.profiles.profiles.collectAsState(initial = null)
     val profiles = observedProfiles
@@ -145,7 +146,7 @@ internal fun ProfileScreen(container: AppContainer, root: Boolean, manage: Boole
         when (val current = page) {
             ProfilePage.Picker, ProfilePage.Manage -> ProfilePicker(
                 profiles, lastFocus ?: startup.last, startup.last,
-                managing = current == ProfilePage.Manage, restored = restored,
+                managing = current == ProfilePage.Manage, restored = restored, onboardingProgress = onboardingProgress,
                 onChoose = ::open, onAdd = { page = ProfilePage.Edit(null, current == ProfilePage.Manage) },
                 onSecondary = when {
                     current == ProfilePage.Manage -> ::back
@@ -208,7 +209,8 @@ private fun DrawScope.spot(center: Offset, rx: Float, ry: Float, fade: Float, co
 
 @Composable
 private fun ProfilePicker(profiles: List<Profile>, focus: ProfileId?, last: ProfileId?, managing: Boolean,
-                          restored: Boolean, onChoose: (Profile) -> Unit, onAdd: () -> Unit, onSecondary: () -> Unit) {
+                          restored: Boolean, onboardingProgress: Pair<Int, Int>,
+                          onChoose: (Profile) -> Unit, onAdd: () -> Unit, onSecondary: () -> Unit) {
     val copy = rememberProfileText()
     val default = profiles.firstOrNull { it.id == focus } ?: profiles.firstOrNull()
     val entry = remember { FocusRequester() }
@@ -220,8 +222,8 @@ private fun ProfilePicker(profiles: List<Profile>, focus: ProfileId?, last: Prof
         if (!runCatching { entry.requestFocus() }.getOrDefault(false)) secondary.requestFocus()
     }
     if (restored) {
-        // Step 3 of 4 of the first start (8.13, mockup onb-2c-who).
-        OnboardingScaffold(3, 4, copy(R.string.profile_picker_title),
+        // The same picker works for both optional sync and interrupted local setup.
+        OnboardingScaffold(onboardingProgress.first, onboardingProgress.second, copy(R.string.profile_picker_title),
             copy.count(R.plurals.profile_onb_profiles_found, profiles.size),
             footer = { BackButton(onSecondary, enabled = true, Modifier.focusRequester(secondary)) }) {
             // The side inset keeps the enlarged first tile inside the clip; the offset puts it back on the margin.

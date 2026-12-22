@@ -13,6 +13,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 internal fun tmdbImagePath(value: String?): String? {
     if (value == null) return null
     val url = value.toHttpUrlOrNull() ?: return value
+    // A verified KP poster may complete a merged TMDB card. Keep its public
+    // HTTPS image on its own host instead of turning it into a TMDB proxy path.
+    if (url.isKinopoiskImage()) return url.newBuilder().query(null).fragment(null).build().toString()
     val tail = url.encodedPath.substringAfterLast("/t/p/", "")
     if (tail.contains('/')) return "/" + tail.substringAfter('/')
     // Custom bases may use any prefix; Plasma appends a size and a single filename.
@@ -21,6 +24,9 @@ internal fun tmdbImagePath(value: String?): String? {
 }
 
 private val tmdbSizes = setOf("w342", "w1280", "w300", "w500")
+
+private fun HttpUrl.isKinopoiskImage() = isHttps && username.isEmpty() && password.isEmpty() &&
+    host in setOf("kinopoiskapiunofficial.tech", "st.kp.yandex.net", "avatars.mds.yandex.net", "images.kinopoisk.ru")
 
 internal fun tmdbImageCandidates(s: AppSettings): List<HttpUrl> = tmdbConfigFrom(s, "").imageCandidates
 
@@ -38,6 +44,7 @@ internal val AppSettings.tmdbImageBase: String?
 
 internal fun tmdbImageUrl(value: String?, imageBase: String?, size: String): String? {
     val path = tmdbImagePath(value) ?: return null
+    if (path.toHttpUrlOrNull()?.isKinopoiskImage() == true) return path
     if (imageBase == null) return null
     val base = imageBase.toHttpUrlOrNull()?.takeIf { it.isHttps }?.toString() ?: TmdbConfig.DEFAULT_IMAGE.toString()
     return base.trimEnd('/') + "/" + size + path

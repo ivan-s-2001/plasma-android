@@ -202,4 +202,8 @@
     <string name="title_menu_reset_watch_title">Сбросить просмотр «%1$s»?</string>
     <string name="title_menu_reset_watch_body">Позиции и отметки всех серий будут удалены на всех устройствах. Вернуть их нельзя.</string>
     <string name="title_menu_reset_error">Не удалось сбросить просмотр. Повторите попытку.</string>
+    <string name="profile_onb_default_name">Мой профиль</string>
+    <string name="profile_onb_quick_hint">Можно оставить имя по умолчанию. Качество подберётся автоматически; всё остальное — в настройках.</string>
+    <string name="profile_onb_restore_action">Восстановить данные</string>
+    <string name="profile_onb_resume_hint">Ваши профили и настройки уже сохранены на этом устройстве.</string>
 </resources>

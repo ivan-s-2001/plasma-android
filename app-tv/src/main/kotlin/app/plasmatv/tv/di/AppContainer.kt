@@ -170,7 +170,8 @@ class AppContainer(context: Context) {
 
     val currentProfile = CurrentProfile(initial = null, beforeChange = ::cancelProfileWork)
     val profiles = ProfileRepository(database, currentProfile)
-    val favorites = app.plasmatv.tv.data.FavoritesRepository(context, currentProfile, database)
+    val mediaIdentity = app.plasmatv.tv.data.MediaIdentityRepository(database)
+    val favorites = app.plasmatv.tv.data.FavoritesRepository(context, currentProfile, database, mediaIdentity, ::configuredCatalogNamespaces)
     val settings = SettingsRepository(context, SecretStore(), ioDispatcher, currentProfile, database,
         serviceManifests = serviceManifests.snapshot.map { it?.manifest }.onStart { serviceManifests.awaitLocal() },
         builtinSearchServers = ::builtinSearchServers)
@@ -223,7 +224,7 @@ class AppContainer(context: Context) {
     val tmdbCredentials = TmdbCredentials(app.plasmatv.tv.BuildConfig.TMDB_APP_KEY)
     val torrServerDiscovery = app.plasmatv.tv.data.TorrServerDiscovery(context)
     /** Local watch history + sync journal. Room opens lazily on first query, off the main thread. */
-    val history = WatchHistory(database, ioDispatcher, current = currentProfile)
+    val history = WatchHistory(database, ioDispatcher, current = currentProfile, identity = mediaIdentity, configuredNamespaces = ::configuredCatalogNamespaces)
     /** One observer per profile session, with an empty initial value on every switch. */
     val watchStates get() = profileWork().watchStates
 
@@ -395,7 +396,7 @@ class AppContainer(context: Context) {
                         loadDescription = { media ->
                             withContext(BackgroundCatalogLoad) { catalog(cfgSettings).details(media).summary }
                         },
-                    ).observe(scopedHistory.observeContinue(), favorites.entriesFor(id), scopedHistory.observeAll()) { update ->
+                    ).observe(scopedHistory.observeContinue(), favorites.entriesFor(id), scopedHistory.observeAll(), mediaIdentity::snapshot, { configuredCatalogNamespaces(cfgSettings) }) { update ->
                         publisher.publish(update.rows, proxy, update.news, update.preserve, update.descriptions, update.upcoming)
                     }
                 }
@@ -479,11 +480,62 @@ class AppContainer(context: Context) {
         return winner
     }
 
+    private fun configuredCatalogNamespaces(): kotlinx.coroutines.flow.Flow<Set<String>> =
+        settings.settings.map(::configuredCatalogNamespaces).distinctUntilChanged()
+
+    internal fun configuredCatalogNamespaces(s: AppSettings): Set<String> = buildSet {
+        if (tmdbCredentials.effective(s.tmdbKey).isNotBlank()) add(MediaId.TMDB)
+        if (s.kinopoiskKey.isNotBlank()) add(MediaId.KINOPOISK)
+    }
+
     fun selectedCatalog(s: AppSettings) = catalogs.selected(app.plasmatv.tv.data.CatalogAvailability.activeNamespace(
         tmdbCredentials.effective(s.tmdbKey).isNotBlank(), s.kinopoiskKey.isNotBlank()))
 
     suspend fun catalog() = catalog(settings.current())
     fun catalog(s: AppSettings) = catalogs.catalog(s, selectedCatalog(s).id)
+
+    /** Optional metadata fetched only after a detail screen has a base card. */
+    internal suspend fun enrichCatalogDetails(s: AppSettings, base: MediaDetails): MediaDetails {
+        val imdb = app.plasmatv.core.model.media.verifiedImdbId(base.imdbId ?: base.summary.externalImdbId)
+        if (imdb != null) recordCatalogIdentity { mediaIdentity.recordVerified(base.id, imdb) }
+        val tmdb = if (tmdbCredentials.effective(s.tmdbKey).isNotBlank())
+            catalogs.raw(MediaId.TMDB, s) as? TmdbCatalogProvider else null
+        val kp = if (s.kinopoiskKey.isNotBlank())
+            catalogs.raw(MediaId.KINOPOISK, s) as? app.plasmatv.providers.catalog.tmdb.KinopoiskHomeProvider else null
+        val result = app.plasmatv.providers.catalog.tmdb.CatalogDetailEnrichment(tmdb, kp).enrich(base)
+        result.verifiedCounterpart?.let { other ->
+            recordCatalogIdentity { mediaIdentity.recordVerifiedPair(base.id, imdb, other.id, other.externalImdbId) }
+        }
+        return result.details
+    }
+
+    private suspend fun recordCatalogIdentity(write: suspend () -> Unit) {
+        try { write() } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+    }
+
+    /** Previously verified equivalent movie only. Never copy a foreign episode
+     * plan onto the original source or replace the saved namespace. */
+    internal suspend fun fallbackCatalogDetails(s: AppSettings, id: MediaId): MediaDetails? {
+        if (id.type != app.plasmatv.core.model.media.MediaType.MOVIE) return null
+        return kotlinx.coroutines.withTimeoutOrNull(4_000L) {
+            try {
+                val index = mediaIdentity.snapshot()
+                val alternate = index.aliases(id).singleOrNull { it.namespace != id.namespace } ?: return@withTimeoutOrNull null
+                val imdb = index.observations[id.key]?.singleOrNull() ?: return@withTimeoutOrNull null
+                val details = catalog(s).details(alternate)
+                if (details.id != alternate || app.plasmatv.core.model.media.verifiedImdbId(details.imdbId) != imdb)
+                    return@withTimeoutOrNull null
+                details.copy(summary = details.summary.copy(id = id, searchAliases = emptySet()),
+                    seasons = emptyList(), lastAiredEpisode = null, collection = null)
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+        }
+    }
+
+    internal suspend fun detailsWithFallback(id: MediaId): MediaDetails {
+        val s = settings.current()
+        return try { catalog(s).details(id) }
+        catch (e: CatalogException) { fallbackCatalogDetails(s, id) ?: throw e }
+    }
     fun catalogConfiguration(s: AppSettings) = "${selectedCatalog(s).id}/${s.language}/${s.tmdbSources}/${s.serviceManifest?.issued}" to (tmdbCredentials.effective(s.tmdbKey) + "\u0000" + s.kinopoiskKey)
 
     /** Single reset point for all catalog/language-dependent caches on catalog configuration change. */

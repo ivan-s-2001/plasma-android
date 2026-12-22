@@ -2,6 +2,7 @@ package app.plasmatv.tv.data.history
 
 import app.plasmatv.core.model.media.EpisodeRef
 import app.plasmatv.core.model.media.MediaId
+import app.plasmatv.core.model.media.MediaIdentityIndex
 import app.plasmatv.core.model.media.MediaType
 import app.plasmatv.design.EpisodeNumber
 import app.plasmatv.design.WatchState
@@ -61,15 +62,20 @@ object WatchStates {
     }
 
     /** One entry per movie/series, newest first. */
-    fun history(progress: List<ProgressEntity>, watched: List<WatchedEntity>): List<HistoryEntry> {
+    fun history(progress: List<ProgressEntity>, watched: List<WatchedEntity>, ids: MediaIdentityIndex = MediaIdentityIndex(),
+        configured: Set<String> = setOf(MediaId.TMDB, MediaId.KINOPOISK)): List<HistoryEntry> {
         val states = of(progress, watched)
-        return progress.groupBy { row -> parseEpisodeKey(row.entityKey)?.series?.key ?: row.entityKey }
-            .mapNotNull { (mediaKey, rows) ->
-                val media = MediaId.parse(mediaKey) ?: return@mapNotNull null
+        return progress.groupBy { row -> mediaOf(row)?.let(ids::canonical) }
+            .mapNotNull { (_, rows) ->
                 val latest = rows.maxBy { it.updatedAtMs }
-                val episode = parseEpisodeKey(latest.entityKey)
-                HistoryEntry(media, episode, latest.updatedAtMs, states[latest.entityKey] ?: WatchState.None,
-                    rows.firstNotNullOfOrNull { it.title })
+                val media = mediaOf(latest) ?: return@mapNotNull null
+                val navigation = ids.navigation(media, configured)
+                val episode = parseEpisodeKey(latest.entityKey).takeIf { media == navigation }
+                val state = states[latest.entityKey] ?: WatchState.None
+                // Another configured provider can open the same series title, but its episode
+                // ordinal is not independently verified. Do not synthesize an episode reference.
+                val safeState = if (navigation != media && state is WatchState.InProgress) state.copy(episode = null) else state
+                HistoryEntry(navigation, episode, latest.updatedAtMs, safeState, rows.firstNotNullOfOrNull { it.title })
             }
             .sortedByDescending { it.updatedAtMs }
     }
@@ -79,13 +85,16 @@ object WatchStates {
      * серия» in «Продолжить просмотр». A series whose latest viewing is unfinished is a plain continue
      * entry; an unmapped series file has no episode number to continue from.
      */
-    fun upNextSeeds(progress: List<ProgressEntity>, watched: List<WatchedEntity> = emptyList()): List<UpNextSeed> {
+    fun upNextSeeds(progress: List<ProgressEntity>, watched: List<WatchedEntity> = emptyList(),
+        ids: MediaIdentityIndex = MediaIdentityIndex(),
+        configured: Set<String> = setOf(MediaId.TMDB, MediaId.KINOPOISK)): List<UpNextSeed> {
         val marks = watched.associateBy { it.entityKey }
-        return progress.groupBy { parseEpisodeKey(it.entityKey)?.series?.key ?: it.entityKey }
-            .mapNotNull { (key, rows) ->
-                val series = MediaId.parse(key)?.takeIf { it.type == MediaType.SERIES } ?: return@mapNotNull null
+        return progress.groupBy { mediaOf(it)?.let(ids::canonical) }
+            .mapNotNull { (_, rows) ->
                 val latest = rows.maxBy { it.updatedAtMs }
                 val episode = parseEpisodeKey(latest.entityKey) ?: return@mapNotNull null
+                val series = episode.series
+                if (ids.navigation(series, configured) != series) return@mapNotNull null
                 val mark = marks[latest.entityKey]
                 val manuallyFinished = markedWatched(latest, mark)
                 if (!latest.finished && !manuallyFinished) return@mapNotNull null
@@ -125,6 +134,9 @@ object WatchStates {
             else -> WatchState.None
         }
     }
+
+    private fun mediaOf(row: ProgressEntity): MediaId? =
+        parseEpisodeKey(row.entityKey)?.series ?: MediaId.parse(row.entityKey)
 
     private fun isSeries(key: String) = MediaId.parse(key)?.type == MediaType.SERIES
 }

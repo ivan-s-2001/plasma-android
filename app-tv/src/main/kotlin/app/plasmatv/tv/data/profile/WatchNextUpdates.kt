@@ -54,6 +54,8 @@ internal class WatchNextUpdates(
         rows: Flow<List<ContinueEntry>>,
         favorites: Flow<List<FavoriteEntry>>,
         history: Flow<Pair<List<ProgressEntity>, List<WatchedEntity>>>,
+        identities: suspend () -> app.plasmatv.core.model.media.MediaIdentityIndex = { app.plasmatv.core.model.media.MediaIdentityIndex() },
+        configured: () -> Set<String> = { setOf(MediaId.TMDB, MediaId.KINOPOISK) },
         publish: suspend (Publication) -> Unit,
     ): Unit = coroutineScope {
         val continues = rows.shareIn(this, SharingStarted.Eagerly, replay = 1)
@@ -66,7 +68,7 @@ internal class WatchNextUpdates(
 
         val snapshots = history.shareIn(this, SharingStarted.Eagerly, replay = 1)
         val seeds = snapshots.map { (progress, marks) ->
-            WatchStates.upNextSeeds(progress.take(200), marks).take(10)
+            WatchStates.upNextSeeds(progress.take(200), marks, identities(), configured()).take(10)
         }.distinctUntilChanged()
         val airingIds = combine(series, seeds) { favorites, upcoming ->
             favorites + upcoming.map { it.series }
@@ -121,14 +123,15 @@ internal class WatchNextUpdates(
         }
         val airingsByDate = combine(airing, date, ::Pair)
         combine(continues, series, snapshots, airingsByDate, descriptions) { rows, favorites, (progress, watched), (airing, date), descriptions ->
-            val continuing = rows.mapTo(HashSet()) { it.media }
+            val ids = identities()
+            val continuing = rows.mapTo(HashSet()) { ids.canonical(it.media) }
             val states = WatchStates.of(progress, watched)
-            val upcoming = WatchStates.upNextSeeds(progress.take(200), watched).take(10).mapNotNull { seed ->
+            val upcoming = WatchStates.upNextSeeds(progress.take(200), watched, ids, configured()).take(10).mapNotNull { seed ->
                 airing[seed.series]?.let { details ->
                     upNextOf(seed, details, states, date)?.let { it to details.summary }
                 }
             }
-            val candidates = favorites.filter { it !in continuing }
+            val candidates = favorites.filter { ids.canonical(it) !in continuing }
             val news = candidates.mapNotNull { id ->
                 airing[id]?.let { newEpisodeOf(it.summary, it.lastAired, states, date) }
             }.sortedByDescending { it.episode.airDate }

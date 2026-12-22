@@ -17,6 +17,7 @@ import app.plasmatv.core.model.media.MediaType
 import app.plasmatv.core.model.media.Page
 import app.plasmatv.core.model.media.Subgenre
 import app.plasmatv.core.model.media.isTransient
+import app.plasmatv.core.model.media.mergeSearchResults
 import app.plasmatv.core.network.NetworkCounters
 import app.plasmatv.core.network.NetworkCounters.Operation
 import app.plasmatv.core.network.NetworkCounters.Outcome
@@ -357,8 +358,21 @@ class CachingCatalogProvider(
         signal?.trigger?.let { it.value = it.value + 1 }
     }
 
-    private fun isFresh(entry: Entry, ttlMs: Long?): Boolean =
-        !entry.stale && (ttlMs == null || nowMs() - entry.updatedAtMs < ttlMs)
+    private fun isFresh(entry: Entry, ttlMs: Long?): Boolean {
+        val partial = (entry.value as? Page<*>)?.partialError != null
+        val effective = if (partial) minOf(ttlMs ?: PARTIAL_LIST_TTL_MS, PARTIAL_LIST_TTL_MS) else ttlMs
+        return !entry.stale && (effective == null || nowMs() - entry.updatedAtMs < effective)
+    }
+
+    /** Keep last usable cards when a source fails mid-refresh; do not retain an ever-growing page. */
+    @Suppress("UNCHECKED_CAST")
+    private fun preservePartial(previous: Any?, current: Any): Any {
+        if (previous !is Page<*> || current !is Page<*> || current.partialError == null) return current
+        val old = previous as Page<MediaSummary>
+        val new = current as Page<MediaSummary>
+        return new.copy(items = mergeSearchResults(new.items, old.items).take(maxOf(old.items.size, new.items.size)),
+            totalPages = maxOf(old.totalPages, new.totalPages), totalResults = null)
+    }
 
     private fun acquirePendingLocked(
         key: Key,
@@ -375,8 +389,9 @@ class CachingCatalogProvider(
             lateinit var created: Pending
             created = Pending(scope.async<Any>(start = CoroutineStart.LAZY) {
                 try {
-                    val result = load(created)
+                    val loaded = load(created)
                     ensureActive()
+                    val result = preservePartial(previousEntry?.value, loaded)
                     val publish = synchronized(lock) {
                         if (generation == currentGen) {
                             val at = nowMs()
@@ -502,7 +517,7 @@ class CachingCatalogProvider(
                                     snapshot.pending.completionState as CatalogEntryState<T>?
                                         ?: CatalogEntryState(value = result, updatedAtMs = entries[key]?.updatedAtMs ?: nowMs(), refreshing = false)
                                 }
-                                if (result is Page<*> && result.refreshError != null) outcome = Outcome.STALE
+                                if (result is Page<*> && (result.refreshError != null || result.partialError != null)) outcome = Outcome.STALE
                                 counters.record(operation, outcome, startedNs)
                                 emit(TaggedEmission(snapshot.generation, state))
                                 completed = true
@@ -626,7 +641,7 @@ class CachingCatalogProvider(
             }
             try {
                 (pending.deferred.await() as T).also {
-                    if (it is Page<*> && it.refreshError != null) outcome = Outcome.STALE
+                    if (it is Page<*> && (it.refreshError != null || it.partialError != null)) outcome = Outcome.STALE
                 }
             } catch (failure: CatalogException) {
                 if (previous == null || fallback == null) throw failure
@@ -651,6 +666,7 @@ class CachingCatalogProvider(
 
     companion object {
         const val LIST_TTL_MS = 60L * 60 * 1000
+        const val PARTIAL_LIST_TTL_MS = 30_000L
         /** Details with credits and recommendations are tens of KB; 300 entries stay within a few MB. */
         const val MAX_ENTRIES = 300
         /** OkHttp default maxRequestsPerHost is 5; cap background loads to 2 so first-screen requests keep >= 3 slots. */

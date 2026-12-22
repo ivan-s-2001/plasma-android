@@ -52,6 +52,8 @@ data class Page<T>(
     val totalPages: Int,
     val totalResults: Int? = null,
     val refreshError: CatalogError? = null,
+    /** Some sources failed; the successful page remains a committed result, but with short freshness. */
+    val partialError: CatalogError? = null,
 ) {
     val hasMore: Boolean get() = page < totalPages
 }

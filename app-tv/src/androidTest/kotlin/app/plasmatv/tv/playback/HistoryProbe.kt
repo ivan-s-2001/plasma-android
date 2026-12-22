@@ -78,6 +78,7 @@ class HistoryProbe : Instrumentation() {
         try {
             val report = when (args.getString("phase")) {
                 "journal" -> journal()
+                "identity" -> identity()
                 "removal" -> removal()
                 "series-reset" -> seriesReset()
                 "continue-ui" -> continueUi()
@@ -106,6 +107,81 @@ class HistoryProbe : Instrumentation() {
 
     private fun update(v: Viewing, file: Int, pos: Long, dur: Long, session: String, seq: Long, gen: Int = 0, ended: Boolean = false) =
         ProgressUpdate(v, SourceKey.torrent(hash, TorrentFileId(file)), "f$file.mkv", "Probe", pos, dur, ended, gen, session, seq)
+
+    /** Real Room entry point: legacy raw keys survive, verified reads unify and ambiguity restores isolation. */
+    private fun identity(): String = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(targetContext, HistoryDatabase::class.java).build()
+        try {
+            var now = 100_000L
+            val history = WatchHistory(db, Dispatchers.IO, clock = { now })
+            val kp = MediaId(MediaId.KINOPOISK, MediaType.MOVIE, "999999005")
+            val source = SourceKey.torrent(hash, TorrentFileId(1))
+            val other = SourceKey.torrent(hash, TorrentFileId(2))
+            history.record(update(kp, 1, 100_000, 300_000, "kp", 1))
+            check(history.resume(Viewing.Movie(movie), source) == ResumeDecision.FromStart(0))
+            val identity = app.plasmatv.tv.data.MediaIdentityRepository(db)
+            val probeProfile = app.plasmatv.core.model.profile.ProfileId.new()
+            val profile = app.plasmatv.tv.data.profile.CurrentProfile(probeProfile)
+            val favorites = app.plasmatv.tv.data.FavoritesRepository(targetContext, profile, db, identity)
+            fun card(id: MediaId) = MediaSummary(id, "Probe", null, 2024, null, emptyList(), null, Artwork(null, null))
+            try {
+                favorites.toggle(card(movie))
+                favorites.toggle(card(kp))
+                check(favorites.entries.first().size == 2)
+                identity.recordVerifiedPair(movie, "tt1234567", kp, "tt1234567")
+                check(favorites.entries.first().size == 1)
+                check(favorites.memberKeys.first() == setOf(movie.key, kp.key))
+                favorites.toggle(card(kp))
+                check(favorites.entries.first().isEmpty())
+                favorites.toggle(card(movie))
+                check(favorites.find(kp)?.id == movie)
+            } finally { favorites.removeLocalProfile(probeProfile) }
+            // Re-create the repository/history as after opening the app again.
+            val reopened = WatchHistory(db, Dispatchers.IO, clock = { now })
+            check(reopened.resume(Viewing.Movie(movie), source) == ResumeDecision.Continue(95_000, 0))
+            check(reopened.resume(Viewing.Movie(movie), other) == ResumeDecision.Offer(95_000, 300_000, 0))
+            check(reopened.latestFor(movie)?.media == movie)
+            check(reopened.latestFor(kp)?.media == kp)
+            now += 1
+            reopened.record(update(movie, 2, 120_000, 300_000, "tmdb", 1))
+            check(reopened.observeHistory().first().size == 1)
+            check(reopened.observeContinue().first().single().positionMs == 120_000L)
+            check(db.dao().progressOf(movie.key).size == 1 && db.dao().progressOf(kp.key).size == 1)
+            now += 1
+            val mark = reopened.setWatched(kp.key, true)
+            check(reopened.observeWatchStates().first()[movie.key] is app.plasmatv.design.WatchState.Watched)
+            check(reopened.observeContinue().first().isEmpty())
+            reopened.undoWatched(mark)
+            check(reopened.observeContinue().first().size == 1)
+            val kpOnly = WatchHistory(db, Dispatchers.IO, clock = { now }, configuredNamespaces = {
+                kotlinx.coroutines.flow.flowOf(setOf(MediaId.KINOPOISK))
+            })
+            check(kpOnly.observeHistory().first().single().media == kp)
+
+            // A second ID in one namespace makes this group ambiguous. No rows were removed.
+            identity.recordVerified(kp.copy(value = "999999006"), "tt1234567")
+            check(reopened.observeHistory().first().size == 2)
+            check(reopened.resume(Viewing.Movie(movie), source) is ResumeDecision.Offer)
+            val kpSeries = MediaId(MediaId.KINOPOISK, MediaType.SERIES, "999999007")
+            identity.recordVerifiedPair(series, "tt7654321", kpSeries, "tt7654321")
+            val kpEpisode = EpisodeRef(kpSeries, 1, 1)
+            val tmdbEpisode = EpisodeRef(series, 1, 1)
+            now += 1
+            reopened.record(update(Viewing.Episode(kpEpisode), 1, 100_000, 300_000, "kp-series", 1))
+            check(reopened.resume(Viewing.Episode(tmdbEpisode), source) == ResumeDecision.Continue(95_000, 0))
+            check(reopened.resume(Viewing.Episode(tmdbEpisode), other) == ResumeDecision.FromStart(0))
+            now += 1
+            reopened.setWatched(episodeKey(kpEpisode), true)
+            check(reopened.observeWatchedEpisodes(series).first().isEmpty())
+            now += 1
+            reopened.record(update(Viewing.Episode(tmdbEpisode), 2, 120_000, 300_000, "tmdb-series", 1))
+            check(reopened.observeHistory().first().count { it.media.type == MediaType.SERIES } == 1)
+            val fallback = kpOnly.observeHistory().first().single { it.media.type == MediaType.SERIES }
+            check(fallback.media == kpSeries && fallback.episode == null)
+            check(kpOnly.observeContinue().first().none { it.media.type == MediaType.SERIES })
+            "identity ok"
+        } finally { db.close() }
+    }
 
     private fun removal(): String = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(targetContext, HistoryDatabase::class.java).build()

@@ -193,4 +193,7 @@
     <string name="cinema_file_prefix">File prefix</string>
     <string name="cinema_preloaded">Preloaded</string>
     <string name="cinema_health">%1$s\n↓ %2$s Mbps   ·   Video ≈ %3$s Mbps\nAhead %4$s   ·   Depletion ≈ %5$s\nPeers %6$s   ·   %15$s %7$s MiB\nMedia3 %8$d / %9$d MiB\nStalls %10$d   ·   Total %11$s\nLast recovery %12$d ms\nStartup %13$s ms   ·   Dropped frames %14$d</string>
+    <string name="player_err_title_stall">Playback has stalled</string>
+    <string name="player_err_msg_stall">The stream could not be restored. Try again or choose another release.</string>
+    <string name="player_err_details_stall">Playback and buffering stopped progressing; reconnection was attempted.</string>
 </resources>

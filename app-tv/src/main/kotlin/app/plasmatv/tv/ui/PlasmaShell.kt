@@ -31,6 +31,7 @@ import app.plasmatv.design.Screensaver
 import app.plasmatv.design.Toast
 import app.plasmatv.tv.ui.components.*
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import app.plasmatv.design.NavRail
 import app.plasmatv.design.PlasmaMotion
@@ -105,6 +106,7 @@ fun PlasmaShell(container: AppContainer, settings: AppSettings?, idle: IdleTimer
     val activeProfile = profiles.firstOrNull { it.id == activeId }
     var picker by remember { mutableStateOf(false) }
     val openSettings = { nav.open(Settings) }
+    val openCatalogSettings = { nav.open(SettingsAt(SettingsSection.CATALOG)) }
     val goBack: () -> Unit = { if (nav.exitsApp) activity?.finish() else nav.back() }
     val watchStates by container.watchStates.collectAsState()
     // Deep link (docs/25-navigation.md): only a title card opens. Back from it leads to Главная,
@@ -118,15 +120,15 @@ fun PlasmaShell(container: AppContainer, settings: AppSettings?, idle: IdleTimer
         }
         onLinkHandled(request)
     }
-    val favoriteKeys by remember(container) { container.favorites.items.map { list -> list.mapTo(HashSet()) { it.id.key } } }
+    val favoriteKeys by remember(container) { container.favorites.memberKeys }
         .collectAsState(initial = emptySet())
     val toggleFavorite: (app.plasmatv.core.model.media.MediaSummary) -> Unit = { item -> scope.launch {
         try { container.favorites.toggle(item) }
         catch (e: kotlinx.coroutines.CancellationException) { throw e }
         catch (_: Exception) { bookmarkError = true }
     } }
-    val seriesWithViewing by remember(container) { container.history.observeAll().map { (progress, marks) ->
-        app.plasmatv.tv.data.history.WatchStates.seriesWithViewing(progress, marks)
+    val seriesWithViewing by remember(container) { container.history.observeAll().combine(container.mediaIdentity.identities) { (progress, marks), ids ->
+        app.plasmatv.tv.data.history.WatchStates.seriesWithViewing(progress, marks).flatMap { ids.aliases(it) }.toSet()
     }.distinctUntilChanged() }.collectAsState(initial = emptySet())
     val markError = menuText(R.string.shell_mark_error)
     val resetError = menuText(R.string.title_menu_reset_error)
@@ -177,7 +179,7 @@ fun PlasmaShell(container: AppContainer, settings: AppSettings?, idle: IdleTimer
                     // Reload only when configuration changes, preserving rows on ordinary detail/back navigation.
                     val configuration = settings?.let(container::catalogConfiguration)
                     LaunchedEffect(vm, configuration) { configuration?.let(vm::configure) }
-                    HomeScreen(vm, { nav.open(Details(it)) }, openSettings,
+                    HomeScreen(vm, { nav.open(Details(it)) }, openCatalogSettings,
                         onContinue = { nav.open(Sources.resume(it, nav.top)) },
                         onUpNext = { ref -> nav.open(Sources.upNext(ref)) },
                         onCatalog = { nav.section(Catalog) }, onSearch = { nav.section(Search) })
@@ -195,26 +197,26 @@ fun PlasmaShell(container: AppContainer, settings: AppSettings?, idle: IdleTimer
                     val vm: CatalogBrowseViewModel = viewModel(factory = viewModelFactory { initializer { CatalogBrowseViewModel(container) } })
                     val configuration = settings?.let(container::catalogConfiguration)
                     LaunchedEffect(vm, configuration) { settings?.let(vm::configure) }
-                    CatalogScreen(vm, { nav.open(Details(it)) }, { nav.back() }, openSettings, settings)
+                    CatalogScreen(vm, { nav.open(Details(it)) }, { nav.back() }, openCatalogSettings, settings)
                 }
                 entry<Search> {
                     val vm: SearchViewModel = viewModel(factory = viewModelFactory { initializer { SearchViewModel(container) } })
                     val configuration = settings?.let(container::catalogConfiguration)
                     LaunchedEffect(vm, configuration) { settings?.let(vm::configure) }
-                    SearchScreen(vm, { nav.open(Details(it)) }, { nav.back() }, openSettings, active = top == Search,
+                    SearchScreen(vm, { nav.open(Details(it)) }, { nav.back() }, openCatalogSettings, active = top == Search,
                         remote = container.remoteServer, remoteEnabled = container.settings.remoteEnabled,
                         onRemoteSettings = { nav.open(SettingsAt(SettingsSection.REMOTE)) })
                 }
                 entry<Details> { route ->
-                    val favorites by container.favorites.items.collectAsState(initial = emptyList())
+                    val favorites by container.favorites.memberKeys.collectAsState(initial = emptySet())
                     val id = MediaId.parse(route.mediaKey) ?: return@entry
                     val vm: DetailsViewModel = viewModel(factory = viewModelFactory { initializer { DetailsViewModel(container, id) } })
-                    DetailsScreen(vm, goBack, { nav.open(Sources(id)) }, openSettings,
+                    DetailsScreen(vm, goBack, { nav.open(Sources(id)) }, openCatalogSettings,
                         onContinue = { nav.open(Sources.resume(id, route)) },
                         onRelated = { related -> nav.open(Details(related)) },
                         onEpisode = { ref -> nav.open(Sources(ref)) },
                         onWatch = { episode, fromStart, auto -> nav.open(Sources.watch(route, episode, fromStart, auto)) },
-                        isFavorite = favorites.any { it.id == id }, onFavorite = toggleFavorite)
+                        isFavorite = id.key in favorites, onFavorite = toggleFavorite)
                 }
                 entry<Sources> { route ->
                     val id = MediaId.parse(route.mediaKey) ?: return@entry

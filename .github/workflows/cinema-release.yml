@@ -53,11 +53,17 @@ jobs:
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
           ./gradlew --no-configuration-cache --max-workers=2 -PcinemaBuild="$GITHUB_RUN_NUMBER" \
-            :providers:catalog:tmdb:test :core:catalog:test :engine:torrserver:test \
+            :providers:catalog:tmdb:test :core:model:test :core:catalog:test :engine:torrserver:test \
             :app-tv:testDebugUnitTest --tests 'app.plasmatv.tv.data.update.*' --tests 'app.plasmatv.tv.playback.*' \
-            --tests 'app.plasmatv.tv.ui.files.*' --tests 'app.plasmatv.tv.data.home.*' --tests 'app.plasmatv.tv.data.CatalogChoiceTest' \
+            --tests 'app.plasmatv.tv.ui.files.*' --tests 'app.plasmatv.tv.data.home.*' --tests 'app.plasmatv.tv.data.CatalogChoiceTest' --tests 'app.plasmatv.tv.data.TmdbArtworkTest' \
             --tests 'app.plasmatv.tv.ui.home.*' --tests 'app.plasmatv.tv.ui.catalog.*' \
-            --tests 'app.plasmatv.tv.remote.settings.*' --tests 'app.plasmatv.tv.ui.navigation.DeepLinkTest' :app-tv:assembleRelease
+            --tests 'app.plasmatv.tv.remote.settings.*' --tests 'app.plasmatv.tv.ui.navigation.DeepLinkTest' \
+            --tests 'app.plasmatv.tv.data.history.*' --tests 'app.plasmatv.tv.data.catalog.*' \
+            --tests 'app.plasmatv.tv.data.profile.*' --tests 'app.plasmatv.tv.ui.profile.*' \
+            --tests 'app.plasmatv.tv.ui.details.*' --tests 'app.plasmatv.tv.data.recommendations.*' \
+            --tests '*Identity*' :app-tv:assembleRelease
+          python3 -m unittest discover -s tools/tests -p test_cinema_tv_metrics.py
+          python3 tools/check-release-smoke.py
       - uses: actions/upload-artifact@v4
         if: steps.plan.outputs.publish == 'yes'
         with:
@@ -116,6 +122,7 @@ jobs:
       - name: Sign and validate TV packages
         env:
           SIGN_PASS: ${{ secrets.CINEMA_SIGNING_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir signed
@@ -128,6 +135,21 @@ jobs:
             aapt2 dump badging "$apk" > "$RUNNER_TEMP/metadata"
             grep -F "package: name='app.plasmatv.cinema' versionCode='$GITHUB_RUN_NUMBER' versionName='2.0.$GITHUB_RUN_NUMBER'" "$RUNNER_TEMP/metadata"
           done
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[] | select(.draft==false and .prerelease==false)][0].tag_name // ""')
+          if [[ -n "$previous" ]]; then
+            # Verify the actual previously published package, not just the current signing vault.
+            mkdir "$RUNNER_TEMP/previous-release"
+            gh release download "$previous" -R "$GITHUB_REPOSITORY" -p Plasma-Cinema-universal.apk -D "$RUNNER_TEMP/previous-release"
+            previous_apk="$RUNNER_TEMP/previous-release/Plasma-Cinema-universal.apk"
+            cert_digest() { apksigner verify --print-certs "$1" | sed -nE 's/^.*certificate SHA-256 digest: ([[:xdigit:]]{64})$/\1/p' | sort -u; }
+            old_cert=$(cert_digest "$previous_apk")
+            new_cert=$(cert_digest signed/Plasma-Cinema-universal.apk)
+            [[ "$old_cert" =~ ^[0-9a-fA-F]{64}$ && "$old_cert" == "$new_cert" ]] || { echo "::error::Upgrade signing identity mismatch"; exit 1; }
+            previous_package=$(aapt2 dump badging "$previous_apk")
+            old_code=$(sed -n "s/^package: name='app.plasmatv.cinema' versionCode='\([0-9][0-9]*\)'.*/\1/p" <<< "$previous_package")
+            [[ "$old_code" =~ ^[0-9]+$ && "$GITHUB_RUN_NUMBER" -gt "$old_code" ]] || { echo "::error::Upgrade version did not increase"; exit 1; }
+            echo "Upgrade signing identity and increasing version verified against $previous"
+          fi
           cd signed
           sha256sum *.apk > SHA256SUMS
       - if: always()
@@ -145,5 +167,5 @@ jobs:
             --title "Plasma Cinema $tag" --latest --notes "Android TV 9+
           - Для первой установки выберите Plasma-Cinema-universal.apk.
           - Обновления доступны на телевизоре в настройках «О приложении».
-          - Для каталога укажите личный ключ TMDB.
+          - Каталог автоматически объединяет настроенные TMDB и Кинопоиск; ключи остаются на телевизоре.
           Исходники Cinema: https://github.com/$GITHUB_REPOSITORY/commit/$SOURCE"

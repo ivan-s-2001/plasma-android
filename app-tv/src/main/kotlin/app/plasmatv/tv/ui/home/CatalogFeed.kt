@@ -95,10 +95,10 @@ class CatalogFeed(
             val result = permits.withPermit { withContext(ReleaseWhenUnused) { src.load(section.id, page) } }
             // An answer of a source that has been replaced since is dropped, not stored and not shown.
             currentCoroutineContext().ensureActive()
-            if (page == 1 && result.refreshError == null) src.cache?.let { scope.launch { try { it.write(section.id, result) } catch (e: Exception) { if (e is CancellationException) throw e } } }
+            if (page == 1 && result.refreshError == null && result.partialError == null) src.cache?.let { scope.launch { try { it.write(section.id, result) } catch (e: Exception) { if (e is CancellationException) throw e } } }
             // A provider may ignore `page` (then every page is the first one): a page with nothing new is the end.
             // An expired copy proves nothing about the end: it stays a failed page with its retry, whatever cards it holds.
-            if (page > 1 && result.refreshError == null && !pager.hasNew(result.items)) Page(emptyList(), page, page) else result
+            if (page > 1 && result.refreshError == null && result.partialError == null && !pager.hasNew(result.items)) Page(emptyList(), page, page) else result
         }
 
         private fun observerOf(src: FeedSource): ((Int) -> Flow<CatalogEntryState<Page<MediaSummary>>>)? {
@@ -115,10 +115,10 @@ class CatalogFeed(
                                 permitHeld = false
                             }
                             val value = entry.value
-                            if (page == 1 && !entry.refreshing && value != null && entry.refreshError == null && value.refreshError == null) {
+                            if (page == 1 && !entry.refreshing && value != null && entry.refreshError == null && value.refreshError == null && value.partialError == null) {
                                 src.cache?.let { scope.launch { try { it.write(section.id, value) } catch (e: Exception) { if (e is CancellationException) throw e } } }
                             }
-                            val mapped = if (page > 1 && !entry.refreshing && value != null && entry.refreshError == null && value.refreshError == null && !pager.hasNew(value.items)) {
+                            val mapped = if (page > 1 && !entry.refreshing && value != null && entry.refreshError == null && value.refreshError == null && value.partialError == null && !pager.hasNew(value.items)) {
                                 entry.copy(value = Page(emptyList(), page, page))
                             } else entry
                             emit(mapped)

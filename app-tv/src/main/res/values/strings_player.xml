@@ -203,4 +203,7 @@
     <string name="cinema_file_prefix">От начала файла</string>
     <string name="cinema_preloaded">Предзагрузка</string>
     <string name="cinema_health">%1$s\n↓ %2$s Мбит/с   ·   Видео ≈ %3$s Мбит/с\nЗапас %4$s   ·   До остановки ≈ %5$s\nПиры %6$s   ·   %15$s %7$s МиБ\nMedia3 %8$d / %9$d МиБ\nОстановки %10$d   ·   Всего %11$s\nПоследнее восстановление %12$d мс\nСтарт %13$s мс   ·   Пропущено кадров %14$d</string>
+    <string name="player_err_title_stall">Просмотр не продвигается</string>
+    <string name="player_err_msg_stall">Не удалось восстановить поток. Повторите попытку или выберите другую раздачу.</string>
+    <string name="player_err_details_stall">Позиция и буфер не продвигаются; переподключение уже проверено.</string>
 </resources>

@@ -8,6 +8,10 @@ import kotlinx.coroutines.flow.flowOf
 
 import app.plasmatv.core.model.media.EpisodeRef
 import app.plasmatv.core.model.media.MediaId
+import app.plasmatv.core.model.media.MediaIdentityIndex
+import app.plasmatv.tv.data.MediaIdentityRepository
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import app.plasmatv.core.model.media.MediaType
 import app.plasmatv.core.model.source.InfoHash
 import app.plasmatv.core.model.torrent.TorrentFile
@@ -135,6 +139,8 @@ class WatchHistory(
     private val ioDispatcher: CoroutineDispatcher,
     private val clock: () -> Long = System::currentTimeMillis,
     private val current: CurrentProfile = CurrentProfile(),
+    private val identity: MediaIdentityRepository = MediaIdentityRepository(db),
+    private val configuredNamespaces: () -> Flow<Set<String>> = { flowOf(setOf(MediaId.TMDB, MediaId.KINOPOISK)) },
 ) {
     private val dao get() = db.dao()
     private val eventLog = RoomSyncEventLog(db)
@@ -145,7 +151,7 @@ class WatchHistory(
     internal val localChanges = userChanges.asSharedFlow()
 
     private suspend fun <T> userChange(media: MediaId?, profile: String, write: suspend () -> T): T {
-        val change = media?.let { UserChange(it, profile) } ?: return write()
+        val change = media?.let { UserChange(identity.snapshot().canonical(it), profile) } ?: return write()
         try {
             userChanges.emit(UserChangeEvent(change))
             return write()
@@ -158,7 +164,7 @@ class WatchHistory(
     /** Capture the history namespace at session creation; final position saves may outlive the UI. */
     internal fun forPlayback() = forProfile(current.requireId())
     internal fun forProfile(id: app.plasmatv.core.model.profile.ProfileId) =
-        WatchHistory(db, ioDispatcher, clock, CurrentProfile(id))
+        WatchHistory(db, ioDispatcher, clock, CurrentProfile(id), identity, configuredNamespaces)
 
     private fun <T> scoped(empty: T, observe: (String) -> Flow<T>): Flow<T> =
         current.id.flatMapLatest { id -> if (id == null) flowOf(empty) else observe(id.value) }
@@ -166,15 +172,19 @@ class WatchHistory(
 
     suspend fun resume(viewing: Viewing, source: SourceKey, fromStart: Boolean = false): ResumeDecision = withContext(ioDispatcher) {
         val profile = current.requireId().value
+        val ids = identity.snapshot()
+        suspend fun sameFor(key: String) = ids.aliasesForExactFile(key)
+            .mapNotNull { dao.progress(it, source.value, profile) }.maxByOrNull { it.updatedAtMs }
         // Progress recorded before the file was confirmed as an episode still resumes it.
-        val same = (dao.progress(viewing.key, source.value, profile)
-            ?: (viewing as? Viewing.Episode)?.let { dao.progress(Viewing.FileOnly(it.ref.series).key, source.value, profile)
-                ?: dao.progress(it.ref.series.key, source.value, profile) }
-            ?: (viewing as? Viewing.FileOnly)?.let { dao.progress(it.series.key, source.value, profile) })?.toSaved()
-        // Files of an unmapped series are different episodes: never offer one's position for another.
-        val other = if (viewing.comparableAcrossSources) dao.latestOtherSource(viewing.key, source.value, profile)?.toSaved() else null
+        val same = (sameFor(viewing.key)
+            ?: (viewing as? Viewing.Episode)?.let { sameFor(Viewing.FileOnly(it.ref.series).key)
+                ?: sameFor(it.ref.series.key) }
+            ?: (viewing as? Viewing.FileOnly)?.let { sameFor(it.series.key) })?.toSaved()
+        val other = if (viewing.comparableAcrossSources) ids.aliasesForEntity(viewing.key)
+            .mapNotNull { dao.latestOtherSource(it, source.value, profile) }.maxByOrNull { it.updatedAtMs }?.toSaved() else null
         if (fromStart) {
-            val generation = maxOf(same?.generation ?: 0, other?.generation ?: 0, dao.watched(viewing.key, profile)?.generation ?: 0)
+            val markGeneration = ids.aliasesForEntity(viewing.key).mapNotNull { dao.watched(it, profile)?.generation }.maxOrNull() ?: 0
+            val generation = maxOf(same?.generation ?: 0, other?.generation ?: 0, markGeneration)
             ResumeDecision.FromStart(generation + 1)
         } else ProgressPolicy.decide(same, other)
     }
@@ -228,7 +238,11 @@ class WatchHistory(
         val profile = current.requireId().value
         val media = parseEpisodeKey(entityKey)?.series ?: MediaId.parse(entityKey)
         userChange(media, profile) {
-            db.withTransaction { writeWatched(entityKey, watched, dao.watched(entityKey, profile), profile) }
+            db.withTransaction {
+                val previous = identity.snapshot().aliasesForEntity(entityKey).mapNotNull { dao.watched(it, profile) }
+                    .maxByOrNull { it.updatedAtMs }
+                writeWatched(entityKey, watched, previous, profile)
+            }
         }
     }
 
@@ -238,7 +252,9 @@ class WatchHistory(
         val media = parseEpisodeKey(mark.entityKey)?.series ?: MediaId.parse(mark.entityKey)
         userChange(media, mark.profileId) {
             db.withTransaction {
-                if (current.id.value?.value == mark.profileId && dao.watched(mark.entityKey, mark.profileId) == mark)
+                if (current.id.value?.value == mark.profileId &&
+                    identity.snapshot().aliasesForEntity(mark.entityKey).mapNotNull { dao.watched(it, mark.profileId) }
+                        .maxByOrNull { it.updatedAtMs } == mark)
                     writeWatched(mark.entityKey, false, mark, mark.profileId)
             }
         }
@@ -267,22 +283,34 @@ class WatchHistory(
      * newer manual «просмотрено» mark overrides it (7.3a, 11-decisions 2026-11-17).
      */
     fun observeContinue(limit: Int = 20): Flow<List<ContinueEntry>> =
-        observeAll().map { (rows, watched) -> continueEntries(rows.take(200), watched, limit) }.flowOn(ioDispatcher)
+        combine(observeAll(), identity.identities, configuredNamespaces()) { (rows, watched), ids, configured ->
+            continueEntries(rows.take(200), watched, limit, ids, configured)
+        }.flowOn(ioDispatcher)
 
     /** Series whose latest viewing is finished or manually marked, newest first (see [WatchStates.upNextSeeds]). */
     fun observeUpNext(limit: Int = 10): Flow<List<UpNextSeed>> =
-        observeAll().map { (rows, watched) -> WatchStates.upNextSeeds(rows.take(200), watched).take(limit) }.flowOn(ioDispatcher)
+        combine(observeAll(), identity.identities, configuredNamespaces()) { (rows, watched), ids, configured ->
+            WatchStates.upNextSeeds(rows.take(200), watched, ids, configured).take(limit)
+        }.flowOn(ioDispatcher)
 
     /** Everything the recommendations are built from, in one read. */
     fun observeAll(): Flow<Pair<List<ProgressEntity>, List<WatchedEntity>>> =
         scoped(emptyList<ProgressEntity>() to emptyList<WatchedEntity>()) { profile ->
-            db.invalidationTracker.createFlow("playback_progress", "watched").map {
+            val rows = db.invalidationTracker.createFlow("playback_progress", "watched").map {
                 db.withTransaction { dao.progressForProfile(profile) to dao.marksForProfile(profile) }
+            }
+            combine(rows, identity.identities, configuredNamespaces()) { (progress, marks), ids, configured ->
+                reconcileHistory(progress, marks, ids, configured)
             }
         }.flowOn(ioDispatcher)
 
     /** Latest viewing of a movie or of any episode of a series, finished or not. */
-    suspend fun latestFor(media: MediaId): ContinueEntry? = withContext(ioDispatcher) { dao.latestFor(media.key, current.requireId().value)?.let(::entryOf) }
+    suspend fun latestFor(media: MediaId): ContinueEntry? = withContext(ioDispatcher) {
+        val profile = current.requireId().value
+        val candidates = if (media.type == MediaType.MOVIE) identity.snapshot().aliases(media) else setOf(media)
+        candidates.mapNotNull { dao.latestFor(it.key, profile) }
+            .maxByOrNull { it.updatedAtMs }?.let(::entryOf)?.forMedia(media)
+    }
 
     /**
      * The same as [latestFor], reactive: a background sync exchange lands while the card is open
@@ -291,17 +319,26 @@ class WatchHistory(
      */
     fun observeLatestFor(media: MediaId): Flow<ContinueEntry?> =
         scoped(emptyList<ProgressEntity>()) { dao.observeAllProgress(it) }
-            .map { rows -> latestForOf(rows, media) }
-            .flowOn(ioDispatcher)
+            .combine(identity.identities) { rows, ids ->
+                val candidates = if (media.type == MediaType.MOVIE) ids.aliases(media) else setOf(media)
+                candidates.mapNotNull { latestForOf(rows, it) }.maxByOrNull { it.updatedAtMs }?.forMedia(media)
+            }.flowOn(ioDispatcher)
 
     /** Card statuses of everything in the history (18-design-system.md 7.3a), see [WatchStates]. */
     fun observeWatchStates(): Flow<Map<String, app.plasmatv.design.WatchState>> =
-        observeAll().map { (progress, watched) -> WatchStates.of(progress, watched) }
-            .flowOn(ioDispatcher)
+        observeAll().combine(identity.identities) { (progress, watched), ids ->
+            WatchStates.of(progress, watched).flatMap { (key, state) ->
+                val media = MediaId.parse(key)
+                if (media?.type == MediaType.SERIES) listOf(key to state)
+                else ids.aliasesForEntity(key).map { it to state }
+            }.toMap()
+        }.flowOn(ioDispatcher)
 
     /** «История»: one entry per movie/series, newest first. */
     fun observeHistory(): Flow<List<HistoryEntry>> =
-        observeAll().map { (progress, watched) -> WatchStates.history(progress, watched) }
+        combine(observeAll(), identity.identities, configuredNamespaces()) { (progress, watched), ids, configured ->
+            WatchStates.history(progress, watched, ids, configured)
+        }
             .flowOn(ioDispatcher)
 
     /** «Убрать из истории»: every viewing of [media] (all episodes of a series), on all devices. Watched marks stay. */
@@ -322,7 +359,8 @@ class WatchHistory(
         val profile = current.requireId().value
         userChange(series, profile) {
             db.withTransaction {
-                val marks = dao.marksForProfile(profile).filter { parseEpisodeKey(it.entityKey)?.series == series }
+                val aliases = identity.snapshot().aliases(series)
+                val marks = dao.marksForProfile(profile).filter { parseEpisodeKey(it.entityKey)?.series in aliases }
                 val addresses = progressAddresses(series, null, profile) +
                     marks.map { Address(profileSection(profile, SyncField.WATCHED), it.entityKey) }
                 captureSharedRemoval(dao, eventLog, addresses, clearSection = null, device = deviceId(), now = clock())
@@ -331,11 +369,12 @@ class WatchHistory(
     }
 
     private suspend fun progressAddresses(media: MediaId, episode: EpisodeRef?, profile: String): List<Address> {
-        val rows = dao.progressOf(episode?.let(::episodeKey) ?: media.key, profile)
-        val files = if (episode == null && media.type == MediaType.SERIES) {
-            dao.progressOf(Viewing.FileOnly(media).key, profile)
-        } else emptyList()
-        return (rows + files).map { Address(profileSection(profile, SyncField.PROGRESS), it.entityKey, source = it.sourceKey) }
+        val aliases = if (episode == null) identity.snapshot().aliases(media) else setOf(media)
+        val rows = aliases.flatMap { alias ->
+            val same = dao.progressOf(episode?.copy(series = alias)?.let(::episodeKey) ?: alias.key, profile)
+            if (episode == null && media.type == MediaType.SERIES) same + dao.progressOf(Viewing.FileOnly(alias).key, profile) else same
+        }
+        return rows.map { Address(profileSection(profile, SyncField.PROGRESS), it.entityKey, source = it.sourceKey) }.distinct()
     }
 
     /** «Очистить историю»: all positions on all devices. Watched marks stay on the cards. */
@@ -345,12 +384,14 @@ class WatchHistory(
 
     /** Watched episodes of a series: `EpisodeRef` → watched. */
     fun observeWatchedEpisodes(series: MediaId): Flow<Map<EpisodeRef, Boolean>> =
-        scoped(emptyList()) { dao.observeWatchedWithPrefix("${series.key}/", it) }.map { rows ->
-            rows.mapNotNull { row -> parseEpisodeKey(row.entityKey)?.let { it to row.watched } }.toMap()
-        }.flowOn(ioDispatcher)
+        scoped(emptyList()) { dao.observeWatchedWithPrefix("${series.key}/", it) }.map { marks ->
+            marks.mapNotNull { row -> parseEpisodeKey(row.entityKey)?.let { it to row.watched } }.toMap()
+        }.distinctUntilChanged().flowOn(ioDispatcher)
 
     suspend fun trackPreference(media: MediaId): TrackPreference? = withContext(ioDispatcher) {
-        dao.trackPreference(media.key, current.requireId().value)?.let { TrackPreference(it.audioLanguage, it.audioLabel, it.textLanguage, it.textLabel, it.textOff) }
+        val profile = current.requireId().value
+        identity.snapshot().aliases(media).mapNotNull { dao.trackPreference(it.key, profile) }
+            .maxByOrNull { it.updatedAtMs }?.let { TrackPreference(it.audioLanguage, it.audioLabel, it.textLanguage, it.textLabel, it.textOff) }
     }
 
     suspend fun saveTrackPreference(media: MediaId, pref: TrackPreference) = withContext(ioDispatcher) {
@@ -431,13 +472,18 @@ class WatchHistory(
  * because of an older source) and no newer manual «просмотрено» mark overrides it
  * ([WatchStates.markedWatched] — the same rule as the card status, 7.3a). Unmarking leaves the row.
  */
-internal fun continueEntries(rows: List<ProgressEntity>, watched: List<WatchedEntity>, limit: Int): List<ContinueEntry> {
+internal fun continueEntries(rows: List<ProgressEntity>, watched: List<WatchedEntity>, limit: Int,
+    ids: MediaIdentityIndex = MediaIdentityIndex(),
+    configured: Set<String> = setOf(MediaId.TMDB, MediaId.KINOPOISK)): List<ContinueEntry> {
     val marks = watched.associateBy { it.entityKey }
     return rows.sortedByDescending { it.updatedAtMs }
         .mapNotNull { row -> entryOf(row)?.let { row to it } }
-        .distinctBy { (_, entry) -> entry.media }
+        .distinctBy { (_, entry) -> ids.canonical(entry.media) }
         .filter { (row, entry) ->
-            entry.positionMs >= ProgressPolicy.MIN_RESUME_MS && !rowsFinished(rows, entry) &&
+            // Without a configured original series provider, history still opens the verified
+            // alternate title. A continuation must wait until episode correspondence is known.
+            (entry.media.type != MediaType.SERIES || ids.navigation(entry.media, configured) == entry.media) &&
+                entry.positionMs >= ProgressPolicy.MIN_RESUME_MS && !rowsFinished(rows, entry) &&
                 !WatchStates.markedWatched(row, marks[row.entityKey])
         }
         .map { (_, entry) -> entry }
@@ -462,4 +508,37 @@ private fun entryOf(row: ProgressEntity): ContinueEntry? {
 internal fun latestForOf(rows: List<ProgressEntity>, media: MediaId): ContinueEntry? {
     val prefix = media.key + "/"
     return rows.firstOrNull { it.entityKey == media.key || it.entityKey.startsWith(prefix) }?.let(::entryOf)
+}
+
+
+private fun ContinueEntry.forMedia(media: MediaId): ContinueEntry =
+    copy(media = media, episode = episode?.copy(series = media))
+
+/** Reconcile only the read model, so original sync and torrent keys are untouched. */
+internal fun reconcileHistory(
+    progress: List<ProgressEntity>, watched: List<WatchedEntity>, ids: MediaIdentityIndex,
+    configured: Set<String> = setOf(MediaId.TMDB, MediaId.KINOPOISK),
+): Pair<List<ProgressEntity>, List<WatchedEntity>> {
+    if (!ids.hasAliases) return progress to watched
+    // Movie identity is exact. Choose one movie navigation ID using available credentials,
+    // keeping the most recently viewed/marked provider if possible. Series episode keys remain
+    // provider-specific; a shared title ID is not a shared episode index.
+    val movieIds = (progress.map { it.entityKey to it.updatedAtMs } + watched.map { it.entityKey to it.updatedAtMs })
+        .mapNotNull { (key, time) -> MediaId.parse(key)?.takeIf { it.type == MediaType.MOVIE }?.let { it to time } }
+        .groupBy { ids.canonical(it.first) }.mapValues { (_, rows) ->
+            ids.navigation(rows.maxBy { it.second }.first, configured)
+        }
+    fun displayKey(key: String): String {
+        val movie = MediaId.parse(key)?.takeIf { it.type == MediaType.MOVIE } ?: return key
+        return movieIds[ids.canonical(movie)]?.key ?: key
+    }
+    val positions = progress.map { row -> row.copy(entityKey = displayKey(row.entityKey)) }
+        .groupBy { Triple(it.profileId, it.entityKey, it.sourceKey) }.values.map { rows ->
+            rows.maxWith(compareBy<ProgressEntity>({ it.updatedAtMs }, { it.generation }, { it.sequence }, { it.sessionId }))
+        }.sortedByDescending { it.updatedAtMs }
+    val marks = watched.map { row -> row.copy(entityKey = displayKey(row.entityKey)) }
+        .groupBy { it.profileId to it.entityKey }.values.map { rows ->
+            rows.maxWith(compareBy<WatchedEntity>({ it.updatedAtMs }, { it.generation }, { !it.watched }))
+        }
+    return positions to marks
 }

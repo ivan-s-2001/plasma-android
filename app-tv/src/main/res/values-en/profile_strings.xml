@@ -192,4 +192,8 @@
     <string name="title_menu_reset_watch_title">Reset watch status for “%1$s”?</string>
     <string name="title_menu_reset_watch_body">Playback positions and watched marks for all episodes will be removed on all devices. This cannot be undone.</string>
     <string name="title_menu_reset_error">Could not reset viewing history. Try again.</string>
+    <string name="profile_onb_default_name">My profile</string>
+    <string name="profile_onb_quick_hint">Keep the default name if you like. Quality is selected automatically; you can change everything else in Settings.</string>
+    <string name="profile_onb_restore_action">Restore data</string>
+    <string name="profile_onb_resume_hint">Your profiles and settings are already saved on this device.</string>
 </resources>

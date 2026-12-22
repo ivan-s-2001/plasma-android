@@ -49,7 +49,7 @@ class HomePageCache(
 
     /** A page that came from an expired in-memory copy is not worth keeping: it is not newer than what is stored. */
     override suspend fun write(sectionId: String, page: Page<MediaSummary>) {
-        if (page.refreshError != null || page.items.isEmpty()) return
+        if (page.refreshError != null || page.partialError != null || page.items.isEmpty()) return
         withContext(work) {
             val text = json.encodeToString(StoredFirstPage.serializer(), StoredFirstPage(VERSION, page.totalPages, page.items.map(StoredTitle::of)))
             store.put(key(sectionId), text, nowMs())

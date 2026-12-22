@@ -39,6 +39,7 @@ class KinopoiskHomeProvider(
     private val http = client.newBuilder().followRedirects(false).followSslRedirects(false)
         .callTimeout(15, TimeUnit.SECONDS).build()
     private val permits = Semaphore(2)
+    private val cooldown = ProviderCooldown(clock)
     private val filterLock = Mutex()
     private var filters: Filters? = null
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
@@ -52,7 +53,7 @@ class KinopoiskHomeProvider(
     private fun date(value: String?) = value?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }
     private fun image(value: String?) = value?.toHttpUrlOrNull()?.takeIf { it.isHttps && it.username.isEmpty() && it.password.isEmpty() }?.toString()
     private fun Film.summary(default: MediaType? = null): MediaSummary? {
-        val id = kinopoiskId ?: return null
+        val id = kinopoiskId ?: filmId ?: return null
         if (id <= 0 || genres.any { it.genre.equals("для взрослых", true) }) return null
         val tv = type in setOf("TV_SERIES", "MINI_SERIES", "TV_SHOW")
         val mediaType = if (type.isNullOrBlank()) default ?: return null else if (tv) MediaType.SERIES else if (type == "FILM") MediaType.MOVIE else return null
@@ -61,7 +62,7 @@ class KinopoiskHomeProvider(
         return MediaSummary(MediaId(NAMESPACE, mediaType, id.toString()), name,
             title(nameOriginal, nameEn)?.takeUnless { it == name }, year, title(description, shortDescription),
             genres.mapNotNull { it.genre }, ratingKinopoisk?.takeIf { it in 0.1..10.0 }?.let { Rating("Кинопоиск", it, ratingKinopoiskVoteCount) },
-            Artwork(image(posterUrlPreview) ?: image(posterUrl), image(coverUrl) ?: image(posterUrl)),
+            Artwork(image(posterUrlPreview) ?: image(posterUrl), image(coverUrl)),
             additionalRatings = listOfNotNull(ratingImdb?.takeIf { it in 0.1..10.0 }?.let { Rating("IMDb", it, ratingImdbVoteCount) }),
             externalImdbId = verifiedImdbId(imdbId), releaseDate = date(premiereRu))
     }
@@ -78,6 +79,8 @@ class KinopoiskHomeProvider(
     private suspend fun films(page: Int, type: String? = null, country: Int? = null, fresh: Boolean = false,
                               minRating: Int? = null, keyword: String? = null, browse: CatalogFilter? = null, genre: Int? = null): Page<MediaSummary> {
         if (page > 20) return Page(emptyList(), page, 20)
+        val thisYear = LocalDate.now(clock).year
+        if (browse?.sort == CatalogSort.NEWEST && (browse.yearFrom ?: Int.MIN_VALUE) > thisYear) return Page(emptyList(), page, page)
         val data = request<Films>("api/v2.2/films") {
             addQueryParameter("page", page.coerceAtLeast(1).toString())
             addQueryParameter("order", when (browse?.sort) { CatalogSort.RATING -> "RATING"; CatalogSort.NEWEST -> "YEAR"; else -> "NUM_VOTE" })
@@ -90,14 +93,16 @@ class KinopoiskHomeProvider(
             }
             minRating?.let { addQueryParameter("ratingFrom", it.toString()) }
             browse?.yearFrom?.let { addQueryParameter("yearFrom", it.toString()) }
-            browse?.yearTo?.let { addQueryParameter("yearTo", it.toString()) }
-            if (browse?.sort == CatalogSort.NEWEST && browse.yearTo == null)
-                addQueryParameter("yearTo", LocalDate.now(clock).year.toString())
+            val yearTo = if (browse?.sort == CatalogSort.NEWEST) minOf(browse.yearTo ?: thisYear, thisYear) else browse?.yearTo
+            yearTo?.let { addQueryParameter("yearTo", it.toString()) }
             browse?.minRating?.let { addQueryParameter("ratingFrom", it.toString()) }
             genre?.let { addQueryParameter("genres", it.toString()) }
             keyword?.let { addQueryParameter("keyword", it) }
         }
-        return data.page(page, 20)
+        val result = data.page(page, 20)
+        return if (fresh || browse?.sort == CatalogSort.NEWEST) result.copy(items = result.items.filterNot {
+            it.releaseStatus(LocalDate.now(clock)) == ReleaseStatus.UPCOMING
+        }) else result
     }
 
     private fun Films.page(page: Int, cap: Int, default: MediaType? = null) =
@@ -116,7 +121,7 @@ class KinopoiskHomeProvider(
         if (ok.isEmpty()) throw results.first().exceptionOrNull() ?: CatalogException(CatalogError.Unreachable)
         val cards = (0 until 20).flatMap { row -> ok.mapNotNull { it.items.getOrNull(row) } }.distinctBy { it.id }
         val error = results.firstNotNullOfOrNull { (it.exceptionOrNull() as? CatalogException)?.error }
-        Page(cards, page, ok.maxOf { it.totalPages }, refreshError = error)
+        Page(cards, page, ok.maxOf { it.totalPages }, partialError = error)
     }
 
     override suspend fun section(sectionId: String, page: Int): Page<MediaSummary> {
@@ -172,7 +177,7 @@ class KinopoiskHomeProvider(
         val today = LocalDate.now(clock)
         val all = series.flatMap { it.episodes(id) }
         MediaDetails(summary, date(film.premiereRu), film.filmLength?.takeIf { it > 0 }, film.slogan,
-            film.imdbId, film.countries.mapNotNull { it.country },
+            verifiedImdbId(film.imdbId), film.countries.mapNotNull { it.country },
             series.filter { it.number >= 0 }.map { season ->
                 val ep = season.episodes(id)
                 SeasonSummary(season.number, if (english) "Season ${season.number}" else "Сезон ${season.number}", ep.size,
@@ -222,15 +227,44 @@ class KinopoiskHomeProvider(
 
     override suspend fun imdbId(id: MediaId) = request<Film>("api/v2.2/films/${requireId(id)}").imdbId
 
-    /** Exact IMDb lookup, not a title guess. Only used from cached detail loading. */
-    internal suspend fun ratingsByImdb(type: MediaType, imdb: String): List<Rating> {
-        val known = verifiedImdbId(imdb) ?: return emptyList()
+    /** Exact IMDb lookup; never use title/year as an identity. */
+    internal suspend fun summaryByImdb(type: MediaType, imdb: String): MediaSummary? {
+        val known = verifiedImdbId(imdb) ?: return null
         val data = request<Films>("api/v2.2/films") { addQueryParameter("imdbId", known) }
-        val item = data.items.mapNotNull { it.summary() }.singleOrNull {
+        return data.items.mapNotNull { it.summary() }.filter {
             it.id.type == type && it.externalImdbId == known
-        } ?: return emptyList()
-        return (listOfNotNull(item.rating) + item.additionalRatings).distinctBy { it.source }
+        }.distinctBy { it.id }.singleOrNull()
     }
+
+    /** Native staff request: only on opening a card. API documentation:
+     * https://kinopoiskapiunofficial.tech/documentation/api/ */
+    internal suspend fun staff(id: MediaId): List<MediaPerson> {
+        val staff = request<List<Staff>>("api/v1/staff") { addQueryParameter("filmId", requireId(id)) }
+        val order = listOf("DIRECTOR", "ACTOR", "WRITER", "COMPOSER", "OPERATOR")
+        return staff.asSequence().filter { it.professionKey in order }
+            .sortedBy { order.indexOf(it.professionKey) }.distinctBy { it.staffId }
+            .mapNotNull { person ->
+                val name = if (english) title(person.nameEn, person.nameRu) else title(person.nameRu, person.nameEn)
+                name?.let {
+                    val role = when (person.professionKey) {
+                        "ACTOR" -> title(person.description) ?: if (english) "Actor" else "Актёр"
+                        "DIRECTOR" -> if (english) "Director" else "Режиссёр"
+                        "WRITER" -> if (english) "Writer" else "Сценарий"
+                        "COMPOSER" -> if (english) "Composer" else "Композитор"
+                        "OPERATOR" -> if (english) "Cinematographer" else "Оператор"
+                        else -> ""
+                    }
+                    MediaPerson(it, role, image(person.posterUrl))
+                }
+            }.take(20).toList()
+    }
+
+    /** Similar-film entries don't reliably carry a media type. Skip unknown types
+     * rather than guessing film/series and making an unsafe playback ID. */
+    internal suspend fun similar(id: MediaId): List<MediaSummary> =
+        request<SimilarFilms>("api/v2.2/films/${requireId(id)}/similars").items.asSequence()
+            .mapNotNull { film -> film.summary() }.filter { it.id != id }
+            .distinctBy { it.id }.take(20).toList()
 
     override suspend fun search(query: String, page: Int): Page<MediaSummary> =
         if (query.isBlank()) Page(emptyList(), page, page) else films(page, keyword = query.trim().take(100))
@@ -239,7 +273,7 @@ class KinopoiskHomeProvider(
         if (credential.isBlank()) throw CatalogException(CatalogError.NotConfigured)
         val url = base.newBuilder().addPathSegments(path).apply { params() }.build()
         val request = Request.Builder().url(url).header("Accept", "application/json").header("X-API-KEY", credential).build()
-        return permits.withPermit {
+        return permits.withPermit { cooldown.run {
             try {
                 http.execute(request, io) { response ->
                     when (val code = response.code) {
@@ -254,7 +288,7 @@ class KinopoiskHomeProvider(
             } catch (_: SerializationException) { throw CatalogException(CatalogError.InvalidResponse("malformed Kinopoisk response")) }
             catch (_: BodyTooLargeException) { throw CatalogException(CatalogError.InvalidResponse("response too large")) }
             catch (e: IOException) { throw CatalogException(if (e is InterruptedIOException) CatalogError.Timeout else CatalogError.Unreachable) }
-        }
+        } }
     }
 
     private data class Shelf(val id: String, val ru: String, val en: String, val type: MediaType?)
@@ -288,7 +322,7 @@ class KinopoiskHomeProvider(
     }
 
     @Serializable private data class Film(
-        val kinopoiskId: Long? = null, val type: String? = null, val nameRu: String? = null,
+        val kinopoiskId: Long? = null, val filmId: Long? = null, val type: String? = null, val nameRu: String? = null,
         val nameEn: String? = null, val nameOriginal: String? = null, val year: Int? = null,
         val posterUrl: String? = null, val posterUrlPreview: String? = null, val coverUrl: String? = null,
         val logoUrl: String? = null, val description: String? = null, val shortDescription: String? = null,
@@ -297,6 +331,9 @@ class KinopoiskHomeProvider(
         val filmLength: Int? = null, val slogan: String? = null, val ratingAgeLimits: String? = null, val premiereRu: String? = null,
         val countries: List<Country> = emptyList(), val genres: List<GenreName> = emptyList(),
     )
+    @Serializable private data class Staff(val staffId: Long, val nameRu: String? = null, val nameEn: String? = null,
+        val professionKey: String? = null, val description: String? = null, val posterUrl: String? = null)
+    @Serializable private data class SimilarFilms(val items: List<Film> = emptyList())
     @Serializable private data class Country(val country: String? = null, val id: Int? = null)
     @Serializable private data class GenreName(val genre: String? = null, val id: Int? = null)
     @Serializable private data class Filters(val countries: List<Country> = emptyList(), val genres: List<GenreName> = emptyList())

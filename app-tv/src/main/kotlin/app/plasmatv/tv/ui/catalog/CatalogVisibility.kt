@@ -2,6 +2,8 @@ package app.plasmatv.tv.ui.catalog
 
 import app.plasmatv.core.model.media.MediaSummary
 import app.plasmatv.core.model.media.MediaType
+import app.plasmatv.core.model.media.ReleaseStatus
+import app.plasmatv.core.model.media.releaseStatus
 import app.plasmatv.design.WatchState
 import app.plasmatv.tv.data.AppSettings
 import java.time.LocalDate
@@ -21,8 +23,7 @@ internal data class CatalogVisibility(
     val active get() = hideUpcoming || hideWatched || minRating > 0
 
     fun shows(item: MediaSummary): Boolean {
-        if (hideUpcoming && (item.releaseDate?.let { it > today }
-                ?: (item.year?.let { it > today.year } == true))) return false
+        if (hideUpcoming && item.releaseStatus(today) == ReleaseStatus.UPCOMING) return false
         // Episode completion is not series completion: the bulk catalog cannot prove all episodes are watched.
         if (hideWatched && item.id.type == MediaType.MOVIE && (watched[item.id.key] is WatchState.Watched || item.searchAliases.any { watched[it.key] is WatchState.Watched })) return false
         // Unknown/zero scores do not mean a bad title. Use only a known score from the selected catalog.
