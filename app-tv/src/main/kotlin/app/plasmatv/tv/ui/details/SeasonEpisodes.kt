@@ -80,7 +80,7 @@ class SeasonEpisodes private constructor(
                         ensureActive()
                         if (activeSeason != season || generation != gen) return@collect
                         val next = entry.toLoadState()
-                        if (next is LoadState.Content) loaded[season] = next.value
+                        if (next is LoadState.Content && !entry.refreshing && entry.refreshError == null) loaded[season] = next.value
                         setState(SeasonEpisodesState(season, next))
                     }
                 } catch (e: CancellationException) {
@@ -171,7 +171,7 @@ class SeasonEpisodes private constructor(
                     if (activeSeason != season || generation != gen) return@collect
                     val next = entry.toLoadState()
                     if (next is LoadState.Loading) return@collect
-                    if (next is LoadState.Content) loaded[season] = next.value
+                    if (next is LoadState.Content && !entry.refreshing && entry.refreshError == null) loaded[season] = next.value
                     setState(SeasonEpisodesState(season, next))
                 }
             } catch (e: CancellationException) {

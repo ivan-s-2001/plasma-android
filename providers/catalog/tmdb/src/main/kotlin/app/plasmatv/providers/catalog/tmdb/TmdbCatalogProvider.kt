@@ -632,28 +632,104 @@ class TmdbCatalogProvider(
             Triple("16", "Мультфильмы", "Animation"), Triple("99", "Документальные", "Documentary"),
         )
         private val ENGLISH_SECTION_TITLES = mapOf(
-            "trending" to "Trending this week", "movie_now" to "Now in theaters", "movie_popular" to "Popular movies",
-            "tv_popular" to "Popular series", "tv_on_air" to "New episodes on air", "movie_new" to "New movies",
+            "trending" to "Trending this week", "movie_now" to "Now in local theaters",
+            "movie_popular" to "Popular movies in the region", "tv_popular" to "Popular series worldwide",
             "movie_top" to "Top rated movies", "tv_top" to "Top rated series",
+            "movie_ru_new" to "New Russian movies", "tv_ru_recent" to "Russian series with new episodes",
+            "movie_foreign_new" to "New international movies", "tv_foreign_recent" to "International series with new episodes",
+            "movie_ru_popular" to "Popular Russian movies this year", "tv_ru_popular" to "Popular Russian series this year",
+            "movie_foreign_popular" to "Popular international movies this year",
+            "tv_foreign_popular" to "Popular international series this year",
+            "movie_digital" to "Recent digital, disc and TV releases", "movie_year_top" to "Best movies this year",
+            "tv_year_top" to "Best series this year", "movie_su_classics" to "Soviet film classics",
         ) + GENRE_ROWS.associate { (id, _, en) -> "genre_$id" to en }
+
+        // Lampa kp_ru: a deliberately curated set of origins (US, UK, South Korea, France), not
+        // every country outside Russia. TMDB interprets pipe-separated country codes as OR.
+        private const val INTERNATIONAL_ORIGINS = "US|GB|KR|FR"
+        private const val NON_FICTION_TV_FORMATS = "10763,10764,10767" // News, Reality, Talk.
+
         /**
-         * Home rows in display order (the owner's list of 2026-12-14). «Новинки фильмов»: released up to today, newest
-         * first, with the same vote floor as the rating top of the catalog (300 for movies, docs/11-decisions.md), or the
-         * newest are titles with no votes; the floor was not tuned on live data. Genre rows: popular movies of one genre.
+         * A shelf is a single paged TMDB request. Country of production is independent of the
+         * catalog's translation language, original dialogue language, and region of release.
+         */
+        private fun discoverShelf(id: String, title: String, type: MediaType, origins: String? = null,
+                                  filters: HttpUrl.Builder.(LocalDate, String) -> Unit): SectionDef =
+            SectionDef(CatalogSection(id, title, type), "discover/${type.key}", params = { today, zone ->
+                addQueryParameter("include_adult", "false")
+                origins?.let { addQueryParameter("with_origin_country", it) }
+                if (type == MediaType.SERIES) addQueryParameter("without_genres", NON_FICTION_TV_FORMATS)
+                filters(today, zone)
+            })
+
+        private fun HttpUrl.Builder.dateWindow(field: String, first: LocalDate, last: LocalDate) {
+            addQueryParameter("$field.gte", first.toString())
+            addQueryParameter("$field.lte", last.toString())
+        }
+
+        private fun recentFilms(id: String, title: String, origins: String, days: Long) =
+            discoverShelf(id, title, MediaType.MOVIE, origins) { today, _ ->
+                dateWindow("primary_release_date", today.minusDays(days - 1), today)
+                addQueryParameter("sort_by", "popularity.desc")
+            }
+
+        private fun recentEpisodes(id: String, title: String, origins: String) =
+            discoverShelf(id, title, MediaType.SERIES, origins) { today, zone ->
+                // The cards are series. Match actual episode dates, including returning shows.
+                dateWindow("air_date", today.minusDays(13), today)
+                addQueryParameter("timezone", zone)
+                addQueryParameter("sort_by", "popularity.desc")
+            }
+
+        private fun releaseField(type: MediaType) =
+            if (type == MediaType.MOVIE) "primary_release_date" else "first_air_date"
+
+        private fun popularYear(id: String, title: String, type: MediaType, origins: String) =
+            discoverShelf(id, title, type, origins) { today, _ ->
+                dateWindow(releaseField(type), today.minusYears(1).plusDays(1), today)
+                addQueryParameter("sort_by", "popularity.desc")
+            }
+
+        private fun topYear(id: String, title: String, type: MediaType) =
+            discoverShelf(id, title, type) { today, _ ->
+                dateWindow(releaseField(type), today.minusYears(1).plusDays(1), today)
+                addQueryParameter("vote_average.gte", "7")
+                // A modest vote floor filters one-vote top lists, not fresh-release shelves.
+                addQueryParameter("vote_count.gte", if (type == MediaType.MOVIE) "25" else "15")
+                addQueryParameter("sort_by", "vote_average.desc")
+            }
+
+        /**
+         * Unified home lineup adapted from Lampa's TMDB shelves and the readable kp_ru/ru-lampa
+         * selection recipes: fresh domestic and international titles first, then current and
+         * yearly popular titles, curated ratings and archive. No watch-provider restriction:
+         * discover results are metadata, not a promise of availability or playback.
          */
         val SECTIONS = listOf(
             SectionDef(CatalogSection("trending", "В тренде за неделю", null), "trending/all/week"),
+            recentEpisodes("tv_ru_recent", "Российские сериалы: новые серии", "RU"),
+            recentFilms("movie_ru_new", "Российские фильмы: недавно вышли", "RU", 90),
+            recentEpisodes("tv_foreign_recent", "Зарубежные сериалы: новые серии", INTERNATIONAL_ORIGINS),
+            recentFilms("movie_foreign_new", "Зарубежные фильмы: недавно вышли", INTERNATIONAL_ORIGINS, 60),
             SectionDef(CatalogSection("movie_now", "Сейчас в кино", MediaType.MOVIE), "movie/now_playing", regional = true),
-            SectionDef(CatalogSection("movie_popular", "Популярные фильмы", MediaType.MOVIE), "movie/popular", regional = true),
-            SectionDef(CatalogSection("tv_popular", "Популярные сериалы", MediaType.SERIES), "tv/popular"),
-            SectionDef(CatalogSection("tv_on_air", "Новые серии в эфире", MediaType.SERIES), "tv/on_the_air",
-                params = { _, zone -> addQueryParameter("timezone", zone) }),
-            SectionDef(CatalogSection("movie_new", "Новинки фильмов", MediaType.MOVIE), "discover/movie", params = { today, _ ->
-                addQueryParameter("include_adult", "false")
-                addQueryParameter("sort_by", "primary_release_date.desc")
-                addQueryParameter("primary_release_date.lte", today.toString())
-                addQueryParameter("vote_count.gte", "300")
-            }),
+            discoverShelf("movie_digital", "Недавние релизы: цифра, диск и ТВ", MediaType.MOVIE) { today, _ ->
+                // Lampa-style release types: digital, physical, TV; not a streaming-provider check.
+                dateWindow("release_date", today.minusDays(89), today)
+                addQueryParameter("with_release_type", "4|5|6")
+                addQueryParameter("sort_by", "popularity.desc")
+            },
+            popularYear("movie_ru_popular", "Популярные российские фильмы за год", MediaType.MOVIE, "RU"),
+            popularYear("tv_ru_popular", "Популярные российские сериалы за год", MediaType.SERIES, "RU"),
+            popularYear("movie_foreign_popular", "Популярные зарубежные фильмы за год", MediaType.MOVIE, INTERNATIONAL_ORIGINS),
+            popularYear("tv_foreign_popular", "Популярные зарубежные сериалы за год", MediaType.SERIES, INTERNATIONAL_ORIGINS),
+            SectionDef(CatalogSection("movie_popular", "Популярные фильмы в регионе", MediaType.MOVIE), "movie/popular", regional = true),
+            SectionDef(CatalogSection("tv_popular", "Популярные сериалы мира", MediaType.SERIES), "tv/popular"),
+            topYear("movie_year_top", "Лучшие фильмы за год", MediaType.MOVIE),
+            topYear("tv_year_top", "Лучшие сериалы за год", MediaType.SERIES),
+            discoverShelf("movie_su_classics", "Советская классика", MediaType.MOVIE, "SU") { _, _ ->
+                addQueryParameter("primary_release_date.lte", "1991-12-26")
+                addQueryParameter("sort_by", "popularity.desc")
+            },
             SectionDef(CatalogSection("movie_top", "Лучшие фильмы", MediaType.MOVIE), "movie/top_rated", regional = true),
             SectionDef(CatalogSection("tv_top", "Лучшие сериалы", MediaType.SERIES), "tv/top_rated"),
         ) + GENRE_ROWS.map { (id, ru, _) ->

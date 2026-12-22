@@ -52,7 +52,7 @@ class SharedCatalogFetchBenchmarkTest {
                 path == "genre/tv/list" -> """{"genres":[{"id":18,"name":"Драма"},{"id":10765,"name":"Фантастика"}]}"""
                 path == "trending/all/week" -> """{"page":1,"total_pages":1,"results":[{"id":10,"media_type":"movie","title":"Trend-$lang","genre_ids":[18],"vote_count":500,"vote_average":7.8}]}"""
                 path == "movie/now_playing" -> """{"page":1,"total_pages":1,"results":[{"id":11,"title":"Now-$lang","genre_ids":[28],"vote_count":400,"vote_average":7.5}]}"""
-                path == "tv/on_the_air" -> """{"page":1,"total_pages":1,"results":[{"id":21,"name":"Air-$lang","genre_ids":[18],"vote_count":300,"vote_average":8.1}]}"""
+                path == "discover/tv" -> """{"page":1,"total_pages":1,"results":[{"id":21,"name":"Air-$lang","genre_ids":[18],"vote_count":300,"vote_average":8.1}]}"""
                 path == "movie/1" -> """{
                     "id":1,"title":"Movie1-$lang","release_date":"2021-05-01","vote_average":8.0,"vote_count":1000,
                     "genres":[{"id":18,"name":"Драма"}],
@@ -161,7 +161,7 @@ class SharedCatalogFetchBenchmarkTest {
                 listOf(
                     async { catalog.section("trending", 1) },
                     async { catalog.section("movie_now", 1) },
-                    async { catalog.section("tv_on_air", 1) },
+                    async { catalog.section("tv_ru_recent", 1) },
                     async { catalog.details(movie1) },
                     async { catalog.details(movie2) },
                     async { catalog.details(series10) },

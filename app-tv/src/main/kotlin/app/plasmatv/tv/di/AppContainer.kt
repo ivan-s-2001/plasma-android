@@ -418,6 +418,15 @@ class AppContainer(context: Context) {
     internal fun homePageCache(s: AppSettings) = app.plasmatv.tv.data.home.HomePageCache(catalogStore,
         "${selectedCatalog(s).id}/${s.language}/${TmdbConfig.DEFAULT_REGION}${s.tmdbApiCacheSuffix()}")
 
+    internal fun catalogMetadataCache(s: AppSettings): app.plasmatv.tv.data.home.CatalogMetadataCache {
+        val started = catalogCacheReset.revision
+        return app.plasmatv.tv.data.home.CatalogMetadataCache(
+            catalogStore, "${selectedCatalog(s).id}/${s.language}/${TmdbConfig.DEFAULT_REGION}${s.tmdbApiCacheSuffix()}",
+            app.plasmatv.tv.data.tmdbImageCandidates(s).firstOrNull()?.toString(),
+            writeIfCurrent = { write -> catalogCacheReset.writeIfCurrent(started, write) },
+        )
+    }
+
     private val catalogs = CatalogAdapters(
         listOf(CatalogRegistration<AppSettings>(AdapterInfo(MediaId.TMDB, "TMDB"),
             // The manifest issuance joins the key so a newer verified manifest rebuilds the catalog with its hosts.

@@ -170,6 +170,14 @@ abstract class HistoryDao {
     abstract suspend fun deleteRecoCache(key: String, profileId: String = LEGACY_PROFILE_ID)
     @Query("DELETE FROM reco_cache WHERE profileId = :profileId AND (`key` LIKE :prefix || '%' AND updated_at_ms < :olderThanMs)")
     abstract suspend fun pruneRecoCache(prefix: String, olderThanMs: Long, profileId: String = LEGACY_PROFILE_ID)
+
+    @Query("""
+        DELETE FROM reco_cache WHERE profileId = :profileId AND substr(`key`, 1, length(:prefix)) = :prefix
+        AND `key` IN (SELECT `key` FROM reco_cache
+            WHERE profileId = :profileId AND substr(`key`, 1, length(:prefix)) = :prefix
+            ORDER BY updated_at_ms DESC, `key` ASC LIMIT -1 OFFSET :limit)
+    """)
+    abstract suspend fun trimRecoCache(prefix: String, limit: Int, profileId: String)
     @Query("DELETE FROM reco_cache WHERE profileId = :profileId AND (`key` LIKE :prefix || '%')")
     abstract suspend fun deleteRecoCacheByPrefix(prefix: String, profileId: String = LEGACY_PROFILE_ID)
     @Upsert protected abstract suspend fun putProgress(progress: ProgressEntity)

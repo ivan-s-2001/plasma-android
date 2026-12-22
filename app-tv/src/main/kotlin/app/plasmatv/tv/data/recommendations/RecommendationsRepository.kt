@@ -55,6 +55,7 @@ internal class RoomRecoStore(private val dao: () -> HistoryDao, private val io: 
     override suspend fun put(key: String, json: String, atMs: Long) = withContext(io) { dao().putRecoCache(RecoCacheEntity(key, json, atMs, profileId)) }
     override suspend fun delete(key: String) = withContext(io) { dao().deleteRecoCache(key, profileId) }
     override suspend fun prune(prefix: String, olderThanMs: Long) = withContext(io) { dao().pruneRecoCache(prefix, olderThanMs, profileId) }
+    override suspend fun trimNewest(prefix: String, limit: Int) = withContext(io) { dao().trimRecoCache(prefix, limit, profileId) }
     override suspend fun deleteByPrefix(prefix: String) = withContext(io) { dao().deleteRecoCacheByPrefix(prefix, profileId) }
     override suspend fun clear() = withContext(io) { dao().deleteProfileCache(profileId) }
 }

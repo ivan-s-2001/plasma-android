@@ -19,6 +19,8 @@ interface RecoStore {
     suspend fun delete(key: String)
     /** Drops entries of [prefix] last written before [olderThanMs]. */
     suspend fun prune(prefix: String, olderThanMs: Long)
+    /** Keeps at most [limit] of the newest entries with this prefix. */
+    suspend fun trimNewest(prefix: String, limit: Int) {}
     /** Drops all entries whose key starts with [prefix]. */
     suspend fun deleteByPrefix(prefix: String) = prune(prefix, Long.MAX_VALUE)
     /** Drops every entry in this store scope. */

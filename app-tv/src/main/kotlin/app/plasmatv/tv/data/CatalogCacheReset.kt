@@ -50,6 +50,11 @@ internal class CatalogCacheReset<Config>(
         }
     }
 
+    /** Serialize snapshot writeback with cache reset to avoid a late result repopulating the cleared store. */
+    suspend fun writeIfCurrent(expectedRevision: Long, write: suspend () -> Unit) = mutex.withLock {
+        if (revision == expectedRevision) write()
+    }
+
     private suspend fun resetLocked() {
         val revision = _revision.incrementAndGet()
         catalogs.reset()

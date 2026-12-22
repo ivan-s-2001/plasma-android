@@ -392,8 +392,10 @@ class DetailsViewModel internal constructor(
             .distinctUntilChanged(),
         observeDetailsFor = { cfg ->
             kotlinx.coroutines.flow.flow {
-                val catalog = (cfg as? CatalogConfigSlot)?.let { container.catalog(it.settings) } ?: container.catalog()
-                catalog.observeDetails(id).collect { emit(it) }
+                val settings = (cfg as? CatalogConfigSlot)?.settings ?: container.settings.current()
+                val observed = container.catalog(settings).observeDetails(id)
+                val stream = if (id.namespace == MediaId.TMDB) container.catalogMetadataCache(settings).details(id, observed) else observed
+                stream.collect { emit(it) }
             }
         },
         invalidateDetailsFor = { cfg ->
@@ -402,8 +404,10 @@ class DetailsViewModel internal constructor(
         },
         observeEpisodesFor = { cfg, season ->
             kotlinx.coroutines.flow.flow {
-                val catalog = (cfg as? CatalogConfigSlot)?.let { container.catalog(it.settings) } ?: container.catalog()
-                catalog.observeEpisodes(id, season).collect { emit(it) }
+                val settings = (cfg as? CatalogConfigSlot)?.settings ?: container.settings.current()
+                val observed = container.catalog(settings).observeEpisodes(id, season)
+                val stream = if (id.namespace == MediaId.TMDB) container.catalogMetadataCache(settings).episodes(id, season, observed) else observed
+                stream.collect { emit(it) }
             }
         },
         invalidateEpisodesFor = { cfg, season ->
