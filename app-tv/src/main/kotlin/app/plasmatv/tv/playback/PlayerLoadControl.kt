@@ -90,7 +90,8 @@ internal class PlasmaLoadControl(
 ) : DefaultLoadControl(
     allocator,
     if (buffer.custom) buffer.minSec * 1000 else DEFAULT_MIN_BUFFER_MS,
-    if (buffer.custom) buffer.minSec * 1000 else DEFAULT_MIN_BUFFER_FOR_LOCAL_PLAYBACK_MS,
+    // Media3 validates both local and streaming thresholds, even for an HTTP stream.
+    if (buffer.custom) buffer.minSec * 1000 else maxOf(DEFAULT_MIN_BUFFER_FOR_LOCAL_PLAYBACK_MS, 8_000),
     if (buffer.custom) buffer.maxSec * 1000 else DEFAULT_MAX_BUFFER_MS,
     if (buffer.custom) buffer.maxSec * 1000 else DEFAULT_MAX_BUFFER_FOR_LOCAL_PLAYBACK_MS,
     if (buffer.custom) buffer.startSec * 1000 else 3_000,
