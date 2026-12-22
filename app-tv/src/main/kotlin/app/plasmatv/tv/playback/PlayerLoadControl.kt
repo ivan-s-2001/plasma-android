@@ -29,6 +29,8 @@ internal const val DEADLOCK_OVERFLOW_MAX_BYTES = 64 * 1024 * 1024
 /** Minimum free Java heap headroom required before allowing deadlock overflow (protects 192 MiB TV heaps). */
 internal const val DEADLOCK_HEAP_HEADROOM_BYTES = 48L * 1024 * 1024
 
+private const val REFILL_RESERVE_BYTES = 16L * MIB
+private const val REFILL_RESERVE_HEADROOM = 64L * MIB
 private const val STAGING_BYTES = 16 * 1024 * 1024
 private const val STAGING_MIN_US = 3_000_000L
 
@@ -84,6 +86,7 @@ internal class PlasmaLoadControl(
     private val heapHeadroomBytes: () -> Long,
     val budget: Int = targetBufferBytes(buffer),
     val refill: RefillPolicy = RefillPolicy(),
+    private val constrained: Boolean = false,
 ) : DefaultLoadControl(
     allocator,
     if (buffer.custom) buffer.minSec * 1000 else DEFAULT_MIN_BUFFER_MS,
@@ -100,7 +103,8 @@ internal class PlasmaLoadControl(
 ) {
     /** The candidate must still reach the start threshold, however long the user made it. */
     private val stagingUs = maxOf(STAGING_MIN_US, if (buffer.custom) buffer.startSec * 1_000_000L else 0L)
-    private val maxOverflowBytes = budget.toLong() + DEADLOCK_OVERFLOW_MAX_BYTES
+    private val maxOverflowBytes = budget.toLong() + if (constrained) 16L * MIB else DEADLOCK_OVERFLOW_MAX_BYTES.toLong()
+    private val recoveryReserveBytes = if (constrained) 8L * MIB else REFILL_RESERVE_BYTES
 
     @Volatile var atRisk = false
     val allocatedBytes get() = allocator.totalBytesAllocated
@@ -113,8 +117,13 @@ internal class PlasmaLoadControl(
             refill.update(false, System.nanoTime() / 1_000_000)
             return true
         }
-        // At the byte ceiling waiting for more time could deadlock a high-bitrate remux.
-        val start = allocatedBytes >= budget || parameters.bufferedDurationUs >= refill.goalMs * 1000L * parameters.playbackSpeed
+        // A byte target is not a hard limit: if the recovery reserve can still load data,
+        // wait for playable time instead of restarting repeatedly with only a few seconds.
+        // Fall back at the actual safe ceiling so a high-bitrate / poorly interleaved file
+        // cannot deadlock when its requested duration does not fit in memory.
+        val allocated = allocatedBytes.toLong()
+        val start = parameters.bufferedDurationUs >= refillGoalUs(parameters) ||
+            (allocated >= budget && !extraLoadingAllowed(parameters, allocated, heapHeadroomBytes()))
         if (start) refill.update(false, System.nanoTime() / 1_000_000)
         return start
     }
@@ -131,15 +140,23 @@ internal class PlasmaLoadControl(
                 heapHeadroomBytes() < 32L * MIB) return false
             return true
         }
-        // Use a small, reversible reserve for high bitrate streams as the playable window shrinks.
-        if (!buffer.custom && staging?.invoke() != true && atRisk &&
-            parameters.bufferedDurationUs < 24_000_000L && allocated < budget + 16L * MIB &&
-            heapHeadroomBytes() > 64L * MIB) return true
+        return extraLoadingAllowed(parameters, allocated, heapHeadroomBytes())
+    }
+
+    private fun refillGoalUs(parameters: LoadControl.Parameters): Long =
+        (refill.goalMs * 1000.0 * parameters.playbackSpeed).toLong()
+
+    /** Keep start and load decisions consistent even before the UI's next risk sample. */
+    private fun extraLoadingAllowed(parameters: LoadControl.Parameters, allocated: Long, headroom: Long): Boolean {
+        val targetUs = if (parameters.rebuffering) refillGoalUs(parameters) else 24_000_000L
+        if (!buffer.custom && staging?.invoke() != true && (parameters.rebuffering || (!constrained && atRisk)) &&
+            parameters.bufferedDurationUs < targetUs && allocated < budget + recoveryReserveBytes &&
+            headroom > REFILL_RESERVE_HEADROOM) return true
         return shouldOverflowForDeadlock(
             bufferedDurationUs = parameters.bufferedDurationUs,
             allocatedBytes = allocated,
             maxOverflowBytes = maxOverflowBytes,
-            heapHeadroomBytes = heapHeadroomBytes(),
+            heapHeadroomBytes = headroom,
         )
     }
 }

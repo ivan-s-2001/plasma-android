@@ -152,6 +152,8 @@ internal class PlaybackSession(
         var controller: PlaybackController? = null
         var statsPoll: Job? = null
         var bufferPoll: Job? = null
+        var suspendedOld = false
+        var previousPlay = true
         var episode = status.choice.episode
         var episodeRefs = listOfNotNull(episode)
         try {
@@ -199,6 +201,14 @@ internal class PlaybackSession(
             val candidate = newController(next, playbackTarget, StagedStart(surface, episode,
                 status.positionMs.takeIf { sameViewing }))
             controller = candidate
+            // Low-cost TVs may not support two simultaneous hardware decoders. Keep the
+            // previous stream/session for cancellation, but release its player before decoding.
+            if (constrainedTv(context)) {
+                previousPlay = old.controller.state.value.player?.playWhenReady ?: true
+                bindOutput?.invoke(null)
+                old.controller.stop()
+                suspendedOld = true
+            }
             candidate.start()
             bufferPoll = launch {
                 while (isActive) {
@@ -215,7 +225,7 @@ internal class PlaybackSession(
             ensureActive()
 
             val oldState = old.controller.state.value
-            val play = oldState.player?.playWhenReady ?: true
+            val play = if (suspendedOld) previousPlay else oldState.player?.playWhenReady ?: true
             val newPlayer = checkNotNull(decoded.player)
             bindOutput?.invoke(newPlayer) ?: newPlayer.clearVideoSurface(surface)
             old.controller.close()
@@ -230,7 +240,15 @@ internal class PlaybackSession(
             controller?.close()
             output?.release()
             texture?.release()
-            staged?.finish()
+            try {
+                withContext(NonCancellable) { staged?.finish() }
+            } finally {
+                // On failure or Back, recreate the original player at its saved position.
+                // No recreation after successful promotion, backgrounding or session close.
+                if (suspendedOld && foreground && !closed && _active.value === old) {
+                    old.controller.start()
+                }
+            }
         }
     }
 

@@ -76,7 +76,8 @@ class PlayerLoadControlTest {
     )
 
     @Test fun repeatedStallsRequireMorePlayableTimeButRespectTheByteLimit() {
-        val control = playerLoadControl(PlayerBuffer())
+        // Under pressure no extra reserve is safe; the byte limit must allow progress.
+        val control = playerLoadControl(PlayerBuffer(), DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE), { 32L * MIB })
         control.onPrepared(PlayerId.UNSET)
         assertFalse(control.shouldStartPlayback(loadParams(2_900_000)))
         assertTrue(control.shouldStartPlayback(loadParams(3_000_000)))
@@ -86,6 +87,52 @@ class PlayerLoadControlTest {
         assertTrue(control.shouldStartPlayback(loadParams(14_000_000, true)))
         allocateBytes(control, PLAYER_BUFFER_BYTES)
         assertTrue(control.shouldStartPlayback(loadParams(4_000_000, true)))
+    }
+
+    @Test fun `recovery keeps loading past the soft byte target before resuming`() {
+        val control = playerLoadControl(PlayerBuffer(), DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE), { 128L * MIB })
+        control.onPrepared(PlayerId.UNSET)
+        allocateBytes(control, PLAYER_BUFFER_BYTES)
+        val short = loadParams(4_000_000, refill = true)
+        assertFalse(control.shouldStartPlayback(short))
+        assertTrue(control.shouldContinueLoading(short))
+        assertTrue(control.shouldStartPlayback(loadParams(8_000_000, refill = true)))
+    }
+
+    @Test fun `recovery resumes when the bounded reserve is exhausted`() {
+        val control = playerLoadControl(PlayerBuffer(), DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE), { 128L * MIB })
+        control.onPrepared(PlayerId.UNSET)
+        allocateBytes(control, PLAYER_BUFFER_BYTES + 16 * MIB)
+        val short = loadParams(4_000_000, refill = true)
+        assertFalse(control.shouldContinueLoading(short))
+        assertTrue(control.shouldStartPlayback(short))
+    }
+
+    @Test fun `recovery backs off safely if heap pressure rises during refill`() {
+        var headroom = 128L * MIB
+        val control = playerLoadControl(PlayerBuffer(), DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE), { headroom })
+        control.onPrepared(PlayerId.UNSET)
+        allocateBytes(control, PLAYER_BUFFER_BYTES)
+        val short = loadParams(4_000_000, refill = true)
+        assertFalse(control.shouldStartPlayback(short))
+        headroom = 64L * MIB
+        assertFalse(control.shouldContinueLoading(short))
+        assertTrue(control.shouldStartPlayback(short))
+    }
+
+    @Test fun `constrained TV disables speculative reserve and limits recovery to eight MiB`() {
+        val control = PlasmaLoadControl(PlayerBuffer(), DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE),
+            null, { 128L * MIB }, budget = 32 * MIB, constrained = true)
+        control.onPrepared(PlayerId.UNSET)
+        allocateBytes(control, 32 * MIB)
+        control.atRisk = true
+        assertFalse(control.shouldContinueLoading(loadParams(4_000_000)))
+        val short = loadParams(4_000_000, refill = true)
+        assertFalse(control.shouldStartPlayback(short))
+        assertTrue(control.shouldContinueLoading(short))
+        allocateBytes(control, 8 * MIB)
+        assertFalse(control.shouldContinueLoading(short))
+        assertTrue(control.shouldStartPlayback(short))
     }
 
     private fun allocateBytes(control: DefaultLoadControl, bytes: Int) {

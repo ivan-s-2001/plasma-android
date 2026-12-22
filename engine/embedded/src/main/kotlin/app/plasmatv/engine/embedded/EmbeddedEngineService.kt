@@ -67,7 +67,7 @@ class EmbeddedEngineService : Service() {
                 val freeMiB = (ram.availMem - ram.threshold).coerceAtLeast(0L) / (1024 * 1024)
                 val ceiling = when {
                     manager == null -> options.memoryCacheMiB
-                    manager.isLowRamDevice || ram.lowMemory || freeMiB < 512 -> 128
+                    constrainedPlaybackMemory(ram.totalMem, manager.isLowRamDevice) || ram.lowMemory || freeMiB < 512 -> 128
                     freeMiB < 1024 -> 256
                     else -> 512
                 }

@@ -394,12 +394,12 @@ class PlaybackController internal constructor(
         val http = DefaultHttpDataSource.Factory()
             .setDefaultRequestProperties(ready.handle.requestHeaders.toMap())
             .setConnectTimeoutMs(15_000).setReadTimeoutMs(30_000)
-        val ram = context.getSystemService(android.app.ActivityManager::class.java)
-        val low = ram?.isLowRamDevice == true
-        val budget = if (buffer.custom) targetBufferBytes(buffer) else
-            autoPlayerMiB(Runtime.getRuntime().maxMemory() / MIB, defaultHeapHeadroomBytes() / MIB, low) * MIB
+        val low = constrainedTv(context)
+        val automaticBudget = autoPlayerMiB(Runtime.getRuntime().maxMemory() / MIB, defaultHeapHeadroomBytes() / MIB, low) * MIB
+        val budget = if (!buffer.custom) automaticBudget else if (low) minOf(targetBufferBytes(buffer), automaticBudget)
+            else targetBufferBytes(buffer)
         val loadControl = PlasmaLoadControl(buffer, androidx.media3.exoplayer.upstream.DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE),
-            { stage != null }, ::defaultHeapHeadroomBytes, budget, refill)
+            { stage != null }, ::defaultHeapHeadroomBytes, budget, refill, constrained = low)
         adaptive = loadControl
         createdAt = android.os.SystemClock.elapsedRealtime()
         val p = ExoPlayer.Builder(context,

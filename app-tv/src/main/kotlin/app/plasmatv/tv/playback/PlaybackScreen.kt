@@ -300,8 +300,9 @@ internal fun PlaybackScreen(
             delay(1000)
         }
     }
+    val constrainedMemory = remember(controller) { constrainedTv(context) }
     val warmFile = upcoming?.file?.takeIf {
-        ready.handle.embedded && upcoming?.reliable == true && settings?.nextEpisodeAutoPlay == true &&
+        !constrainedMemory && ready.handle.embedded && upcoming?.reliable == true && settings?.nextEpisodeAutoPlay == true &&
             surplus && state.playing && !state.buffering && switching == null &&
             state.durationMs - state.positionMs in 30000L..90000L &&
             state.bufferedMs - state.positionMs >= 24000L && defaultHeapHeadroomBytes() > 48L * MIB
