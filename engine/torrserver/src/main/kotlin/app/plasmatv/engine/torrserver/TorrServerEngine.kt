@@ -126,12 +126,26 @@ class TorrServerEngine(
             existing.stat == TsStat.IN_DB || existing.stat == TsStat.CLOSED -> ClosePolicy.DROP
             else -> ClosePolicy.KEEP
         }
-        return Session(hash, policy)
+        return Session(hash, policy, register)
     }
 
     private enum class ClosePolicy { DROP, KEEP }
 
-    private inner class Session(override val infoHash: InfoHash, private val closePolicy: ClosePolicy) : TorrentSession {
+    private inner class Session(override val infoHash: InfoHash, private val closePolicy: ClosePolicy,
+                                private val register: suspend () -> Unit) : TorrentSession {
+        private var recovered = false
+
+        // Only restore a missing session we own, never re-add another client's torrent or retry auth failures.
+        private suspend fun restoreMissing(): TsTorrent? = lock.withLock {
+            ensureOpen()
+            if (closePolicy != ClosePolicy.DROP || metadata == null || recovered) return@withLock null
+            if (list().none { it.hash?.let(InfoHash::parse) == infoHash }) {
+                recovered = true
+                register()
+            }
+            get(infoHash)
+        }
+
         private val lock = Mutex()
         private var closed = false
         private var metadata: TorrentMetadata? = null
@@ -176,7 +190,7 @@ class TorrServerEngine(
 
         override suspend fun stats(): TorrentStats = NetworkCounters.shared.measure(TORRSERVER_STATS) {
             ensureOpen()
-            val t = get(infoHash) ?: throw TorrentEngineException(TorrentEngineError.SessionClosed)
+            val t = get(infoHash) ?: restoreMissing() ?: throw TorrentEngineException(TorrentEngineError.SessionClosed)
             TorrentStats(
                 state = when (t.stat) {
                     TsStat.ADDED -> TorrentState.ADDED

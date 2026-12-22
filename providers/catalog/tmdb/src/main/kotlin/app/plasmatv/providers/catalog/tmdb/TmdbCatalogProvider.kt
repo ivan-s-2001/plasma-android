@@ -34,6 +34,8 @@ import java.io.IOException
 import java.io.InterruptedIOException
 import java.time.LocalDate
 import java.util.Locale
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -209,8 +211,7 @@ class TmdbCatalogProvider(
     override suspend fun section(sectionId: String, page: Int): Page<MediaSummary> {
         val def = SECTIONS.firstOrNull { it.section.id == sectionId }
             ?: throw CatalogException(CatalogError.NotFound)
-        val names = genreNames()
-        val dto = getWithFailover(def.path, TmdbPage.serializer()) {
+        val (dto, names) = pageWithGenres(def.path) {
             addQueryParameter("page", page.coerceIn(1, MAX_TMDB_PAGES).toString())
             if (def.regional) addQueryParameter("region", config.region)
             def.params(this, LocalDate.now(clock), clock.zone.id)
@@ -384,8 +385,7 @@ class TmdbCatalogProvider(
             TmdbSubgenres.keywordsOf(filter.type, filter.genreId?.toIntOrNull(), subgenreId)
                 ?: throw CatalogException(CatalogError.NotFound)
         }
-        val names = genreNames()
-        val dto = getWithFailover("discover/${filter.type.key}", TmdbPage.serializer()) {
+        val (dto, names) = pageWithGenres("discover/${filter.type.key}") {
             addQueryParameter("page", page.coerceIn(1, MAX_TMDB_PAGES).toString())
             addQueryParameter("include_adult", "false")
             filter.genreId?.toIntOrNull()?.let { addQueryParameter("with_genres", it.toString()) }
@@ -418,8 +418,7 @@ class TmdbCatalogProvider(
     override suspend fun search(query: String, page: Int): Page<MediaSummary> {
         val q = query.trim().take(100)
         if (q.isEmpty()) return Page(emptyList(), 1, 1)
-        val names = genreNames()
-        val dto = getWithFailover("search/multi", TmdbPage.serializer()) {
+        val (dto, names) = pageWithGenres("search/multi") {
             addQueryParameter("query", q)
             addQueryParameter("page", page.coerceIn(1, MAX_TMDB_PAGES).toString())
             addQueryParameter("include_adult", "false")
@@ -429,6 +428,12 @@ class TmdbCatalogProvider(
             item.toSummary(type, names[type].orEmpty())
         }
         return Page(items, dto.page, dto.totalPages.coerceAtMost(MAX_TMDB_PAGES))
+    }
+
+    // Fetch the page and the two shared dictionaries in one round trip on cold start.
+    private suspend fun pageWithGenres(path: String, params: HttpUrl.Builder.() -> Unit) = coroutineScope {
+        val names = async { genreNames() }
+        getWithFailover(path, TmdbPage.serializer(), params) to names.await()
     }
 
     private suspend fun genreNames(): Map<MediaType, Map<Int, String>> {
@@ -452,8 +457,11 @@ class TmdbCatalogProvider(
         val now = clock.millis()
         if (saved != null && now - saved.second in 0 until GENRES_FRESH_MS) return saved.first
         try {
-            val movie = getWithFailover("genre/movie/list", TmdbGenreList.serializer())
-            val tv = getWithFailover("genre/tv/list", TmdbGenreList.serializer())
+            val (movie, tv) = coroutineScope {
+                val movies = async { getWithFailover("genre/movie/list", TmdbGenreList.serializer()) }
+                val shows = getWithFailover("genre/tv/list", TmdbGenreList.serializer())
+                movies.await() to shows
+            }
             val names = mapOf(
                 MediaType.MOVIE to movie.genres.associate { it.id to it.name.capitalized() },
                 MediaType.SERIES to tv.genres.associate { it.id to it.name.capitalized() },

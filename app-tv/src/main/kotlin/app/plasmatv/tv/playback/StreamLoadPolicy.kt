@@ -9,12 +9,14 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 /**
  * Torrent streams stall and recover: TorrServer may answer slowly or briefly fail while peers
  * come and go. Network errors and 5xx are retried with backoff for ~40 s before the error is
- * shown; client errors (401/403/404/416…) fail at once, retrying cannot fix them.
+ * shown; client errors (401/403/416…) fail at once, retrying cannot fix them.
  */
 @UnstableApi
-internal class StreamLoadPolicy : DefaultLoadErrorHandlingPolicy(MAX_RETRIES) {
+internal class StreamLoadPolicy(private val remoteStream: Boolean = false) : DefaultLoadErrorHandlingPolicy(MAX_RETRIES) {
     override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
         val code = (info.exception as? HttpDataSource.InvalidResponseCodeException)?.responseCode
+        // Give the session poller time to verify and restore a lost remote registration.
+        if (remoteStream && code == 404 && info.errorCount <= 3) return 2_000L
         if (code != null && code in 400..499 && code != 408 && code != 429) return C.TIME_UNSET
         val base = super.getRetryDelayMsFor(info)
         return if (base == C.TIME_UNSET) base else minOf(retryDelayMs(info.errorCount), MAX_DELAY_MS)

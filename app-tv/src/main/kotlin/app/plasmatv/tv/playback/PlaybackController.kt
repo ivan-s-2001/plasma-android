@@ -147,6 +147,14 @@ class PlaybackController internal constructor(
     /** The screen reports whether the offer button is on screen; its 8 s run only then. */
     private var introShownOnScreen = false
     private var player: ExoPlayer? = null
+    internal val refill = RefillPolicy()
+    internal var adaptive: PlasmaLoadControl? = null
+        private set
+    private var droppedBeforeRestart = 0
+    internal val droppedFrames get() = droppedBeforeRestart + (player?.videoDecoderCounters?.droppedBufferCount ?: 0)
+    private var createdAt = 0L
+    internal var startupMs: Long? = null
+        private set
     private val positionEvents = PlaybackPositionEvents { write ->
         player?.let { save(it, write.ended, write.flush) }
     }
@@ -386,14 +394,21 @@ class PlaybackController internal constructor(
         val http = DefaultHttpDataSource.Factory()
             .setDefaultRequestProperties(ready.handle.requestHeaders.toMap())
             .setConnectTimeoutMs(15_000).setReadTimeoutMs(30_000)
-        val loadControl = playerLoadControl(buffer, if (stage == null) null else ({ stage != null }))
+        val ram = context.getSystemService(android.app.ActivityManager::class.java)
+        val low = ram?.isLowRamDevice == true
+        val budget = if (buffer.custom) targetBufferBytes(buffer) else
+            autoPlayerMiB(Runtime.getRuntime().maxMemory() / MIB, defaultHeapHeadroomBytes() / MIB, low) * MIB
+        val loadControl = PlasmaLoadControl(buffer, androidx.media3.exoplayer.upstream.DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE),
+            { stage != null }, ::defaultHeapHeadroomBytes, budget, refill)
+        adaptive = loadControl
+        createdAt = android.os.SystemClock.elapsedRealtime()
         val p = ExoPlayer.Builder(context,
             PlaybackRenderers(context, systemAudio, excludedVideoDecoders, preferSoftwareMpeg4, audioAdjustments))
             // DefaultDataSource: http(s) for the stream, file:// for downloaded external subtitles.
             .setMediaSourceFactory(DefaultMediaSourceFactory(
                 androidx.media3.datasource.DefaultDataSource.Factory(context, DeferredOpenDataSource.Factory(http)),
                 PlaybackExtractors(context, forceDolbyVisionBaseLayer),
-            ).setLoadErrorHandlingPolicy(StreamLoadPolicy()))
+            ).setLoadErrorHandlingPolicy(StreamLoadPolicy(remoteStream = !ready.handle.embedded)))
             .setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000)
             .setLoadControl(loadControl)
             // Slow torrents and imprecise container durations trigger false stuck-buffering/not-ending errors in Media3.
@@ -499,6 +514,7 @@ class PlaybackController internal constructor(
             }
             override fun onRenderedFirstFrame() {
                 if (player === p) {
+                    if (startupMs == null) startupMs = android.os.SystemClock.elapsedRealtime() - createdAt
                     recovery.onFirstFrame()
                     _state.update { it.copy(started = true) }
                 }
@@ -621,6 +637,8 @@ class PlaybackController internal constructor(
         val a = p.audioDecoderCounters?.apply { ensureUpdated() }
         val v = p.videoDecoderCounters?.apply { ensureUpdated() }
         android.util.Log.i(TAG, "release audioOutput=${a?.renderedOutputBufferCount} videoOutput=${v?.renderedOutputBufferCount} videoDropped=${v?.droppedBufferCount}")
+        droppedBeforeRestart += v?.droppedBufferCount ?: 0
+        adaptive = null
         player = null
         p.release()
         _state.update { it.copy(player = null, playing = false) }

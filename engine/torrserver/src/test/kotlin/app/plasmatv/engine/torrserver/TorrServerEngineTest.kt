@@ -163,6 +163,18 @@ class TorrServerEngineTest {
         error("unreachable")
     }
 
+    @Test fun restoreOnlyOnceAfterConfirmedServerLoss() = runBlocking {
+        listBody = "[]"
+        val body = fixture("get-multi-file.json").replace(sintelHash, newHash)
+        getBodies = mutableListOf(200 to body, 404 to "", 200 to body, 404 to "")
+        val session = engine().open(magnet(newHash))
+        session.awaitMetadata(5.seconds)
+        session.stats()
+        assertEquals(TorrentEngineError.SessionClosed, expectError { session.stats() })
+        assertEquals(listOf("list", "add", "get", "get", "list", "add", "get", "get"), actions.toList())
+        session.close()
+    }
+
     @Test
     fun `new torrent is added without saving to db and dropped on close`() = runBlocking {
         val session = engine().open(magnet(newHash))

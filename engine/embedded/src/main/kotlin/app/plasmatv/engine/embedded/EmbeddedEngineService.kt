@@ -59,7 +59,20 @@ class EmbeddedEngineService : Service() {
                 val cache = File(cacheDir, "torrent-engine").apply { mkdirs() }
                 val payload = EmbeddedPayloadCache(cache)
                 payload.clear()
-                val config = embeddedEngineConfig(data, cache, a.engineOptions())
+                val options = a.engineOptions()
+                val manager = getSystemService(android.app.ActivityManager::class.java)
+                val ram = android.app.ActivityManager.MemoryInfo()
+                manager?.getMemoryInfo(ram)
+                // Never raise an explicit cap. Recalculate only on native engine creation.
+                val freeMiB = (ram.availMem - ram.threshold).coerceAtLeast(0L) / (1024 * 1024)
+                val ceiling = when {
+                    manager == null -> options.memoryCacheMiB
+                    manager.isLowRamDevice || ram.lowMemory || freeMiB < 512 -> 128
+                    freeMiB < 1024 -> 256
+                    else -> 512
+                }
+                val config = embeddedEngineConfig(data, cache,
+                    options.copy(memoryCacheMiB = minOf(options.memoryCacheMiB, ceiling)))
                 Log.i("PlasmaEngine", "create storage=${config.storageMode} memory=${config.memoryStorageCapacityBytes} " +
                     "disk=${config.diskCacheCapacityBytes} profile=${config.torrentProfile} upload=${config.uploadMode} " +
                     "mapping=${config.enablePortMapping}")

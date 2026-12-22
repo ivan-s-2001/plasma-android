@@ -34,7 +34,7 @@ class PlayerLoadControlTest {
 
     @Test fun `without a custom buffer the player keeps its values and 64 MiB`() {
         // Stored numbers are ignored while the switch is off.
-        kinds.forEach { build -> assertEquals(expected(50, 50, 1, 2, 0, 64 * 1024 * 1024), build(custom.copy(custom = false)).values()) }
+        kinds.forEach { build -> assertEquals(expected(50, 50, 3, 8, 0, 64 * 1024 * 1024), build(custom.copy(custom = false)).values()) }
     }
 
     @Test fun `a custom buffer reaches both the player and the staged candidate`() {
@@ -47,8 +47,8 @@ class PlayerLoadControlTest {
     }
 
     @Test fun `indicators follow the custom thresholds only when they are on`() {
-        assertEquals(2_500f, startIndicatorMs(PlayerBuffer()))
-        assertEquals(5_000f, rebufferIndicatorMs(PlayerBuffer()))
+        assertEquals(3_000f, startIndicatorMs(PlayerBuffer()))
+        assertEquals(8_000f, rebufferIndicatorMs(PlayerBuffer()))
         assertEquals(3_000f, startIndicatorMs(custom))
         assertEquals(6_000f, rebufferIndicatorMs(custom))
     }
@@ -62,7 +62,7 @@ class PlayerLoadControlTest {
         MediaItem.Builder().setUri("http://127.0.0.1:8090/stream.mkv").build(),
     )
 
-    private fun loadParams(bufferedDurationUs: Long) = LoadControl.Parameters(
+    private fun loadParams(bufferedDurationUs: Long, refill: Boolean = false) = LoadControl.Parameters(
         PlayerId.UNSET,
         timeline,
         MediaSource.MediaPeriodId(timeline.getUidOfPeriod(0)),
@@ -70,10 +70,23 @@ class PlayerLoadControlTest {
         bufferedDurationUs,
         1f,
         true,
-        false,
+        refill,
         C.TIME_UNSET,
         C.TIME_UNSET,
     )
+
+    @Test fun repeatedStallsRequireMorePlayableTimeButRespectTheByteLimit() {
+        val control = playerLoadControl(PlayerBuffer())
+        control.onPrepared(PlayerId.UNSET)
+        assertFalse(control.shouldStartPlayback(loadParams(2_900_000)))
+        assertTrue(control.shouldStartPlayback(loadParams(3_000_000)))
+        assertFalse(control.shouldStartPlayback(loadParams(5_000_000, true)))
+        assertTrue(control.shouldStartPlayback(loadParams(8_000_000, true)))
+        assertFalse(control.shouldStartPlayback(loadParams(8_000_000, true)))
+        assertTrue(control.shouldStartPlayback(loadParams(14_000_000, true)))
+        allocateBytes(control, PLAYER_BUFFER_BYTES)
+        assertTrue(control.shouldStartPlayback(loadParams(4_000_000, true)))
+    }
 
     private fun allocateBytes(control: DefaultLoadControl, bytes: Int) {
         val playerAllocator = control.getAllocator(PlayerId.UNSET)

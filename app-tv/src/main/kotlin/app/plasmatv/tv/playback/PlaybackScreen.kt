@@ -67,7 +67,7 @@ import kotlinx.coroutines.withContext
  * count down and start it on its own; otherwise it only offers the button. [otherRelease]: the file comes
  * from another release picked automatically, the card says so.
  */
-private class NextEpisode(val title: String, val reliable: Boolean, val otherRelease: Boolean = false, val play: () -> Unit)
+private class NextEpisode(val title: String, val reliable: Boolean, val otherRelease: Boolean = false, val file: app.plasmatv.core.model.torrent.TorrentFile? = null, val play: () -> Unit)
 
 /** Thin UI over [PlaybackController]: lifecycle wiring, remote keys and the layers of 18-design-system.md 8.7. */
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -178,7 +178,7 @@ internal fun PlaybackScreen(
         val ref = row.episodeRefs.firstOrNull()
         val currentMapped = rows.firstOrNull { it.source == current }?.let { it.manual.isNotEmpty() || it.confirmed != null } == true
         value = NextEpisode(ref?.shortLabel(text) ?: row.file.name,
-            (row.manual.isNotEmpty() || row.confirmed != null) && currentMapped) {
+            (row.manual.isNotEmpty() || row.confirmed != null) && currentMapped, file = row.file) {
             session.request(PlaybackChoice(ready.files.source, ref, file = row.file))
         }
     }
@@ -273,11 +273,45 @@ internal fun PlaybackScreen(
     val bufferingSince = remember(state.buffering) { interaction }
     val rebuffering = state.buffering && state.started && state.error == null
     val controlsShown = !pip && controlsVisible && switching == null && (panel == null || panel == PlayerPanelKind.TUNE) && !nextVisible && (!rebuffering || interaction > bufferingSince)
-    // Torrent statistics are polled only while something shows them; the session's single owner reads.
+    val health = remember(controller) { PlaybackHealth() }
     var torrent by remember(ready) { mutableStateOf<TorrentStats?>(null) }
-    val statsWanted = state.started && state.error == null && rebuffering && panel == null && switching == null
-    LaunchedEffect(statsWanted) {
-        if (statsWanted) selection.statsAt(STATS_INTERVAL_MS).collect { torrent = it }
+    var surplus by remember(controller) { mutableStateOf(false) }
+    val statsWanted = state.started && state.player != null && state.error == null && switching == null &&
+        (state.playing || rebuffering || panel == PlayerPanelKind.TUNE)
+    LaunchedEffect(ready, statsWanted) {
+        if (statsWanted) selection.statsAt(ready, STATS_INTERVAL_MS).collect { torrent = it }
+        else torrent = null
+    }
+    val latestStats by rememberUpdatedState(torrent)
+    LaunchedEffect(controller, statsWanted) {
+        if (!statsWanted) {
+            surplus = false
+            controller.adaptive?.atRisk = false
+            return@LaunchedEffect
+        }
+        while (true) {
+            val sample = controller.state.value
+            val stats = latestStats
+            health.sample(android.os.SystemClock.elapsedRealtime(), sample.positionMs, sample.bufferedMs,
+                sample.durationMs, ready.file.sizeBytes, sample.player?.playbackParameters?.speed ?: 1f,
+                stats?.downloadSpeedBytesPerSecond, sample.playing, stats?.preloadedBytes.takeIf { ready.handle.embedded })
+            controller.adaptive?.atRisk = sample.buffering || (health.runway ?: Double.MAX_VALUE) < 30
+            surplus = health.surplus
+            delay(1000)
+        }
+    }
+    val warmFile = upcoming?.file?.takeIf {
+        ready.handle.embedded && upcoming?.reliable == true && settings?.nextEpisodeAutoPlay == true &&
+            surplus && state.playing && !state.buffering && switching == null &&
+            state.durationMs - state.positionMs in 30000L..90000L &&
+            state.bufferedMs - state.positionMs >= 24000L && defaultHeapHeadroomBytes() > 48L * MIB
+    }
+    var attempted by remember(ready) { mutableStateOf(false) }
+    LaunchedEffect(ready, warmFile) {
+        if (warmFile != null && !attempted) {
+            attempted = true
+            selection.warmEpisode(ready, warmFile)
+        }
     }
     // The splash subscribes at its own faster rate; remembered so recomposition does not re-subscribe.
     val preparingStats = remember(selection) { selection.statsAt(PREPARING_STATS_INTERVAL_MS) }
@@ -426,13 +460,13 @@ internal fun PlaybackScreen(
             }
             failure != null -> ErrorLayer(failure, target.title ?: ready.file.name, episodeLine, state.positionMs,
                 saved = state.started && target.media != null && state.durationMs > 0, backdropUrl,
-                if (state.started) null else files, if (state.started) null else sources, controller::retry, exit)
+                if (state.started) null else files, sources, controller::retry, exit)
             !state.started -> PreparingView(target.title, episodeLine, PreparePhase.BUFFERING, ready.files.metadata, ready.file,
                 backdropUrl, onCancel = exit, onSources = sources, stats = preparingStats, nextSource = safeNextSource, cancelHint = cancelHint,
                 bufferedFraction = (state.bufferedMs - state.positionMs).takeIf { it > 0 }?.let { it.toFloat() / startIndicatorMs(session.buffer) },
                 titleLogoUrl = target.titleLogoUrl)
             else -> {
-                if (rebuffering && panel == null) BufferingLayer(state, torrent, rebufferIndicatorMs(session.buffer))
+                if (rebuffering && panel == null) BufferingLayer(state, if (session.buffer.custom) rebufferIndicatorMs(session.buffer) else controller.refill.goalMs.toFloat())
                 Controls(state, target.title ?: ready.file.name, series, previous, upcoming, visible = controlsShown, episodeName = episodeName,
                     onExit = exit, onFrame = { changeDefaults(keep, FrameMode.entries[(frame.ordinal + 1) % FrameMode.entries.size], speed) },
                     onPip = if (canPip && activity != null) ({
@@ -462,7 +496,7 @@ internal fun PlaybackScreen(
                     PlayerPanelKind.TUNE -> TunePanel(speed, frame, { changeDefaults(keep, frame, it) }, { changeDefaults(keep, it, speed) }, ::dismissPanel,
                         keep, { changeDefaults(it, frame, speed) }, settings?.nextEpisodeAutoPlay, { enabled ->
                             scope.launch { container.settings.set(app.plasmatv.tv.data.SettingKeys.NEXT_EPISODE_AUTO_PLAY, enabled.toString()) }
-                        }, state, controller, target.media, engineLabel)
+                        }, state, controller, target.media, engineLabel, health, torrent)
                     null -> Unit
                 }
                 if (nextVisible) NextEpisodeCard(upcoming, ended, counting = shouldCountNextEpisode(settings?.nextEpisodeAutoPlay == true, upcoming.reliable, countdownStopped),
@@ -547,15 +581,13 @@ internal fun playbackStatItems(bufferAheadMs: Long?, stats: TorrentStats?, text:
     (stats?.activePeers ?: stats?.totalPeers)?.takeIf { it >= 0 }?.let { StatItem(peersWord(it, text), PlayerIcon.StatPeers) },
 )
 
-/** Догрузка (8.7): ring, statistics and the refill bar over a 35% dim; no controls of its own. */
+/** Догрузка (8.7): ring and the refill bar over a 35% dim; no controls of its own. */
 @Composable
-private fun BufferingLayer(state: PlaybackUiState, torrent: TorrentStats?, refillMs: Float) {
-    val text = app.plasmatv.tv.ui.profile.rememberProfileText()
+private fun BufferingLayer(state: PlaybackUiState, refillMs: Float) {
     val ahead = (state.bufferedMs - state.positionMs).coerceAtLeast(0)
     Box(Modifier.fillMaxSize().background(PlasmaColors.Bg.copy(alpha = PlasmaScrim.BufferingDim)), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PlasmaSpace.x3)) {
             BufferingRing(ahead.toFloat() / refillMs)
-            TorrentStatLine(playbackStatItems(ahead, torrent, text), style = MaterialTheme.typography.bodyMedium)
             ThinBar(ahead.toFloat() / refillMs, PlasmaSize.BufferBar, PlasmaColors.Focus)
         }
     }
@@ -798,12 +830,13 @@ internal fun formatPlaybackSpeed(speed: Float, languageTag: String): String =
 private fun TunePanel(
     speed: Float, frame: FrameMode, onSpeed: (Float) -> Unit, onFrame: (FrameMode) -> Unit,
     onDismiss: () -> Unit, keep: Boolean, onKeep: (Boolean) -> Unit, auto: Boolean?, onAuto: (Boolean) -> Unit,
-    state: PlaybackUiState, controller: PlaybackController, media: app.plasmatv.core.model.media.MediaId?, engineLabel: String,
+    state: PlaybackUiState, controller: PlaybackController, media: app.plasmatv.core.model.media.MediaId?, engineLabel: String, health: PlaybackHealth, stats: TorrentStats?,
 ) {
     val first = remember { FocusRequester() }
     val language = LocalUiLanguage.current
     val text = app.plasmatv.tv.ui.profile.rememberProfileText()
     var qr by remember { mutableStateOf<String?>(null) }
+    var diagnostics by remember { mutableStateOf(false) }
     val code = qr
     if (code != null) {
         val label = text(if (code.startsWith("https://")) R.string.cinema_share else R.string.cinema_diagnostics)
@@ -812,6 +845,26 @@ private fun TunePanel(
                 app.plasmatv.tv.ui.settings.PairingQr(code, label)
                 Text(code, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(PlasmaSpace.x3))
             }
+        }
+        return
+    }
+    if (diagnostics) {
+        PlayerPanel({ diagnostics = false }, first, text(R.string.cinema_diagnostics), text(R.string.remote_close), compact = true) {
+            val policy = controller.refill
+            val memory = controller.adaptive
+            val ahead = (state.bufferedMs - state.positionMs).coerceAtLeast(0)
+            fun mbps(value: Double?) = value?.let { String.format(Locale.ROOT, "%.1f", it / 125000) } ?: "—"
+            val reserve = health.runway?.let { clock((it * 1000).toLong()) } ?: "—"
+            val total = policy.stalledMs(System.nanoTime() / 1_000_000)
+            val info = text(R.string.cinema_health, engineLabel, mbps(health.speed), mbps(health.bitrate),
+                clock(ahead), reserve, stats?.activePeers?.toString() ?: "—",
+                stats?.preloadedBytes?.let { (it / MIB).toString() } ?: "—",
+                (memory?.allocatedBytes ?: 0) / MIB, (memory?.budget ?: 0) / MIB,
+                policy.stalls, clock(total), policy.lastMs, controller.startupMs?.toString() ?: "—", controller.droppedFrames)
+            Text(info, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(PlasmaSpace.x3))
+            SettingRow("QR", null, { qr = listOfNotNull("Plasma " + app.plasmatv.tv.BuildConfig.VERSION_NAME,
+                engineLabel, state.videoFormat, state.audioFormat, clock(state.positionMs)).joinToString(" / ") },
+                Modifier.focusRequester(first), icon = PlasmaIcon.Info)
         }
         return
     }
@@ -831,10 +884,7 @@ private fun TunePanel(
         if (media?.namespace == "tmdb" && media.value.toLongOrNull() != null) {
             SettingRow(text(R.string.cinema_share), null, { qr = "https://www.themoviedb.org/${media.type.key}/${media.value}" }, icon = PlasmaIcon.Open)
         }
-        SettingRow(text(R.string.cinema_diagnostics), null, {
-            qr = listOfNotNull("Plasma ${app.plasmatv.tv.BuildConfig.VERSION_NAME}", "Android ${android.os.Build.VERSION.SDK_INT}",
-                engineLabel, state.videoFormat, state.audioFormat, clock(state.positionMs)).joinToString(" / ")
-        }, icon = PlasmaIcon.Info)
+        SettingRow(text(R.string.cinema_diagnostics), null, { diagnostics = true }, icon = PlasmaIcon.Info)
     }
 }
 
@@ -924,8 +974,8 @@ private const val LOW_BUFFER_MS = 5_000L
  * Full scale of the start and refill indicators with the player's own buffer (Media3 1.11.1 itself needs
  * only 1 s and 2 s). With «Свой буфер» the scale is the user's threshold.
  */
-private const val START_BUFFER_MS = 2_500f
-private const val REBUFFER_MS = 5_000f
+private const val START_BUFFER_MS = 3_000f
+private const val REBUFFER_MS = 8_000f
 internal fun startIndicatorMs(buffer: app.plasmatv.tv.data.PlayerBuffer) = if (buffer.custom) buffer.startSec * 1000f else START_BUFFER_MS
 internal fun rebufferIndicatorMs(buffer: app.plasmatv.tv.data.PlayerBuffer) = if (buffer.custom) buffer.rebufferSec * 1000f else REBUFFER_MS
 private const val LANGUAGE_GROUPING = 6

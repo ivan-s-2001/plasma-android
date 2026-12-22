@@ -199,5 +199,6 @@
     <string name="cinema_autoplay">Автопереход на следующую серию</string>
     <string name="cinema_pip">Картинка в картинке</string>
     <string name="cinema_share">Поделиться ссылкой</string>
-    <string name="cinema_diagnostics">Данные для сообщения о проблеме</string>
+    <string name="cinema_diagnostics">Диагностика</string>
+    <string name="cinema_health">%1$s\n↓ %2$s Мбит/с   ·   Видео ≈ %3$s Мбит/с\nЗапас %4$s   ·   До остановки ≈ %5$s\nПиры %6$s   ·   Загружено вперёд %7$s МиБ\nMedia3 %8$d / %9$d МиБ\nОстановки %10$d   ·   Всего %11$s\nПоследнее восстановление %12$d мс\nСтарт %13$s мс   ·   Пропущено кадров %14$d</string>
 </resources>

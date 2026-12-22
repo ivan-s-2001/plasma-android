@@ -1,6 +1,7 @@
 package app.plasmatv.tv.ui.files
 
 import app.plasmatv.core.model.media.EpisodeRef
+import app.plasmatv.core.network.execute
 import app.plasmatv.core.model.source.SourceCandidate
 import app.plasmatv.core.model.torrent.*
 import app.plasmatv.tv.data.NetworkKind
@@ -184,6 +185,44 @@ class TorrentSelection(
                     android.util.Log.w("TorrentSelection", "Failed to release a prepared stream")
                 }
             }
+        }
+    }
+
+    /** Only the built-in loopback bridge. Never open another torrent or replace the active reader. */
+    internal suspend fun warmEpisode(current: TorrentSelectionState.Ready, file: TorrentFile) {
+        val active = session ?: return
+        if (!current.handle.embedded || statsReady.value !== current || current.file.id == file.id ||
+            file !in current.files.metadata.files || !file.isVideo) return
+        try {
+            withTimeoutOrNull(8000) {
+                val handle = active.prepare(file.id)
+                try {
+                    ensureActive()
+                    if (!handle.embedded || session !== active || statsReady.value !== current) return@withTimeoutOrNull
+                    val request = okhttp3.Request.Builder().url(handle.uri).header("Range", "bytes=0-2097151").build()
+                    if (request.url.host != "127.0.0.1") return@withTimeoutOrNull
+                    warmClient.execute(request, Dispatchers.IO) { response ->
+                        if (response.code == 206) {
+                            val input = response.body.byteStream()
+                            val chunk = ByteArray(32768)
+                            var remaining = 2 * 1024 * 1024
+                            while (remaining > 0) {
+                                ensureActive()
+                                val n = input.read(chunk, 0, minOf(chunk.size, remaining))
+                                if (n <= 0) break
+                                remaining -= n
+                            }
+                        }
+                        Unit
+                    }
+                } finally {
+                    releaseStreams(active, listOf(handle), current.streams)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Speculative reads must never change playback or surface an error.
         }
     }
 
@@ -381,3 +420,9 @@ val TorrentSelectionState.stepsBackToFiles: Boolean get() {
 /** Heuristic for displaying samples separately; never maps a name to an episode or file ID. */
 val TorrentFile.isSample: Boolean get() = SAMPLE.containsMatchIn(path)
 private val SAMPLE = Regex("(^|[/\\\\ ._\\-])(samples?|trailers?|preview|образец|трейлер)(?=$|[/\\\\ ._\\-])", RegexOption.IGNORE_CASE)
+
+
+private val warmClient by lazy {
+    okhttp3.OkHttpClient.Builder().proxy(java.net.Proxy.NO_PROXY).followRedirects(false)
+        .retryOnConnectionFailure(false).callTimeout(6, java.util.concurrent.TimeUnit.SECONDS).build()
+}

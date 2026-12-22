@@ -69,6 +69,20 @@ class TmdbCatalogProviderTest {
         OkHttpClient(),
     )
 
+    @Test fun coldPageAndGenresOverlap() = runBlocking {
+        val gate = java.util.concurrent.CountDownLatch(3)
+        val original = server.dispatcher
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                gate.countDown()
+                if (!gate.await(4, java.util.concurrent.TimeUnit.SECONDS)) return MockResponse.Builder().code(503).build()
+                return original.dispatch(request)
+            }
+        }
+        assertTrue(provider().section("movie_popular").items.isNotEmpty())
+        assertEquals(3, requests.size)
+    }
+
     @Test fun apiAndArtworkUseSeparateBasePaths() = runBlocking {
         forced = 200 to fixture("movie-157336.json")
         val apiBase = server.url("/custom/3/")

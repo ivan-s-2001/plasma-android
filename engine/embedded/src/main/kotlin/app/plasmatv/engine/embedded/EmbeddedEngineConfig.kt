@@ -16,7 +16,7 @@ private const val PIECE_CACHE_BYTES = 64L * 1024 * 1024
 internal fun embeddedEngineConfig(data: File, cache: File, options: EmbeddedEngineOptions) = NuvioEngineConfig(
     dataDirectory = data,
     cacheDirectory = cache,
-    memoryCacheCapacityBytes = PIECE_CACHE_BYTES,
+    memoryCacheCapacityBytes = minOf(PIECE_CACHE_BYTES, options.memoryCacheMiB * 1024L * 1024 / 4),
     diskCacheCapacityBytes = 0,
     // Fixed configuration (owner decision 2026-12-20): users do not choose a torrent profile.
     torrentProfile = NuvioTorrentProfile.Balanced,

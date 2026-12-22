@@ -30,7 +30,7 @@ internal const val DEADLOCK_OVERFLOW_MAX_BYTES = 64 * 1024 * 1024
 internal const val DEADLOCK_HEAP_HEADROOM_BYTES = 48L * 1024 * 1024
 
 private const val STAGING_BYTES = 16 * 1024 * 1024
-private const val STAGING_MIN_US = 2_000_000L
+private const val STAGING_MIN_US = 3_000_000L
 
 internal fun targetBufferBytes(buffer: PlayerBuffer, maxTargetMb: Int = PlayerBuffer.maxTargetMb()): Int =
     if (buffer.custom && buffer.targetMb > 0) buffer.targetMb.coerceAtMost(maxTargetMb) * 1024 * 1024 else PLAYER_BUFFER_BYTES
@@ -77,35 +77,64 @@ internal fun playerLoadControl(
  * - staging cap: avoids filling a second full player buffer during episode/source switch overlap.
  */
 @androidx.annotation.OptIn(UnstableApi::class)
-private class PlasmaLoadControl(
-    buffer: PlayerBuffer,
+internal class PlasmaLoadControl(
+    private val buffer: PlayerBuffer,
     private val allocator: DefaultAllocator,
     private val staging: (() -> Boolean)?,
     private val heapHeadroomBytes: () -> Long,
+    val budget: Int = targetBufferBytes(buffer),
+    val refill: RefillPolicy = RefillPolicy(),
 ) : DefaultLoadControl(
     allocator,
     if (buffer.custom) buffer.minSec * 1000 else DEFAULT_MIN_BUFFER_MS,
     if (buffer.custom) buffer.minSec * 1000 else DEFAULT_MIN_BUFFER_FOR_LOCAL_PLAYBACK_MS,
     if (buffer.custom) buffer.maxSec * 1000 else DEFAULT_MAX_BUFFER_MS,
     if (buffer.custom) buffer.maxSec * 1000 else DEFAULT_MAX_BUFFER_FOR_LOCAL_PLAYBACK_MS,
-    if (buffer.custom) buffer.startSec * 1000 else DEFAULT_BUFFER_FOR_PLAYBACK_MS,
-    if (buffer.custom) buffer.startSec * 1000 else DEFAULT_BUFFER_FOR_PLAYBACK_FOR_LOCAL_PLAYBACK_MS,
-    if (buffer.custom) buffer.rebufferSec * 1000 else DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
-    if (buffer.custom) buffer.rebufferSec * 1000 else DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_FOR_LOCAL_PLAYBACK_MS,
-    targetBufferBytes(buffer), false, false,
+    if (buffer.custom) buffer.startSec * 1000 else 3_000,
+    if (buffer.custom) buffer.startSec * 1000 else 3_000,
+    if (buffer.custom) buffer.rebufferSec * 1000 else 8_000,
+    if (buffer.custom) buffer.rebufferSec * 1000 else 8_000,
+    budget, false, false,
     if (buffer.custom) buffer.backSec * 1000 else DEFAULT_BACK_BUFFER_DURATION_MS,
     if (buffer.custom) buffer.backSec > 0 else DEFAULT_RETAIN_BACK_BUFFER_FROM_KEYFRAME,
 ) {
     /** The candidate must still reach the start threshold, however long the user made it. */
     private val stagingUs = maxOf(STAGING_MIN_US, if (buffer.custom) buffer.startSec * 1_000_000L else 0L)
-    private val maxOverflowBytes = targetBufferBytes(buffer).toLong() + DEADLOCK_OVERFLOW_MAX_BYTES
+    private val maxOverflowBytes = budget.toLong() + DEADLOCK_OVERFLOW_MAX_BYTES
+
+    @Volatile var atRisk = false
+    val allocatedBytes get() = allocator.totalBytesAllocated
+
+    override fun shouldStartPlayback(parameters: LoadControl.Parameters): Boolean {
+        refill.update(parameters.rebuffering, System.nanoTime() / 1_000_000)
+        val ready = super.shouldStartPlayback(parameters)
+        if (!ready) return false
+        if (buffer.custom || !parameters.rebuffering || staging?.invoke() == true) {
+            refill.update(false, System.nanoTime() / 1_000_000)
+            return true
+        }
+        // At the byte ceiling waiting for more time could deadlock a high-bitrate remux.
+        val start = allocatedBytes >= budget || parameters.bufferedDurationUs >= refill.goalMs * 1000L * parameters.playbackSpeed
+        if (start) refill.update(false, System.nanoTime() / 1_000_000)
+        return start
+    }
 
     override fun shouldContinueLoading(parameters: LoadControl.Parameters): Boolean {
         val allocated = allocator.totalBytesAllocated.toLong()
         val withinStagingCap = staging == null || !staging() ||
             allocated < STAGING_BYTES || parameters.bufferedDurationUs < stagingUs
         if (!withinStagingCap) return false
-        if (super.shouldContinueLoading(parameters)) return true
+        val loading = super.shouldContinueLoading(parameters)
+        if (loading) {
+            // Reserve codec headroom, but never block reaching a mandatory refill threshold.
+            if (!buffer.custom && !parameters.rebuffering && parameters.bufferedDurationUs >= 12_000_000L &&
+                heapHeadroomBytes() < 32L * MIB) return false
+            return true
+        }
+        // Use a small, reversible reserve for high bitrate streams as the playable window shrinks.
+        if (!buffer.custom && staging?.invoke() != true && atRisk &&
+            parameters.bufferedDurationUs < 24_000_000L && allocated < budget + 16L * MIB &&
+            heapHeadroomBytes() > 64L * MIB) return true
         return shouldOverflowForDeadlock(
             bufferedDurationUs = parameters.bufferedDurationUs,
             allocatedBytes = allocated,
