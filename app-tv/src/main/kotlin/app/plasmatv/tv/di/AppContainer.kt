@@ -416,12 +416,12 @@ class AppContainer(context: Context) {
     }
     /** What a stored answer depends on besides the section: adapter, catalog language and region (TMDB: [TmdbConfig.DEFAULT_REGION]). */
     internal fun homePageCache(s: AppSettings) = app.plasmatv.tv.data.home.HomePageCache(catalogStore,
-        "${selectedCatalog(s).id}/${s.language}/${TmdbConfig.DEFAULT_REGION}${s.tmdbApiCacheSuffix()}/lampa-v2-${if (s.kinopoiskKey.isBlank()) "tmdb" else "kp"}")
+        "${selectedCatalog(s).id}/${s.language}/${TmdbConfig.DEFAULT_REGION}${s.tmdbApiCacheSuffix()}/lampa-v3-${if (s.kinopoiskKey.isBlank()) "tmdb" else "kp"}")
 
     internal fun catalogMetadataCache(s: AppSettings): app.plasmatv.tv.data.home.CatalogMetadataCache {
         val started = catalogCacheReset.revision
         return app.plasmatv.tv.data.home.CatalogMetadataCache(
-            catalogStore, "${selectedCatalog(s).id}/${s.language}/${TmdbConfig.DEFAULT_REGION}${s.tmdbApiCacheSuffix()}",
+            catalogStore, "${selectedCatalog(s).id}/${s.language}/${TmdbConfig.DEFAULT_REGION}${s.tmdbApiCacheSuffix()}/ratings-v2-${if (s.kinopoiskKey.isBlank()) "tmdb" else "kp"}",
             app.plasmatv.tv.data.tmdbImageCandidates(s).firstOrNull()?.toString(),
             writeIfCurrent = { write -> catalogCacheReset.writeIfCurrent(started, write) },
         )

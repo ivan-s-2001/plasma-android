@@ -16,6 +16,7 @@ internal data class TmdbPage(
 internal data class TmdbListItem(
     val id: Long,
     val adult: Boolean = false,
+    @SerialName("imdb_id") val imdbId: String? = null,
     @SerialName("media_type") val mediaType: String? = null,
     val title: String? = null,
     val name: String? = null,

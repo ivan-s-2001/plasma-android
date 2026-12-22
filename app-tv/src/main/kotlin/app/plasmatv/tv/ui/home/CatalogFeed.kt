@@ -13,6 +13,8 @@ import app.plasmatv.tv.ui.LoadState
 import app.plasmatv.tv.ui.RowTail
 import app.plasmatv.tv.ui.catalog.PagedItems
 import app.plasmatv.tv.ui.catalog.Pager
+import app.plasmatv.tv.ui.catalog.CatalogVisibility
+import app.plasmatv.tv.ui.catalog.FILTER_EMPTY_PAGE_LIMIT
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -62,6 +64,15 @@ class CatalogFeed(
     load: (suspend (sectionId: String, page: Int) -> Page<MediaSummary>)? = null,
 ) {
     private val defaultSource = load?.let { FeedSource(cache, load = it) }
+
+    private var visibility = CatalogVisibility()
+
+    /** Apply a snapshot on entry, preserving provider pages and first-page cache independently. */
+    internal fun setVisibility(next: CatalogVisibility) {
+        if (visibility == next) return
+        visibility = next
+        entries.values.forEach { entry -> entry.present(entry.pager.state.value, force = false) }
+    }
 
     private val permits = Semaphore(maxConcurrent)
     private val _rows = MutableStateFlow<List<HomeRow>>(emptyList())
@@ -161,11 +172,30 @@ class CatalogFeed(
                 pager.state.collect { state ->
                     val fromRetry = retrying
                     if (!state.loading) retrying = false
-                    val row = state.toRow(section, retrying, waiting = !started)
-                    focusHeld.submit(section.id, row, force = fromRetry, changes = replacesShownCards(_rows.value.firstOrNull { it.section.id == section.id }, row))
-                    if (row.isEmptyFeedRow()) advance()
+                    present(state, force = fromRetry)
                 }
             }
+        }
+
+        fun present(state: PagedItems, force: Boolean) {
+            val filtered = visibility.apply(state.items)
+            val skippedAll = state.items.isNotEmpty() && filtered.isEmpty()
+            val scanFurther = skippedAll && state.page >= 1 && state.page < FILTER_EMPTY_PAGE_LIMIT &&
+                state.hasMore && state.error == null && !state.stale
+            val row = state.copy(items = filtered,
+                cachedPageStart = state.cachedPageStart?.let { start -> state.items.take(start).count(visibility::shows) })
+                .toRow(section, retrying, waiting = !started)
+            // A hidden first page must not be mistaken for the provider's end. Keep the shelf's
+            // placeholder while scanning a bounded number of pages, under the usual semaphore.
+            val shown = when {
+                skippedAll && state.error != null -> row.copy(state = LoadState.Failed(state.error), hideWhenEmpty = false)
+                scanFurther -> row.copy(state = LoadState.Loading)
+                else -> row
+            }
+            focusHeld.submit(section.id, shown, force = force,
+                changes = replacesShownCards(_rows.value.firstOrNull { it.section.id == section.id }, shown))
+            if (scanFurther && !state.loading && !left && started) loadMore(section.id)
+            if (shown.isEmptyFeedRow()) advance()
         }
 
         fun isEmptyRow() = _rows.value.firstOrNull { it.section.id == section.id }?.isEmptyFeedRow() == true
@@ -293,9 +323,14 @@ class CatalogFeed(
      * were not asked for yet, and the first [initialRows] if they were cancelled. Rows start in screen order.
      */
     fun approach(sectionId: String?) {
+        val returning = left
         left = false
         focusHeld.focus(sectionId)
         if (orderInterrupted) startOrdering()
+        if (returning && visibility.active) entries.values.filter { it.started }.forEach { entry ->
+            val state = entry.pager.state.value
+            if (state.items.isNotEmpty() && visibility.apply(state.items).isEmpty()) entry.present(state, force = false)
+        }
         advance()
     }
 

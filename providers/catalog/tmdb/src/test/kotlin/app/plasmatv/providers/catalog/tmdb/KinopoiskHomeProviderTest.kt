@@ -104,8 +104,9 @@ class KinopoiskHomeProviderTest {
             "kp_premieres", "kp_popular_movies", "kp_popular_series", "kp_year_best", "kp_top_movies", "kp_top_series"),
             tmdb.homeSections().take(15).map { it.id })
         assertEquals(listOf("movie_now","movie_trend_day","movie_trend_week","movie_upcoming","movie_popular","tv_popular","movie_top","tv_top"), tmdb.homeSections().drop(15).take(8).map { it.id })
-        assertEquals(19, tmdb.homeSections().count { it.id.startsWith("genre_") })
-        assertEquals(15, tmdb.homeSections().count { it.id.startsWith("keyword_") })
+        assertEquals(8, tmdb.homeSections().count { it.id.startsWith("genre_") })
+        assertEquals(3, tmdb.homeSections().count { it.id.startsWith("keyword_") })
+        assertEquals(48, tmdb.homeSections().size)
         assertTrue(requests.isEmpty())
     }
 

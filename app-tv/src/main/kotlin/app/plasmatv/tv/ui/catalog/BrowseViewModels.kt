@@ -54,7 +54,7 @@ data class PagedItems(
  * Pager over a page loader. Every new query cancels the previous one, so results of an old filter
  * or search text never land in the list. Lives in a ViewModel: back navigation restores items.
  */
-class Pager(private val scope: kotlinx.coroutines.CoroutineScope) {
+class Pager(private val scope: kotlinx.coroutines.CoroutineScope, private val mergeAcrossSources: Boolean = false) {
     private val _state = MutableStateFlow(PagedItems(hasMore = false))
     val state = _state.asStateFlow()
     private var loader: (suspend (Int) -> Page<MediaSummary>)? = null
@@ -210,11 +210,13 @@ class Pager(private val scope: kotlinx.coroutines.CoroutineScope) {
         val base = if (next == 1) emptyList() else before.items.take(before.cachedPageStart ?: before.items.size)
         val seen = seenOf(base)
         val fresh = page.items.filter { seen.add(it.id).also { added -> if (added) idsHashed++ } }
-        seenCount = base.size + fresh.size
+        val merged = if (mergeAcrossSources && !refreshing && refreshError == null)
+            app.plasmatv.core.model.media.mergeSearchResults(base, page.items) else base + fresh
+        seenCount = if (mergeAcrossSources) -1 else merged.size
         val staleResult = refreshing || refreshError != null
         _state.update { old ->
             old.copy(
-                items = base + fresh,
+                items = merged,
                 page = if (staleResult) old.page else next,
                 hasMore = staleResult || (page.hasMore && page.items.isNotEmpty()),
                 loading = refreshing,

@@ -25,4 +25,6 @@ fun imdbRating(id: MediaId, imdbId: String? = null, load: Boolean = true): Doubl
 }
 
 /** TMDB rating of a summary; null without votes (the provider drops those). */
-fun MediaSummary.tmdbRating(): Double? = rating?.takeIf { it.source == "TMDB" }?.value
+fun MediaSummary.tmdbRating(): Double? = ratingFrom("TMDB")?.value
+
+fun MediaSummary.kinopoiskRating(): Double? = ratingFrom("Кинопоиск")?.value

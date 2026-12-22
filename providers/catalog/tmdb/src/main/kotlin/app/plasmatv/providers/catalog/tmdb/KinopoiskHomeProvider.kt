@@ -59,7 +59,9 @@ class KinopoiskHomeProvider(
         return MediaSummary(MediaId(NAMESPACE, mediaType, id.toString()), name,
             title(nameOriginal, nameEn)?.takeUnless { it == name }, year, title(description, shortDescription),
             genres.mapNotNull { it.genre }, ratingKinopoisk?.takeIf { it in 0.1..10.0 }?.let { Rating("Кинопоиск", it, ratingKinopoiskVoteCount) },
-            Artwork(image(posterUrlPreview) ?: image(posterUrl), image(coverUrl) ?: image(posterUrl)))
+            Artwork(image(posterUrlPreview) ?: image(posterUrl), image(coverUrl) ?: image(posterUrl)),
+            additionalRatings = listOfNotNull(ratingImdb?.takeIf { it in 0.1..10.0 }?.let { Rating("IMDb", it, ratingImdbVoteCount) }),
+            externalImdbId = verifiedImdbId(imdbId), releaseDate = date(premiereRu))
     }
 
     private suspend fun getFilters(): Filters = filterLock.withLock {
@@ -200,6 +202,16 @@ class KinopoiskHomeProvider(
 
     override suspend fun imdbId(id: MediaId) = request<Film>("api/v2.2/films/${requireId(id)}").imdbId
 
+    /** Exact IMDb lookup, not a title guess. Only used from cached detail loading. */
+    internal suspend fun ratingsByImdb(type: MediaType, imdb: String): List<Rating> {
+        val known = verifiedImdbId(imdb) ?: return emptyList()
+        val data = request<Films>("api/v2.2/films") { addQueryParameter("imdbId", known) }
+        val item = data.items.mapNotNull { it.summary() }.singleOrNull {
+            it.id.type == type && it.externalImdbId == known
+        } ?: return emptyList()
+        return (listOfNotNull(item.rating) + item.additionalRatings).distinctBy { it.source }
+    }
+
     override suspend fun search(query: String, page: Int): Page<MediaSummary> =
         if (query.isBlank()) Page(emptyList(), page, page) else films(page, keyword = query.trim().take(100))
 
@@ -261,6 +273,7 @@ class KinopoiskHomeProvider(
         val posterUrl: String? = null, val posterUrlPreview: String? = null, val coverUrl: String? = null,
         val logoUrl: String? = null, val description: String? = null, val shortDescription: String? = null,
         val imdbId: String? = null, val ratingKinopoisk: Double? = null, val ratingKinopoiskVoteCount: Int? = null,
+        val ratingImdb: Double? = null, val ratingImdbVoteCount: Int? = null,
         val filmLength: Int? = null, val slogan: String? = null, val ratingAgeLimits: String? = null, val premiereRu: String? = null,
         val countries: List<Country> = emptyList(), val genres: List<GenreName> = emptyList(),
     )

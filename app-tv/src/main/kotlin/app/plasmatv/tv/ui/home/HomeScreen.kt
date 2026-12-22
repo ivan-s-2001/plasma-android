@@ -460,7 +460,7 @@ private fun HomeBannerText(preview: MediaSummary?, pending: Boolean) {
                 Spacer(Modifier.height(PlasmaSpace.x3))
                 preview?.let { item ->
                     // 7.5: «Фильм · … · 2026» and the IMDb / TMDB badges in one line.
-                    MetaWithRatings(item.metaLine(movieLabel = text(R.string.home_type_movie), seriesLabel = text(R.string.home_type_series), language = language), imdbRating(item.id), item.tmdbRating())
+                    MetaWithRatings(item.metaLine(movieLabel = text(R.string.home_type_movie), seriesLabel = text(R.string.home_type_series), language = language), item.ratingFrom("IMDb")?.value ?: imdbRating(item.id, item.externalImdbId), item.tmdbRating(), kinopoisk = item.ratingFrom("Кинопоиск")?.value)
                     Spacer(Modifier.height(PlasmaSpace.x3))
                     Text(item.overview ?: text(R.string.home_no_overview), style = MaterialTheme.typography.bodyLarge,
                         color = PlasmaColors.TextSecondary, maxLines = 3, overflow = TextOverflow.Ellipsis)

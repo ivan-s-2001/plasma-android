@@ -195,7 +195,7 @@ fun PlasmaShell(container: AppContainer, settings: AppSettings?, idle: IdleTimer
                     val vm: CatalogBrowseViewModel = viewModel(factory = viewModelFactory { initializer { CatalogBrowseViewModel(container) } })
                     val configuration = settings?.let(container::catalogConfiguration)
                     LaunchedEffect(vm, configuration) { settings?.let(vm::configure) }
-                    CatalogScreen(vm, { nav.open(Details(it)) }, { nav.back() }, openSettings)
+                    CatalogScreen(vm, { nav.open(Details(it)) }, { nav.back() }, openSettings, settings)
                 }
                 entry<Search> {
                     val vm: SearchViewModel = viewModel(factory = viewModelFactory { initializer { SearchViewModel(container) } })

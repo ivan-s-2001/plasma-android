@@ -21,7 +21,15 @@ data class MediaSummary(
     val genres: List<String>,
     val rating: Rating?,
     val artwork: Artwork,
-)
+    val additionalRatings: List<Rating> = emptyList(),
+    val externalImdbId: String? = null,
+    val releaseDate: LocalDate? = null,
+    /** Search-page aliases only; never used as persistent identity or to rewrite history. */
+    val searchAliases: Set<MediaId> = emptySet(),
+) {
+    fun ratingFrom(source: String): Rating? =
+        (listOfNotNull(rating) + additionalRatings).firstOrNull { it.source == source }
+}
 
 data class SeasonSummary(
     val number: Int,

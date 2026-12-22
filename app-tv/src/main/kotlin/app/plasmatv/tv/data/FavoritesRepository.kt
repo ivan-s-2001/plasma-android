@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.plasmatv.core.model.media.*
+import app.plasmatv.tv.data.recommendations.StoredRating
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.*
@@ -78,16 +79,18 @@ data class FavoriteEntry(val summary: MediaSummary, val addedAtMs: Long, val cac
 
 @Serializable
 internal data class SavedFavorite(val id: String, val title: String, val original: String?, val year: Int?,
-    val overview: String?, val genres: List<String>, val poster: String?, val backdrop: String?, val ratingSource: String?, val ratingValue: Double?) {
+    val overview: String?, val genres: List<String>, val poster: String?, val backdrop: String?, val ratingSource: String?, val ratingValue: Double?,
+    val additionalRatings: List<StoredRating> = emptyList(), val imdbId: String? = null, val releaseDate: String? = null) {
     companion object {
         fun of(item: MediaSummary): SavedFavorite {
             val canonical = item.storedArtwork()
             return SavedFavorite(item.id.key, item.title, item.originalTitle, item.year, item.overview, item.genres,
-                canonical.artwork.posterUrl, canonical.artwork.backdropUrl, item.rating?.source, item.rating?.value)
+                canonical.artwork.posterUrl, canonical.artwork.backdropUrl, item.rating?.source, item.rating?.value, item.additionalRatings.map(StoredRating::of), item.externalImdbId, item.releaseDate?.toString())
         }
     }
     fun summary(): MediaSummary? = MediaId.parse(id)?.let { media ->
         MediaSummary(media, title, original, year, overview, genres,
-            ratingSource?.let { source -> ratingValue?.let { Rating(source, it, null) } }, Artwork(poster, backdrop)).storedArtwork()
+            ratingSource?.let { source -> ratingValue?.let { Rating(source, it, null) } }, Artwork(poster, backdrop),
+            additionalRatings.map { it.toRating() }, imdbId, releaseDate?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }).storedArtwork()
     }
 }

@@ -46,6 +46,12 @@ internal fun InterfaceSection(container: AppContainer, s: AppSettings, first: Fo
             { save(mapOf(SettingKeys.REDUCED_MOTION to it.toString())) }, icon = PlasmaIcon.Display)
         SwitchRow(text(R.string.settings_poster_status), text(R.string.settings_poster_status_hint), s.posterWatchStatus,
             { save(mapOf(SettingKeys.POSTER_WATCH_STATUS to it.toString())) }, icon = PlasmaIcon.Check)
+        SettingGroupLabel(text(R.string.settings_catalog_visibility))
+        SwitchRow(text(R.string.settings_catalog_hide_upcoming), text(R.string.settings_catalog_hide_upcoming_hint),
+            s.catalogHideUpcoming, { save(mapOf(SettingKeys.CATALOG_HIDE_UPCOMING to it.toString())) }, icon = PlasmaIcon.History)
+        SwitchRow(text(R.string.settings_catalog_hide_watched), text(R.string.settings_catalog_hide_watched_hint),
+            s.catalogHideWatched, { save(mapOf(SettingKeys.CATALOG_HIDE_WATCHED to it.toString())) }, icon = PlasmaIcon.Check)
+        CatalogRatingRow(s.catalogMinRating) { save(mapOf(SettingKeys.CATALOG_MIN_RATING to it.toString())) }
         RecommendationsBlock(s.recoUseHistory, save)
     }
 }
@@ -62,6 +68,21 @@ private fun LanguageRow(container: AppContainer, language: String, modifier: Mod
         subtitle = profiles.firstOrNull { it.id == current }?.let { text(R.string.settings_language_subtitle, it.name) }) {
         INTERFACE_LANGUAGES.forEach { option ->
             OptionRow(text(option.name), null, option.code == language, { onChange(option.code); choosing = false })
+        }
+    }
+}
+
+/** A local discovery threshold applies to both home and catalog; unknown ratings are retained. */
+@Composable
+private fun CatalogRatingRow(value: Int, onChange: (Int) -> Unit) {
+    val text = rememberProfileText()
+    var choosing by remember { mutableStateOf(false) }
+    fun label(rating: Int) = if (rating == 0) text(R.string.browse_any) else "$rating+"
+    SettingRow(text(R.string.settings_catalog_min_rating), label(value), { choosing = true }, icon = PlasmaIcon.Check)
+    if (choosing) OptionSheet(text(R.string.settings_catalog_min_rating), { choosing = false },
+        subtitle = text(R.string.settings_catalog_min_rating_hint)) {
+        listOf(0, 6, 7, 8).forEach { rating ->
+            OptionRow(label(rating), null, rating == value, { onChange(rating); choosing = false })
         }
     }
 }

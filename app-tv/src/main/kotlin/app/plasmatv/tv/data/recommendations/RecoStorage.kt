@@ -28,20 +28,28 @@ interface RecoStore {
 }
 
 @Serializable
+internal data class StoredRating(val source: String, val value: Double, val votes: Int? = null) {
+    fun toRating() = Rating(source, value, votes)
+    companion object { fun of(rating: Rating) = StoredRating(rating.source, rating.value, rating.votes) }
+}
+
+@Serializable
 internal data class StoredTitle(
     val id: String, val title: String, val original: String? = null, val year: Int? = null, val overview: String? = null,
     val genres: List<String> = emptyList(), val poster: String? = null, val backdrop: String? = null,
     val rating: Double? = null, val votes: Int? = null, val ratingSource: String = "TMDB",
+    val additionalRatings: List<StoredRating> = emptyList(), val imdbId: String? = null, val releaseDate: String? = null,
 ) {
     fun toSummary(): MediaSummary? = MediaId.parse(id)?.let { media ->
-        MediaSummary(media, title, original, year, overview, genres, rating?.let { Rating(ratingSource, it, votes) }, Artwork(poster, backdrop)).storedArtwork()
+        MediaSummary(media, title, original, year, overview, genres, rating?.let { Rating(ratingSource, it, votes) }, Artwork(poster, backdrop),
+            additionalRatings.map { it.toRating() }, imdbId, releaseDate?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }).storedArtwork()
     }
 
     companion object {
         fun of(summary: MediaSummary): StoredTitle {
             val s = summary.storedArtwork()
             return StoredTitle(s.id.key, s.title, s.originalTitle, s.year, s.overview, s.genres,
-            s.artwork.posterUrl, s.artwork.backdropUrl, s.rating?.value, s.rating?.votes, s.rating?.source ?: "TMDB")
+            s.artwork.posterUrl, s.artwork.backdropUrl, s.rating?.value, s.rating?.votes, s.rating?.source ?: "TMDB", s.additionalRatings.map(StoredRating::of), s.externalImdbId, s.releaseDate?.toString())
         }
     }
 }

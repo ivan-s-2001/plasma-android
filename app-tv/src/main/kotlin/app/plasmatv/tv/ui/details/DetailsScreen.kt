@@ -127,8 +127,8 @@ fun DetailsScreen(vm: DetailsViewModel, onBack: () -> Unit, onSources: () -> Uni
                         Text(item.title, style = MaterialTheme.typography.displaySmall, modifier = Modifier.widthIn(max = PlasmaSize.DetailTitleWidth))
                     }
                     item.originalTitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = PlasmaColors.TextTertiary) }
-                    MetaWithRatings(item.metaLine(d.runtimeMinutes, text(R.string.home_type_movie), text(R.string.home_type_series), language), app.plasmatv.tv.ui.components.imdbRating(item.id, d.imdbId),
-                        item.tmdbRating(), style = MaterialTheme.typography.bodyLarge)
+                    MetaWithRatings(item.metaLine(d.runtimeMinutes, text(R.string.home_type_movie), text(R.string.home_type_series), language), item.ratingFrom("IMDb")?.value ?: app.plasmatv.tv.ui.components.imdbRating(item.id, d.imdbId),
+                        item.tmdbRating(), style = MaterialTheme.typography.bodyLarge, kinopoisk = item.ratingFrom("Кинопоиск")?.value)
                     Row(
                         Modifier.widthIn(max = PlasmaSize.HeroTextWidth).onPreviewKeyEvent { event ->
                             event.key == Key.DirectionDown && event.type == KeyEventType.KeyDown &&

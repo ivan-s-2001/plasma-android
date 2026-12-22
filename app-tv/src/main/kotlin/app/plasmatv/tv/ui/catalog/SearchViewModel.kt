@@ -62,7 +62,7 @@ class SearchViewModel internal constructor(
     val query = _query.asStateFlow()
     private val _resultsQuery = MutableStateFlow<String?>(null)
     val resultsQuery = _resultsQuery.asStateFlow()
-    val pager = Pager(viewModelScope)
+    val pager = Pager(viewModelScope, mergeAcrossSources = true)
     val recents = combine(query, settings.map { it.recentSearches }.distinctUntilChanged()) { text, history ->
         if (text.isEmpty()) normalizeRecents(history) else emptyList()
     }.distinctUntilChanged()

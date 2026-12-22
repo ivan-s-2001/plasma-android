@@ -39,6 +39,36 @@ class CatalogFeedTest {
         assertEquals(listOf(101L, 102L, 103L), feed.rows.value.row(top).ids())
     }
 
+    @Test fun `a filtered first page does not end the row and raw pages survive disabling the filter`() = runTest {
+        val calls = mutableListOf<Int>()
+        val feed = CatalogFeed(backgroundScope) { _, number ->
+            calls += number
+            Page(listOf(item(number.toLong()).copy(year = if (number == 1) 2100 else 2020)), number, 4)
+        }
+        feed.setVisibility(app.plasmatv.tv.ui.catalog.CatalogVisibility(hideUpcoming = true))
+        feed.configure(listOf(popular), keepRows = false)
+        runCurrent()
+        assertEquals(listOf(1, 2), calls)
+        assertEquals(listOf(2L), feed.rows.value.row(popular).ids())
+        feed.setVisibility(app.plasmatv.tv.ui.catalog.CatalogVisibility())
+        runCurrent()
+        assertEquals(listOf(1, 2), calls)
+        assertEquals(listOf(1L, 2L), feed.rows.value.row(popular).ids())
+    }
+
+    @Test fun `all hidden pages are bounded despite a long catalog`() = runTest {
+        val calls = mutableListOf<Int>()
+        val feed = CatalogFeed(backgroundScope) { _, number ->
+            calls += number
+            Page(listOf(item(number.toLong()).copy(year = 2100)), number, 500)
+        }
+        feed.setVisibility(app.plasmatv.tv.ui.catalog.CatalogVisibility(hideUpcoming = true))
+        feed.configure(listOf(popular), keepRows = false)
+        runCurrent()
+        assertEquals(listOf(1, 2, 3), calls)
+        assertTrue(feed.rows.value.row(popular).ids().isEmpty())
+    }
+
     // --- REV-A58-3 T2: a long row keeps every loaded card, so nothing moves under the user ---
 
     /** 20 cards a page like TMDB; ids are `page * 1000 + n`. */

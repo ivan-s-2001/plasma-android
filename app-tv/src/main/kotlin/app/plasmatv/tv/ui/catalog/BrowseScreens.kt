@@ -39,12 +39,22 @@ private fun Chip(label: String, selected: Boolean, onClick: () -> Unit, modifier
 }
 
 @Composable
-fun CatalogScreen(vm: CatalogBrowseViewModel, onDetails: (MediaId) -> Unit, onBack: () -> Unit, onSettings: (() -> Unit)? = null) {
+fun CatalogScreen(vm: CatalogBrowseViewModel, onDetails: (MediaId) -> Unit, onBack: () -> Unit, onSettings: (() -> Unit)? = null, settings: app.plasmatv.tv.data.AppSettings? = null) {
     val text = rememberProfileText()
     val filter by vm.filter.collectAsState()
     val genres by vm.genres.collectAsState()
     val subgenres by vm.subgenres.collectAsState()
-    val paged by vm.pager.state.collectAsState()
+    val rawPaged by vm.pager.state.collectAsState()
+    // Snapshot when entering the screen/settings change, like home: remote watch changes must not
+    // remove the card currently under focus. The raw provider pager is unchanged.
+    val watchStates = app.plasmatv.tv.ui.components.LocalWatchStates.current
+    val visibility = remember(settings?.catalogHideUpcoming, settings?.catalogHideWatched, settings?.catalogMinRating) {
+        CatalogVisibility.from(settings, watchStates)
+    }
+    val paged = remember(rawPaged, visibility) {
+        if (visibility.active) rawPaged.copy(items = visibility.apply(rawPaged.items), total = null)
+        else rawPaged
+    }
     val forYou by vm.forYou.collectAsState()
     val split by vm.forYouSplit.collectAsState()
     val catchingUp by vm.catchingUp.collectAsState()
@@ -100,7 +110,10 @@ fun CatalogScreen(vm: CatalogBrowseViewModel, onDetails: (MediaId) -> Unit, onBa
         }
         MediaGrid(paged, vm.focusedId, { vm.focusedId = it }, vm.pager::loadMore, vm::retry, onDetails,
             emptyText = text(R.string.browse_empty_hint), toTop = toTop, onSettings = onSettings,
-            dividerAt = split.takeIf { filter.sort == CatalogSort.FOR_YOU })
+            dividerAt = split.takeIf { filter.sort == CatalogSort.FOR_YOU }?.let { rawSplit ->
+                rawPaged.items.take(rawSplit).count(visibility::shows)
+            },
+            manualEmptyPaging = visibility.active && paged.items.isEmpty() && paged.page >= FILTER_EMPTY_PAGE_LIMIT)
     }
     // The sheet is a dialog window: after it closes, focus goes back to the chip that opened it.
     var closed by remember { mutableStateOf<String?>(null) }
@@ -231,6 +244,8 @@ fun MediaGrid(
     onSettings: (() -> Unit)? = null,
     /** «Для вас»: the first [dividerAt] titles are personal; a full-width line «Дальше — популярное» follows them. */
     dividerAt: Int? = null,
+    /** Explicit action instead of scanning an unlimited number of hidden pages. */
+    manualEmptyPaging: Boolean = false,
 ) {
     val text = rememberProfileText()
     val tileWidth = PlasmaSize.GridWidth
@@ -254,7 +269,9 @@ fun MediaGrid(
         val last = grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
         last >= grid.layoutInfo.totalItemsCount - 14
     } }
-    LaunchedEffect(nearEnd, paged.items.size, paged.page) { if (nearEnd && paged.error == null) loadMore() }
+    LaunchedEffect(nearEnd, paged.items.size, paged.page, manualEmptyPaging) {
+        if (nearEnd && paged.error == null && !manualEmptyPaging) loadMore()
+    }
     Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(GridCells.Fixed(columns), modifier = Modifier.focusBlock(), state = grid, contentPadding = PaddingValues(vertical = PlasmaSpace.x3),
             horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x5), verticalArrangement = Arrangement.spacedBy(PlasmaSpace.x6)) {
@@ -285,6 +302,8 @@ fun MediaGrid(
             Text(error.localized(LocalUiLanguage.current).text.let { if (paged.stale) text(R.string.browse_filter_stale, it) else it },
                 modifier = Modifier.weight(1f, fill = false), color = PlasmaColors.TextSecondary)
             Button(onClick = retry) { Text(text(R.string.browse_retry)) }
+        } else if (!paged.loading && manualEmptyPaging && paged.hasMore) {
+            Button(onClick = loadMore, modifier = Modifier.align(Alignment.Center)) { Text(text(R.string.browse_more_filtered)) }
         } else if (!paged.loading && paged.items.isEmpty() && !paged.hasMore) app.plasmatv.tv.ui.components.EmptyView(emptyTitle ?: text(R.string.browse_empty_title), emptyText)
     }
 }

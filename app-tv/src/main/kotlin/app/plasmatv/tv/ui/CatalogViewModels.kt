@@ -98,6 +98,8 @@ class HomeViewModel(container: AppContainer) : ViewModel() {
     private val container = container
     init { container.cancelWithProfile(checkNotNull(viewModelScope.coroutineContext[Job])) }
     private val recommendations = container.recommendations
+    private var visibility = app.plasmatv.tv.ui.catalog.CatalogVisibility()
+    private var visibilityJob: Job? = null
     private val feed = if (container.constrainedPlaybackDevice) {
         app.plasmatv.tv.ui.home.CatalogFeed(viewModelScope, initialRows = 2, ahead = 1, maxConcurrent = 2, maxCards = 2048)
     } else app.plasmatv.tv.ui.home.CatalogFeed(viewModelScope)
@@ -165,7 +167,7 @@ class HomeViewModel(container: AppContainer) : ViewModel() {
      */
     fun showRecommendations() {
         val evaluationComplete = recommendations.initialEvaluationComplete.value
-        val items = recommendations.visible()
+        val items = visibility.apply(recommendations.visible())
         hold.submit(FOR_YOU_SECTION_ID, items.takeIf { it.isNotEmpty() }
             ?.let { HomeRow(CatalogSection(FOR_YOU_SECTION_ID, "Рекомендуем вам", null), LoadState.Content(it)) },
             replacingPlaceholder = recommendationPlaceholderFocused)
@@ -277,10 +279,23 @@ class HomeViewModel(container: AppContainer) : ViewModel() {
       * приземляются, пока вставка под фокусом их больше не сдвигает ([HomeRowHold], ДС 7.8). */
     fun approach(sectionId: String?) { focusedSection = sectionId; feed.approach(sectionId); hold.approach(sectionId) }
     /** Resume feed requests on return, even when all cards are still loading. */
-    fun enterHome() = feed.approach(focusedSection)
+    fun enterHome() {
+        visibilityJob?.cancel()
+        visibilityJob = viewModelScope.launch {
+            updateVisibility(container.settings.current())
+            feed.approach(focusedSection)
+        }
+    }
+
+    private fun updateVisibility(settings: AppSettings) {
+        visibility = app.plasmatv.tv.ui.catalog.CatalogVisibility.from(settings, container.watchStates.value)
+        feed.setVisibility(visibility)
+        showRecommendations()
+    }
 
     /** The screen is left: running list requests stop and held history rows land. */
     fun cancelPending() {
+        visibilityJob?.cancel()
         recommendationPlaceholderFocused = false
         focusedSection = null
         hold.approach(null)
@@ -293,6 +308,7 @@ class HomeViewModel(container: AppContainer) : ViewModel() {
         job?.cancel()
         job = viewModelScope.launch {
             val settings = container.settings.current()
+            updateVisibility(settings)
             val provider = when (val state = loadState { container.catalog(settings) }) {
                 is LoadState.Content -> state.value
                 is LoadState.Failed -> {

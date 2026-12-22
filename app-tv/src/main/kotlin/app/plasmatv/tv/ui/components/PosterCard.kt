@@ -66,5 +66,5 @@ fun PosterCard(item: MediaSummary, onClick: () -> Unit, modifier: Modifier = Mod
         captionBelow = captionBelow,
         watch = posterWatchState(LocalPosterWatchStatus.current, if (hasUpNext) WatchState.None else watch),
         // The open card shows the badges; IMDb only if already loaded (the hero above asks for the same title).
-        ratings = { RatingBadges(LocalTitleRatings.current?.imdb?.value?.get(item.id.key), item.tmdbRating()) })
+        ratings = { RatingBadges(item.ratingFrom("IMDb")?.value ?: LocalTitleRatings.current?.imdb?.value?.get(item.id.key), item.tmdbRating(), kinopoisk = item.ratingFrom("Кинопоиск")?.value) })
 }

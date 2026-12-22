@@ -333,4 +333,12 @@
     <string name="tmdb_source_data_ok">The data source responded</string>
     <string name="tmdb_source_image_ok">The image source responded</string>
     <string name="tmdb_source_custom">Custom</string>
+    <string name="settings_catalog_visibility">Home and catalog</string>
+    <string name="settings_catalog_hide_upcoming">Hide upcoming titles</string>
+    <string name="settings_catalog_hide_upcoming_hint">Hides only movies and series with a known future premiere date. Does not guarantee playback availability.</string>
+    <string name="settings_catalog_hide_watched">Hide watched titles</string>
+    <string name="settings_catalog_hide_watched_hint">Removes watched movies from home and catalog. History and search are unchanged.</string>
+    <string name="browse_more_filtered">Load more</string>
+    <string name="settings_catalog_min_rating">Minimum catalog rating</string>
+    <string name="settings_catalog_min_rating_hint">Applies to home and catalog. Unrated titles remain visible.</string>
 </resources>

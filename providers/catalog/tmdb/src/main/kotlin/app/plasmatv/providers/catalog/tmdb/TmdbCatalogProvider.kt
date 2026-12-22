@@ -1,5 +1,7 @@
 package app.plasmatv.providers.catalog.tmdb
 
+import app.plasmatv.core.model.media.mergeSearchResults
+import app.plasmatv.core.model.media.verifiedImdbId
 import app.plasmatv.core.model.media.MediaPerson
 import app.plasmatv.core.model.media.MediaCollection
 import app.plasmatv.core.model.media.Artwork
@@ -37,6 +39,7 @@ import java.util.Locale
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -203,17 +206,29 @@ class TmdbCatalogProvider(
     @Volatile private var optionalGenreRetryAtMs = 0L
 
     override fun homeSections(): List<CatalogSection> {
-        val sections = SECTIONS.filterNot { it.section.id in LEGACY_APPROXIMATIONS }
+        // The small rotating slots keep every original Lampa recipe discoverable,
+        // without assigning a new identity to an existing cached shelf.
+        val today = LocalDate.now(clock)
+        val genreIds = TmdbCuratedHome.dailySelection(GENRE_ROWS.map { "genre_${it.first}" }, 8, today)
+        val keywordIds = TmdbCuratedHome.dailySelection(KEYWORD_ROWS.map { "keyword_${it.first}" }, 3, today)
+        val sections = SECTIONS.filter { def ->
+            val id = def.section.id
+            id !in LEGACY_APPROXIMATIONS &&
+                (!id.startsWith("genre_") || id in genreIds) &&
+                (!id.startsWith("keyword_") || id in keywordIds)
+        }
         fun local(definition: SectionDef): CatalogSection {
             val section = definition.section
             return if (!config.language.startsWith("en")) section
             else section.copy(title = ENGLISH_SECTION_TITLES[section.id] ?: section.title)
         }
-        // Keep both recipes. Fresh regional rows then Kinopoisk charts, followed by
-        // the original eight TMDB rows and its genre/keyword rows.
+        // Keep the regional rows and original Lampa charts. A compact, stable set
+        // of SURS-style shelves replaces redundant keyword/genre shelves on Home;
+        // the existing section definitions remain addressable and browse still has all genres.
         return sections.filter { it.section.id in FRESH_IDS }.map(::local) +
             kinopoiskHome?.homeSections().orEmpty() +
-            sections.filterNot { it.section.id in FRESH_IDS }.map(::local)
+            sections.filterNot { it.section.id in FRESH_IDS }.map(::local) +
+            TmdbCuratedHome.franchises.map { it.section(config.language) }
     }
 
     override suspend fun extraHomeSections(): List<CatalogSection> {
@@ -238,6 +253,15 @@ class TmdbCatalogProvider(
     override suspend fun searchSuggestions(page: Int) = section(searchSuggestionsSectionId, page)
 
     override suspend fun section(sectionId: String, page: Int): Page<MediaSummary> {
+        TmdbCuratedHome.franchises.firstOrNull { it.sectionId == sectionId }?.let { franchise ->
+            if (page > 1) return Page(emptyList(), page, 1)
+            val collection = getWithFailover("collection/${franchise.tmdbId}", TmdbCollection.serializer())
+            val items = collection.parts.asSequence()
+                .filter { !it.adult && it.id > 0 && parseDate(it.releaseDate)?.let { date -> date <= LocalDate.now(clock) } == true }
+                .distinctBy { it.id }.sortedBy { it.releaseDate }
+                .map { it.toSummary(MediaType.MOVIE, emptyMap()) }.toList()
+            return Page(items, 1, 1)
+        }
         if (sectionId.startsWith("actor_")) return actorSection(sectionId.removePrefix("actor_").toLongOrNull()?.takeIf { it > 0 } ?: throw CatalogException(CatalogError.NotFound), page)
         if (sectionId.startsWith("kp_")) return kinopoiskHome?.section(sectionId, page)
             ?: throw CatalogException(CatalogError.NotConfigured)
@@ -315,6 +339,12 @@ class TmdbCatalogProvider(
         val isSeries = id.type == MediaType.SERIES
         val ratings = if (isSeries) "content_ratings" else "release_dates"
         val d = getWithFailover("${id.type.key}/$tmdbId", TmdbDetails.serializer()) { addQueryParameter("append_to_response", "external_ids,credits,recommendations,$ratings,images") }
+        val knownImdbId = verifiedImdbId(d.externalIds?.imdbId ?: d.imdbId)
+        val additionalRatings = if (knownImdbId == null || kinopoiskHome == null) emptyList() else
+            withTimeoutOrNull(750L) {
+                try { kinopoiskHome.ratingsByImdb(id.type, knownImdbId) }
+                catch (_: CatalogException) { emptyList() }
+            }.orEmpty()
         val title = (if (isSeries) d.name else d.title).orEmpty()
         val original = if (isSeries) d.originalName else d.originalTitle
         val date = parseDate(if (isSeries) d.firstAirDate else d.releaseDate)
@@ -335,6 +365,9 @@ class TmdbCatalogProvider(
                 genres = d.genres.map { it.name.capitalized() },
                 rating = rating(d.voteAverage, d.voteCount),
                 artwork = Artwork(image(d.posterPath, POSTER), image(d.backdropPath, BACKDROP)),
+                externalImdbId = knownImdbId,
+                additionalRatings = additionalRatings,
+                releaseDate = date,
             ),
             studios = d.productionCompanies.map { it.name.trim() }.filter(String::isNotEmpty).distinct(),
             ageRating = if (isSeries) {
@@ -461,7 +494,44 @@ class TmdbCatalogProvider(
             dto.totalPages.coerceAtMost(MAX_TMDB_PAGES), dto.totalResults?.takeIf { it >= 0 })
     }
 
-    override suspend fun search(query: String, page: Int): Page<MediaSummary> {
+    override suspend fun search(query: String, page: Int): Page<MediaSummary> = supervisorScope {
+        val q = query.trim().take(100)
+        if (q.isEmpty()) return@supervisorScope Page(emptyList(), 1, 1)
+        val kp = kinopoiskHome ?: return@supervisorScope searchTmdb(q, page)
+        val secondary = async {
+            try { kp.search(q, page) } catch (_: CatalogException) { null }
+        }
+        val primary = async {
+            try { Result.success(searchTmdb(q, page)) } catch (e: CatalogException) { Result.failure(e) }
+        }
+        try {
+            // Let the first source finish. A healthy provider is not blocked by a stalled one.
+            // If KP is empty/failed, TMDB is still allowed to finish normally.
+            val (tmdbResult, extra) = select<Pair<Result<Page<MediaSummary>>?, Page<MediaSummary>?>> {
+                primary.onAwait { result ->
+                    val kpPage = if (result.getOrNull()?.items?.isNotEmpty() == true)
+                        withTimeoutOrNull(1_500L) { secondary.await() } else secondary.await()
+                    result to kpPage
+                }
+                secondary.onAwait { result ->
+                    val tmdb = if (result?.items?.isNotEmpty() == true)
+                        withTimeoutOrNull(2_500L) { primary.await() } else primary.await()
+                    tmdb to result
+                }
+            }
+            val tmdb = tmdbResult?.getOrNull()
+            if (tmdb == null && extra == null)
+                throw (tmdbResult?.exceptionOrNull() ?: CatalogException(CatalogError.Timeout))
+            if (tmdb == null) return@supervisorScope extra!!
+            if (extra == null) return@supervisorScope tmdb
+            Page(mergeSearchResults(tmdb.items, extra.items), page, maxOf(tmdb.totalPages, extra.totalPages))
+        } finally {
+            secondary.cancel()
+            primary.cancel()
+        }
+    }
+
+    private suspend fun searchTmdb(query: String, page: Int): Page<MediaSummary> {
         val q = query.trim().take(100)
         if (q.isEmpty()) return Page(emptyList(), 1, 1)
         val (dto, names) = pageWithGenres("search/multi") {
@@ -470,6 +540,7 @@ class TmdbCatalogProvider(
             addQueryParameter("include_adult", "false")
         }
         val items = dto.results.mapNotNull { item ->
+            if (item.adult) return@mapNotNull null
             val type = when (item.mediaType) { "movie" -> MediaType.MOVIE; "tv" -> MediaType.SERIES; else -> return@mapNotNull null }
             item.toSummary(type, names[type].orEmpty())
         }
@@ -547,6 +618,8 @@ class TmdbCatalogProvider(
             genres = genreIds.mapNotNull(genreNames::get),
             rating = rating(voteAverage, voteCount),
             artwork = Artwork(image(posterPath, POSTER), image(backdropPath, BACKDROP)),
+            externalImdbId = verifiedImdbId(imdbId),
+            releaseDate = parseDate(if (isSeries) firstAirDate else releaseDate),
         )
     }
 
@@ -703,7 +776,8 @@ class TmdbCatalogProvider(
             "tv_foreign_popular" to "Popular international series this year",
             "movie_digital" to "Recent digital, disc and TV releases", "movie_year_top" to "Best movies this year",
             "tv_year_top" to "Best series this year", "movie_su_classics" to "Soviet film classics",
-        ) + GENRE_ROWS.associate { (id, _, en) -> "genre_$id" to en } + KEYWORD_ROWS.associate { (id, _, en) -> "keyword_$id" to en }
+        ) + GENRE_ROWS.associate { (id, _, en) -> "genre_$id" to en } + KEYWORD_ROWS.associate { (id, _, en) -> "keyword_$id" to en } +
+            TmdbCuratedHome.discover.associate { it.id to it.titleEn }
 
         // Lampa kp_ru: a deliberately curated set of origins (US, UK, South Korea, France), not
         // every country outside Russia. TMDB interprets pipe-separated country codes as OR.
@@ -804,6 +878,11 @@ class TmdbCatalogProvider(
                 addQueryParameter("with_genres", id)
                 addQueryParameter("sort_by", "popularity.desc")
             })
+        } + TmdbCuratedHome.discover.map { row ->
+            discoverShelf(row.id, row.titleRu, row.type, row.origin) { today, _ ->
+                row.params.forEach { (key, value) -> addQueryParameter(key, value) }
+                if (row.fiveYears) dateWindow(releaseField(row.type), today.minusYears(5).plusDays(1), today)
+            }
         } + KEYWORD_ROWS.map { (id, ru, _) ->
             SectionDef(CatalogSection("keyword_$id", ru, MediaType.MOVIE), "discover/movie", params = { _, _ ->
                 addQueryParameter("include_adult", "false")

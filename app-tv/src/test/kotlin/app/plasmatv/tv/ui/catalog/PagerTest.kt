@@ -115,7 +115,7 @@ class PagerTest {
         offline = false
         pager.loadMore(); runCurrent()
         assertTrue(pager.state.value.items.isEmpty())
-        assertEquals("TMDB не принял ключ", pager.state.value.error?.title)
+        assertEquals("Источник не принял ключ", pager.state.value.error?.title)
     }
 
     // --- REV-A58 F8: a page costs its own size, not the size of the row ---
@@ -209,7 +209,7 @@ class PagerTest {
         entry.value = CatalogEntryState(value = Page(listOf(item(1)), 1, 1), updatedAtMs = 100L, refreshing = false, refreshError = CatalogError.Unauthorized)
         runCurrent()
         assertTrue(pager.state.value.items.isEmpty())
-        assertEquals("TMDB не принял ключ", pager.state.value.error?.title)
+        assertEquals("Источник не принял ключ", pager.state.value.error?.title)
     }
 }
 

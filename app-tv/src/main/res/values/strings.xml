@@ -340,4 +340,12 @@
     <string name="tmdb_source_data_ok">Источник данных отвечает</string>
     <string name="tmdb_source_image_ok">Источник картинок отвечает</string>
     <string name="tmdb_source_custom">Свой</string>
+    <string name="settings_catalog_visibility">Витрина и каталог</string>
+    <string name="settings_catalog_hide_upcoming">Скрывать анонсы</string>
+    <string name="settings_catalog_hide_upcoming_hint">Скрывает только фильмы и сериалы с известной будущей датой премьеры. Не гарантирует наличие видео.</string>
+    <string name="settings_catalog_hide_watched">Скрывать просмотренное</string>
+    <string name="settings_catalog_hide_watched_hint">Убирает просмотренные фильмы из витрины и каталога. История и поиск не меняются.</string>
+    <string name="browse_more_filtered">Загрузить ещё</string>
+    <string name="settings_catalog_min_rating">Минимальная оценка каталога</string>
+    <string name="settings_catalog_min_rating_hint">Для витрины и каталога. Фильмы без оценки остаются.</string>
 </resources>

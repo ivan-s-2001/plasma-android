@@ -166,6 +166,9 @@ object SettingKeys {
     val TMDB_KEY = SettingDefinition("tmdb.credential", SettingScope.DEVICE, secret = true)
     val KINOPOISK_KEY = SettingDefinition("kinopoisk.credential", SettingScope.DEVICE, secret = true)
     val CATALOG_ADAPTER = SettingDefinition("catalog.adapter", SettingScope.DEVICE)
+    val CATALOG_HIDE_UPCOMING = SettingDefinition("catalog.hideUpcoming", SettingScope.DEVICE)
+    val CATALOG_MIN_RATING = SettingDefinition("catalog.minRating", SettingScope.DEVICE, type = SettingType.INT)
+    val CATALOG_HIDE_WATCHED = SettingDefinition("catalog.hideWatched", SettingScope.DEVICE)
     val LAST_SEARCH_ADAPTER = SettingDefinition("search.lastAdapter", SettingScope.DEVICE)
     val JACRED = SearchEndpointKeys("jacred")
     val JACKETT = SearchEndpointKeys("jackett")
@@ -208,7 +211,7 @@ object SettingKeys {
     val RECO = listOf(RECO_USE_HISTORY, RECO_RESET_AT)
 
     val ADDRESSES = listOf(TORRSERVER_URL)
-    val ALL = listOf(PLASMA_URL, PLASMA_NAME, PLASMA_PASSWORD, PLASMA_TOKEN, PLASMA_DEVICE_NAME, PLASMA_DEVICE_URL, PLASMA_DEVICE_SERVER_NAME, ENGINE_MODE, ENGINE_PORT, ENGINE_MAPPING, ENGINE_CACHE, ENGINE_USB_CACHE, ENGINE_UPLOAD, RECENT_SEARCHES, REDUCED_MOTION, SCREENSAVER_MINUTES, TMDB_KEY, KINOPOISK_KEY, TMDB_PROXY_URL, TMDB_IMAGE_URL, TMDB_SOURCES, CATALOG_ADAPTER, LAST_SEARCH_ADAPTER,
+    val ALL = listOf(PLASMA_URL, PLASMA_NAME, PLASMA_PASSWORD, PLASMA_TOKEN, PLASMA_DEVICE_NAME, PLASMA_DEVICE_URL, PLASMA_DEVICE_SERVER_NAME, ENGINE_MODE, ENGINE_PORT, ENGINE_MAPPING, ENGINE_CACHE, ENGINE_USB_CACHE, ENGINE_UPLOAD, RECENT_SEARCHES, REDUCED_MOTION, SCREENSAVER_MINUTES, TMDB_KEY, KINOPOISK_KEY, TMDB_PROXY_URL, TMDB_IMAGE_URL, TMDB_SOURCES, CATALOG_ADAPTER, CATALOG_HIDE_UPCOMING, CATALOG_HIDE_WATCHED, CATALOG_MIN_RATING, LAST_SEARCH_ADAPTER,
         SEARCH_SERVERS, JACRED.url, JACRED.apiKey, JACKETT.url, JACKETT.apiKey, TORRSERVER_URL, TORRSERVER_USER, TORRSERVER_PASSWORD,
         PLAYER_PACKAGE, NEXT_EPISODE_AUTO_PLAY, POSTER_WATCH_STATUS, FRAME_RATE_AUTO, BUFFER_CUSTOM, BUFFER_MIN, BUFFER_MAX, BUFFER_START,
         BUFFER_REBUFFER, BUFFER_BACK, BUFFER_TARGET, REMOTE_ENABLED) + AUTOPICK + RECO + LANGUAGE
@@ -265,6 +268,9 @@ data class AppSettings(
     val buffer: PlayerBuffer = PlayerBuffer(),
     internal val tmdbSources: TmdbSources = TmdbSources(),
     val kinopoiskKey: String = "",
+    val catalogHideUpcoming: Boolean = false,
+    val catalogHideWatched: Boolean = false,
+    val catalogMinRating: Int = 0,
 ) {
     val tmdbProxyUrl: String get() = tmdbSources.legacyDataUrl
 
@@ -695,6 +701,9 @@ internal fun readProfileSettings(
         tmdbSources = readTmdbSources(sharedValues[TMDB_SOURCES_KEY],
             address(SettingKeys.TMDB_PROXY_URL), address(SettingKeys.TMDB_IMAGE_URL)),
         catalogAdapter = plain(SettingKeys.CATALOG_ADAPTER),
+        catalogHideUpcoming = plain(SettingKeys.CATALOG_HIDE_UPCOMING).toBooleanStrictOrNull() ?: false,
+        catalogHideWatched = plain(SettingKeys.CATALOG_HIDE_WATCHED).toBooleanStrictOrNull() ?: false,
+        catalogMinRating = plain(SettingKeys.CATALOG_MIN_RATING).toIntOrNull()?.takeIf { it in setOf(6, 7, 8) } ?: 0,
         searchEndpoints = legacySearchEndpoints,
         searchServers = searchServers,
         lastSearchAdapter = plain(SettingKeys.LAST_SEARCH_ADAPTER),

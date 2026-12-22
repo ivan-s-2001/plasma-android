@@ -74,8 +74,8 @@ private fun Throwable.toUserMessageText(language: String): UserMessage {
     val torrServerSettings = w("Настройки TorrServer", "TorrServer settings")
     return when (this) {
         is CatalogException -> when (val e = error) {
-            CatalogError.NotConfigured -> UserMessage(w("Каталог не настроен: в этой сборке нет ключа Plasma TV. Укажите собственный ключ TMDB в настройках.", "The catalog is not set up: this build has no Plasma TV key. Enter your own TMDB key in settings."), true, w("Каталог не настроен", "Catalog is not set up"), StateTone.Own, catalogSettings)
-            CatalogError.Unauthorized -> UserMessage(w("TMDB отклонил ключ. Если задан собственный ключ, проверьте его или вернитесь к ключу Plasma TV в настройках.", "TMDB rejected the key. If you entered your own key, check it or go back to the Plasma TV key in settings."), true, w("TMDB не принял ключ", "TMDB did not accept the key"), StateTone.Own, catalogSettings)
+            CatalogError.NotConfigured -> UserMessage(w("Каталог не настроен. Укажите ключ нужного источника (TMDB или Кинопоиск) в настройках.", "The catalog is not set up. Enter the key for the relevant source (TMDB or Kinopoisk) in settings."), true, w("Каталог не настроен", "Catalog is not set up"), StateTone.Own, catalogSettings)
+            CatalogError.Unauthorized -> UserMessage(w("Источник каталога отклонил ключ. Проверьте ключ TMDB или Кинопоиска в настройках.", "The catalog source rejected the key. Check your TMDB or Kinopoisk key in settings."), true, w("Источник не принял ключ", "The source did not accept the key"), StateTone.Own, catalogSettings)
             CatalogError.Unsupported -> UserMessage(w("Этот каталог не поддерживает данный раздел.", "This catalog does not support this section."))
             CatalogError.NotFound -> UserMessage(w("Не найдено в каталоге.", "Not found in the catalog."))
             is CatalogError.RateLimited -> UserMessage(w("Источник каталога просит подождать. Повторите позже.", "The catalog source asks you to wait. Try again later."), title = w("Каталог перегружен", "Catalog is busy"), tone = StateTone.External)

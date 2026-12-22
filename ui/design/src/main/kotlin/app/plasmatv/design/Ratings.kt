@@ -19,6 +19,7 @@ import java.util.Locale
 enum class RatingSource(val label: String, internal val brand: Color, internal val onBrand: Color) {
     IMDB("IMDb", Color(0xFFF5C518), Color(0xFF000000)),
     TMDB("TMDB", Color(0xFF01B4E4), Color(0xFF04121A)),
+    KINOPOISK("КП", Color(0xFFFF6600), Color(0xFF111111)),
 }
 
 /** «8.2»: one decimal, a dot as on the sources' own sites. */
@@ -31,7 +32,7 @@ fun ratingValue(value: Double): String = String.format(Locale.US, "%.1f", value)
 @Composable
 fun RatingBadge(source: RatingSource, value: Double, modifier: Modifier = Modifier) {
     Row(modifier.height(PlasmaSize.RatingBadge).clip(RoundedCornerShape(PlasmaShape.Badge))
-        .clearAndSetSemantics { contentDescription = "${source.label} ${ratingValue(value)}" },
+        .clearAndSetSemantics { contentDescription = "${if (source == RatingSource.KINOPOISK) "Кинопоиск" else source.label} ${ratingValue(value)}" },
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.fillMaxHeight().background(source.brand).padding(horizontal = PlasmaSpace.x1 + PlasmaSpace.x1 / 2),
             contentAlignment = Alignment.Center) {
@@ -50,21 +51,22 @@ fun RatingBadge(source: RatingSource, value: Double, modifier: Modifier = Modifi
  * Stands in one line after the `MetaLine`.
  */
 @Composable
-fun RatingBadges(imdb: Double?, tmdb: Double?, modifier: Modifier = Modifier) {
-    if (imdb == null && tmdb == null) return
+fun RatingBadges(imdb: Double?, tmdb: Double?, modifier: Modifier = Modifier, kinopoisk: Double? = null) {
+    if (imdb == null && tmdb == null && kinopoisk == null) return
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x1 + PlasmaSpace.x1 / 2), verticalAlignment = Alignment.CenterVertically) {
         imdb?.let { RatingBadge(RatingSource.IMDB, it) }
         tmdb?.let { RatingBadge(RatingSource.TMDB, it) }
+        kinopoisk?.let { RatingBadge(RatingSource.KINOPOISK, it) }
     }
 }
 
 /** `MetaLine` with the badges after it in one line (7.5, home hero / title card / open poster). */
 @Composable
 fun MetaWithRatings(meta: String, imdb: Double?, tmdb: Double?, modifier: Modifier = Modifier,
-                    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyMedium) {
+                    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyMedium, kinopoisk: Double? = null) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(PlasmaSpace.x3), verticalAlignment = Alignment.CenterVertically) {
         Text(meta, style = style, color = PlasmaColors.TextSecondary, maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        RatingBadges(imdb, tmdb)
+        RatingBadges(imdb, tmdb, kinopoisk = kinopoisk)
     }
 }
