@@ -12,6 +12,7 @@
 - [Архитектура и модели данных](04-architecture.md).
 - [Архитектура UI Plasma 2.0](35-ui-architecture.md).
 - [Архитектура ядра Plasma 2.0](36-core-architecture.md).
+- [Репозиторий, сборка и релизы Plasma 2.0](37-repository-release.md).
 - [Интерфейс и сценарии](05-tv-ux.md).
 - [Торренты и поиск](06-torrents.md).
 - [Расширения и нативный UI](07-extensions.md).
