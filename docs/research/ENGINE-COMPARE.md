@@ -2,7 +2,7 @@
 
 > 2026-12-23 · Plasma TV, база `77d7f712` · ПК, Linux x86_64 · эмулятор и физические ТВ не использовались
 
-[Исследование встроенного движка](embedded-torrent-engine.md), [мультиплатформа](multiplatform-2026-12.md), [очередь запросов](ENGINE-QUEUE-BENCH.md), [буферизация](EMBEDDED-BUFFERING.md), [стенд сравнения](../../engine/embedded/bench/compare/README.md), [торренты](../06-torrents.md).
+[Исследование встроенного движка](embedded-torrent-engine.md), [мультиплатформа](multiplatform-2026-12.md), [очередь запросов](ENGINE-QUEUE-BENCH.md), [буферизация](EMBEDDED-BUFFERING.md), [стенд сравнения](../../legacy/engine/embedded/bench/compare/README.md), [торренты](../06-torrents.md).
 
 Обозначения: **N** — `plasma-media/nuvio-engine` `v0.1.9-plasma.2` (C++20 на libtorrent 2.0.16); **R** — `cash94/rqbit`, ветка `monoserver`; **U** — `ikatson/rqbit` `v9.1.0`.
 
@@ -47,7 +47,7 @@
 
 ### Стенд и правила клиента
 
-[Обвязка](../../engine/embedded/bench/compare/README.md): каждый движок — отдельный процесс, отдающий HTTP с Range; два TCP-сида из [`seed.py`](../../engine/embedded/bench/seed.py); всё внутри `unshare -Urn` без внешней сети. Фикстура: приватная v1-раздача с двумя файлами по 2,45 ГБ (жёсткие ссылки на существующий `buffering.mp4`), куски 1 МиБ, битрейт ≈89 Мбит/с. Хост: 12 потоков, 31 ГиБ, Linux 7.3.9, GCC 16.2.1, rustc 1.100.1.
+[Обвязка](../../legacy/engine/embedded/bench/compare/README.md): каждый движок — отдельный процесс, отдающий HTTP с Range; два TCP-сида из [`seed.py`](../../legacy/engine/embedded/bench/seed.py); всё внутри `unshare -Urn` без внешней сети. Фикстура: приватная v1-раздача с двумя файлами по 2,45 ГБ (жёсткие ссылки на существующий `buffering.mp4`), куски 1 МиБ, битрейт ≈89 Мбит/с. Хост: 12 потоков, 31 ГиБ, Linux 7.3.9, GCC 16.2.1, rustc 1.100.1.
 
 Клиент один для всех:
 
@@ -378,7 +378,7 @@ p50 / p95; при n=5 p95 — худший прогон. «Буфер, мс» �
 
 ### Android
 
-Библиотека-проба: [`size-lib`](../../engine/embedded/bench/compare/size-lib/src/lib.rs) — одна C-функция над `librqbit` с `rust-tls`, без CLI, HTTP API и веб-интерфейса; `lto=fat`, `codegen-units=1`, NDK 29.0.14206865, API 28, `llvm-strip --strip-unneeded`. N — `libnuvio_engine.so` из AAR `v0.1.9-plasma.2` (SHA-256 совпал с закреплённым).
+Библиотека-проба: [`size-lib`](../../legacy/engine/embedded/bench/compare/size-lib/src/lib.rs) — одна C-функция над `librqbit` с `rust-tls`, без CLI, HTTP API и веб-интерфейса; `lto=fat`, `codegen-units=1`, NDK 29.0.14206865, API 28, `llvm-strip --strip-unneeded`. N — `libnuvio_engine.so` из AAR `v0.1.9-plasma.2` (SHA-256 совпал с закреплённым).
 
 | ABI | N, байт | R, байт | U, байт | Выравнивание `LOAD`: N / R и U |
 | --- | ---: | ---: | ---: | --- |
@@ -402,7 +402,7 @@ p50 / p95; при n=5 p95 — худший прогон. «Буфер, мс» �
 
 | Что | N | R | U |
 | --- | --- | --- | --- |
-| Граница с Rust | C ABI и `bindgen`; `unsafe` и разбор структур. Обвязка стенда — [172 строки](../../engine/embedded/bench/compare/nuvio-server/src/main.rs), JNI не нужен | Обычный крейт | Обычный крейт |
+| Граница с Rust | C ABI и `bindgen`; `unsafe` и разбор структур. Обвязка стенда — [172 строки](../../legacy/engine/embedded/bench/compare/nuvio-server/src/main.rs), JNI не нужен | Обычный крейт | Обычный крейт |
 | Что пишет ядро | Команды и статистику поверх готового движка | Ещё RAM-хранилище, вытеснение, доли окна между потоками, поведение после seek, таймауты простоя: в MonoServer это ~3,2 тыс. строк (MIT), не оформленных библиотекой | То же и ещё освобождение кусков внутри самой библиотеки (правка форка U) |
 | HTTP-сервер потока | В движке | Свой (или из MonoServer) | Есть `http-api`; в v9.1.0 не собирается без `tracing-subscriber-utils` |
 | Сборка | C++20, CMake, libtorrent + патч, Boost, OpenSSL на каждую платформу | `cargo` и тулчейн платформы | `cargo` и тулчейн платформы |
@@ -446,10 +446,10 @@ p50 / p95; при n=5 p95 — худший прогон. «Буфер, мс» �
 | U | `ikatson/rqbit` `v9.1.0`, `4309d38769ef93f6ee4f01a1ab147009a197fa8f` |
 | Инструменты | rustc/cargo 1.100.1, GCC 16.2.1, CMake 4.5.2, NDK 29.0.14206865, Linux 7.3.9 |
 
-Команды сборки и запуска — в [README стенда](../../engine/embedded/bench/compare/README.md). Серии отчёта повторяются так (`$BENCH` — каталог вне git, `$MEDIA` — `buffering.mp4`):
+Команды сборки и запуска — в [README стенда](../../legacy/engine/embedded/bench/compare/README.md). Серии отчёта повторяются так (`$BENCH` — каталог вне git, `$MEDIA` — `buffering.mp4`):
 
 ```sh
-run() { python3 engine/embedded/bench/compare/run.py "$BENCH/$1" --bench "$BENCH" --media "$MEDIA" --max-busy 0.35 "${@:2}"; }
+run() { python3 legacy/engine/embedded/bench/compare/run.py "$BENCH/$1" --bench "$BENCH" --media "$MEDIA" --max-busy 0.35 "${@:2}"; }
 run main60     --netem 60ms 1% --rounds 5 --variants N,R,R-checked,U
 run settings60 --netem 60ms 1% --rounds 3 --variants R-unpaced,R-default,U-default
 run settings60 --netem 60ms 1% --rounds 5 --variants R-unpaced
@@ -461,7 +461,7 @@ run uw-loss    --netem 60ms 1% --rounds 3 --variants U-w32,U-w128
 run checks     --netem 60ms 1% --variants N,R,R-unpaced,U --checks seed-loss,two-streams
 run checks     --netem 60ms 1% --variants N,R,U --checks close-before-metadata
 run magnet     --netem 60ms 1% --public --variants N,R,U --checks magnet
-python3 engine/embedded/bench/compare/summary.py "$BENCH/main60/results.jsonl"
+python3 legacy/engine/embedded/bench/compare/summary.py "$BENCH/main60/results.jsonl"
 ```
 
 `R-unpaced` — копия MonoServer того же коммита с `paced_requests: false` в `rust/src/engine.rs:967`, лежит в `$BENCH/monoserver-unpaced`. Обвязка менялась по ходу работы: в проверках исправлены правило `nft`, гонка добавления раздачи в MonoServer и добавлен `--public`; клиент и измерения между сериями не менялись, кроме появившегося поля о трафике медленного сида.

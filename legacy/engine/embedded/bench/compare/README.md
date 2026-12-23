@@ -1,6 +1,6 @@
 # Сравнение торрентных движков на ПК
 
-Стенд задачи 215: один клиент и одни сиды для `nuvio-engine` (N), `cash94/rqbit` внутри MonoServer (R) и `ikatson/rqbit` (U). Результаты и выводы — в [ENGINE-COMPARE](../../../../docs/research/ENGINE-COMPARE.md).
+Стенд задачи 215: один клиент и одни сиды для `nuvio-engine` (N), `cash94/rqbit` внутри MonoServer (R) и `ikatson/rqbit` (U). Результаты и выводы — в [ENGINE-COMPARE](../../../../../docs/research/ENGINE-COMPARE.md).
 
 Всё работает внутри `unshare -Urn` без внешней сети: сиды, трекер, движок и клиент не могут выйти в публичные DHT и трекеры. Нужны Linux с разрешёнными user namespaces, `ip`, `tc`, `nft`, Python 3 с libtorrent, Rust, CMake и Ninja.
 
@@ -19,9 +19,9 @@ ninja -C "$BENCH/build-nuvio"
 
 NUVIO_SOURCE_DIR="$BENCH/nuvio" NUVIO_BUILD_DIR="$BENCH/build-nuvio" \
     OPENSSL_DIR="$BENCH/deps/openssl/install" CARGO_TARGET_DIR="$BENCH/target-n" \
-    cargo build --release --manifest-path engine/embedded/bench/compare/nuvio-server/Cargo.toml
+    cargo build --release --manifest-path legacy/engine/embedded/bench/compare/nuvio-server/Cargo.toml
 CARGO_TARGET_DIR="$BENCH/target-u" \
-    cargo build --release --manifest-path engine/embedded/bench/compare/rqbit-server/Cargo.toml
+    cargo build --release --manifest-path legacy/engine/embedded/bench/compare/rqbit-server/Cargo.toml
 cargo build --release --locked --manifest-path "$BENCH/monoserver-rust/rust/Cargo.toml"
 ```
 
@@ -36,17 +36,17 @@ cargo build --release --locked --manifest-path "$BENCH/monoserver-rust/rust/Carg
 Нужен `buffering.mp4` из [стенда буфера](../README.md). Файл только читается; в каталоге результатов создаётся жёсткая ссылка, поэтому каталог должен быть на той же файловой системе.
 
 ```sh
-python3 engine/embedded/bench/compare/run.py "$BENCH/main60" --bench "$BENCH" \
+python3 legacy/engine/embedded/bench/compare/run.py "$BENCH/main60" --bench "$BENCH" \
     --media "$FIXTURE/buffering.mp4" --netem 60ms 1% --rounds 5 \
     --variants N,R,R-checked,U --max-busy 0.35
-python3 engine/embedded/bench/compare/run.py "$BENCH/checks" --bench "$BENCH" \
+python3 legacy/engine/embedded/bench/compare/run.py "$BENCH/checks" --bench "$BENCH" \
     --media "$FIXTURE/buffering.mp4" --netem 60ms 1% --variants N,R,U \
     --checks close-before-metadata,seed-loss,two-streams
-python3 engine/embedded/bench/compare/run.py "$BENCH/magnet" --bench "$BENCH" \
+python3 legacy/engine/embedded/bench/compare/run.py "$BENCH/magnet" --bench "$BENCH" \
     --media "$FIXTURE/buffering.mp4" --netem 60ms 1% --variants N,R,U --public --checks magnet
 ```
 
-Медленный пир — `--slow-seed 128` (КиБ/с второго сида); для `magnet` нужен `--public`. Таблицы p50 / p95 и сырые строки: `python3 engine/embedded/bench/compare/summary.py "$BENCH/main60/results.jsonl"`.
+Медленный пир — `--slow-seed 128` (КиБ/с второго сида); для `magnet` нужен `--public`. Таблицы p50 / p95 и сырые строки: `python3 legacy/engine/embedded/bench/compare/summary.py "$BENCH/main60/results.jsonl"`.
 
 Повторный запуск той же команды продолжает прерванную серию: законченные прогоны без чужой нагрузки пропускаются. Каждый результат — строка `results.jsonl`; прогон с долей занятого CPU выше `--max-busy` + 0,1 помечается `loaded` и повторяется, не больше четырёх раз.
 
