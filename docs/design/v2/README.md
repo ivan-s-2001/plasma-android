@@ -5,7 +5,7 @@
 > **Обновлено:** 2026-12-23 · **Решения:** 2026-12-23
 > **Связанные:** [решения](../../11-decisions.md), [бренд 2.0](../brand/v2/README.md), [дизайн-система 1.x](../18-design-system.md)
 
-Откройте [index.html](index.html) в браузере: слева экраны, сверху устройство и тема. Сеть и сервер не нужны. Макеты 1.x остаются в [design/screens](../design/screens/index.html) и действуют для 1.1.x.
+Точные значения и правила — в [дизайн-системе 2.0](design-system.md). Откройте [index.html](index.html) в браузере: слева экраны, сверху устройство и тема. Сеть и сервер не нужны. Макеты 1.x остаются в [design/screens](../design/screens/index.html) и действуют для 1.1.x.
 
 ## Размеры
 
@@ -21,6 +21,7 @@
 ## Файлы
 
 - `screens.js` — единственный список экранов; его читают `index.html` и `shots.sh`.
+- `design-system.md`, `tokens.json` — правила и значения. `check.py` сверяет с ними макеты.
 - `kit.css`, `kit.js` — цвета, темы, значки, общие данные. `shell.css` — меню ТВ, планшета и десктопа.
 - `tv-home.html`, `touch-home.html`, `desk-home.html` — главная.
 - `title.html`, `releases.html`, `player.html` — фильм и сериал, раздачи, плеер.
