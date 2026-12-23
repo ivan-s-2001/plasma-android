@@ -17,10 +17,10 @@ import kotlinx.coroutines.flow.first
 import java.io.File
 
 /**
- * Remote control of one application process for the two-TV Plasma Sync check (docs/agents/reports/PS-T5.md).
+ * Remote control of one application process for the two-TV Plasma Sync check.
  * Reads one command per file `files/e2e/<n>.cmd` (tab separated) and writes `<n>.out`. The process stays alive
  * between commands, so server outages and long-poll delivery are observed in the normal runtime.
- * The revoke → restart scenario is scripted in docs/agents/reports/FIX-PS-T5/revoke-restart.sh.
+ * The revoke → restart scenario is scripted in scripts/sync/revoke-restart.sh.
  * The password arrives as an instrumentation argument and is never written to a result.
  */
 class PlasmaSyncE2EProbe : Instrumentation() {

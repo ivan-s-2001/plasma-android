@@ -1,9 +1,0 @@
-s_glBindAttribLocation: bind attrib 0 name position
-s_glBindAttribLocation: bind attrib 1 name color
-s_glBindAttribLocation: bind attrib 2 name localCoord
-INSTRUMENTATION_RESULT: shortMsg=Process crashed.
-INSTRUMENTATION_CODE: 0
-
-real	0m47.000s
-user	0m0.004s
-sys	0m0.002s

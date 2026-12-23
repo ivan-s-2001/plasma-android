@@ -17,7 +17,7 @@ import org.junit.Test
  * malformed field in this module does. Instead `head.jsonObject.getValue("ancestors")`
  * throws NoSuchElementException, which exchangeError rethrows ("programmer errors") and no
  * handler catches: the SyncScheduler worker dies on appScope (no CoroutineExceptionHandler).
- * This test fails until the provider validates the field; see docs/agents/reviews/REV-PS-T1.md.
+ * This test fails until the provider validates the field.
  */
 class PlasmaSyncMalformedResponseTest {
     @Test fun headWithoutAncestorsFailsAsInvalidData() = runBlocking {

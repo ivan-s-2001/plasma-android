@@ -663,7 +663,7 @@ abstract class GenerateLicenseNotices : DefaultTask() {
 
     companion object {
         // Verified supplements only for artifacts whose published POMs omit <licenses>
-        // (documented in docs/agents/reports/RELEASE-INVENTORY.md).
+        // (see the release inventory in git history).
         private val knownPomSupplements = mapOf(
             "com.google.zxing:core" to ("Apache-2.0" to "https://www.apache.org/licenses/LICENSE-2.0"),
             "com.google.guava:guava" to ("Apache-2.0" to "https://www.apache.org/licenses/LICENSE-2.0"),
