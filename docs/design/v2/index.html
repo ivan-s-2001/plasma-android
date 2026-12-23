@@ -1,0 +1,19 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>Plasma 2.0 — макеты</title>
+<!-- Просмотрщик: экран слева, устройство и тема сверху. Состояние хранится в hash: #<экран>/<устройство>/<тема> -->
+<link rel="stylesheet" href="kit.css"><style>
+body{display:grid;grid-template-columns:260px minmax(0,1fr);height:100vh;font-size:14px;line-height:20px}
+nav{overflow:auto;background:var(--s1);padding:16px 12px}nav h1{font-size:16px;font-weight:600;padding:0 8px 8px}nav h2{font-size:13px;font-weight:500;color:var(--t2);padding:14px 8px 4px}nav a{display:block;padding:5px 8px;border-radius:6px}nav a:hover{background:var(--s2)}nav a.on{background:var(--s3);color:var(--ac)}
+main{display:flex;flex-direction:column;min-width:0;min-height:0}header{display:flex;gap:6px;padding:12px 16px;flex-wrap:wrap;align-items:center}header button{font:inherit;color:var(--t2);background:var(--s2);border:0;border-radius:8px;padding:6px 12px;cursor:pointer}header button.on{background:var(--ac);color:var(--on)}header button:disabled{opacity:.35;cursor:default}header a{margin-left:auto;color:var(--ac)}
+:focus-visible{outline:2px solid var(--t1);outline-offset:1px}#v{flex:1;min-height:0;margin:0 16px 16px;position:relative;overflow:hidden}iframe{border:0;position:absolute;left:0;top:0;transform-origin:0 0;background:#000}
+</style><body><nav></nav><main><header></header><div id="v"><iframe title="Макет"></iframe></div></main><script src="screens.js"></script><script>
+const $=s=>document.querySelector(s),all=SCREENS.flatMap(g=>g[1]);let[s,d,t]=location.hash.slice(1).split('/');
+const draw=()=>{const x=all.find(a=>a[0]==s)||all[0];s=x[0];const ok=k=>!!srcOf(x,k);if(!DEVICES[d]||!ok(d))d=Object.keys(DEVICES).find(ok);if(!['argon','neon','xenon'].includes(t))t='argon';
+ history.replaceState(0,'',`#${s}/${d}/${t}`);document.documentElement.dataset.gas=t;
+ $('nav').innerHTML='<h1>Plasma 2.0</h1>'+SCREENS.map(g=>`<h2>${g[0]}</h2>`+g[1].map(a=>`<a href="#${a[0]}/${d}/${t}" class="${a[0]==s?'on':''}">${a[1]}</a>`).join('')).join('');
+ const src=srcOf(x,d)+'&gas='+t;
+ $('header').innerHTML=Object.entries(DEVICES).map(([k,v])=>`<button data-d="${k}" class="${k==d?'on':''}" ${ok(k)?'':'disabled'}>${v[0]}</button>`).join('')+'<span style="width:12px"></span>'+[['argon','Аргон'],['neon','Неон'],['xenon','Ксенон']].map(([k,n])=>`<button data-t="${k}" class="${k==t?'on':''}">${n}</button>`).join('')+`<a href="${src}" target="_blank">Открыть отдельно</a>`;
+ const f=document.createElement('iframe');f.title='Макет: '+x[1];f.src=src;$('iframe').replaceWith(f);fit()};
+const fit=()=>{const[,w,h]=DEVICES[d],b=$('#v').getBoundingClientRect(),k=Math.min(b.width/w,b.height/h,1);Object.assign($('iframe').style,{width:w+'px',height:h+'px',transform:`scale(${k})`,left:(b.width-w*k)/2+'px'})};
+$('header').onclick=e=>{const b=e.target.closest('button');if(!b)return;d=b.dataset.d||d;t=b.dataset.t||t;draw()};
+addEventListener('hashchange',()=>{[s,d,t]=location.hash.slice(1).split('/');draw()});addEventListener('resize',fit);draw();
+</script></body></html>
