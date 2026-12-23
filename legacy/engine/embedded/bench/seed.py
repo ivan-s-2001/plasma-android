@@ -78,12 +78,14 @@ async def relay(reader, writer, connect):
         writer.close()
 
 
-async def namespace_worker(root, sockets, delay, loss):
+async def namespace_worker(root, sockets, delay, loss, slow="0"):
     subprocess.run(["ip", "link", "set", "lo", "up"], check=True)
     subprocess.run(["tc", "qdisc", "add", "dev", "lo", "root", "netem",
                     "delay", delay, "loss", loss], check=True)
     info = lt.torrent_info((root / "seed.torrent").read_bytes())
     seeds = start_seeds(root, info, ("127.0.0.1", "127.0.0.2"))
+    if int(slow):
+        seeds[1][1].set_upload_limit(int(slow) * 1024)
     servers = []
     for port, host in zip((5688, 5689), ("127.0.0.1", "127.0.0.2"), strict=True):
         servers.append(await asyncio.start_unix_server(
@@ -128,6 +130,10 @@ def main():
                         help="shape only seed TCP in a user network namespace, e.g. 30ms 1%%")
     parser.add_argument("--episode-pair", action="store_true",
                         help="create a two-file torrent for the longer playback and switch probe")
+    parser.add_argument("--second-seed-limit", type=int, default=0, metavar="KIB_PER_SECOND",
+                        help="make the second seed a slow peer (with --netem only)")
+    parser.add_argument("--public-torrent", action="store_true",
+                        help="no private flag: seeds then answer magnet metadata requests (isolated network only)")
     args = parser.parse_args()
     signal.signal(signal.SIGTERM, stop)
     root = args.directory.resolve()
@@ -147,7 +153,7 @@ def main():
     else:
         lt.add_files(files, str(movie))
     creator = lt.create_torrent(files, 1024 * 1024, flags=lt.create_torrent.v1_only)
-    creator.set_priv(True)
+    creator.set_priv(not args.public_torrent)
     lt.set_piece_hashes(creator, str(root))
     data = creator.generate()
     encoded = lt.bencode(data)
@@ -199,7 +205,7 @@ def main():
         with tempfile.TemporaryDirectory(prefix="plasma-seeds-") as sockets:
             worker = subprocess.Popen([
                 "unshare", "-Urn", "--kill-child", sys.executable, __file__,
-                "_namespace_worker", str(root), sockets, *args.netem,
+                "_namespace_worker", str(root), sockets, *args.netem, str(args.second_seed_limit),
             ])
             try:
                 for _ in range(100):
@@ -224,7 +230,7 @@ def main():
 
 if __name__ == "__main__":
     try:
-        if len(sys.argv) == 6 and sys.argv[1] == "_namespace_worker":
+        if len(sys.argv) == 7 and sys.argv[1] == "_namespace_worker":
             asyncio.run(namespace_worker(Path(sys.argv[2]), *sys.argv[3:]))
         else:
             main()
