@@ -224,5 +224,22 @@ class PagerTest {
         assertTrue(pager.state.value.items.isEmpty())
         assertEquals("Источник не принял ключ", pager.state.value.error?.title)
     }
+
+    @Test fun `partial fallback shows valid results and treats valid empty as empty`() = runTest {
+        val pager = Pager(backgroundScope)
+        val rejected = CatalogError.SourceUnauthorized(MediaId.KINOPOISK)
+        val entry = MutableStateFlow(CatalogEntryState(value =
+            Page(listOf(item(1)), 1, 1, partialError = rejected), updatedAtMs = 100L, refreshing = false))
+        pager.resetObserved { entry }
+        runCurrent()
+        assertEquals(listOf(item(1)), pager.state.value.items)
+        assertNull(pager.state.value.error)
+        entry.value = CatalogEntryState(value = Page(emptyList(), 1, 1, partialError = rejected),
+            updatedAtMs = 200L, refreshing = false)
+        runCurrent()
+        assertTrue(pager.state.value.items.isEmpty())
+        assertNull(pager.state.value.error)
+        assertFalse(pager.state.value.loading)
+    }
 }
 

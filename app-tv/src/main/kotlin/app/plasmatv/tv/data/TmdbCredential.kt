@@ -9,13 +9,13 @@ enum class TmdbKeySource { PERSONAL, APP, NONE }
  * user removes the override explicitly. The app key is never written into user settings.
  */
 class TmdbCredentials(private val appKey: String) {
-    val hasAppKey: Boolean get() = appKey.isNotBlank()
+    val hasAppKey: Boolean get() = CatalogCredentials.tmdb(appKey).isNotBlank()
 
     fun source(personalKey: String): TmdbKeySource = when {
-        personalKey.isNotBlank() -> TmdbKeySource.PERSONAL
+        CatalogCredentials.tmdb(personalKey).isNotBlank() -> TmdbKeySource.PERSONAL
         hasAppKey -> TmdbKeySource.APP
         else -> TmdbKeySource.NONE
     }
 
-    fun effective(personalKey: String): String = personalKey.trim().ifEmpty { appKey.trim() }
+    fun effective(personalKey: String): String = CatalogCredentials.tmdb(personalKey).ifEmpty { CatalogCredentials.tmdb(appKey) }
 }

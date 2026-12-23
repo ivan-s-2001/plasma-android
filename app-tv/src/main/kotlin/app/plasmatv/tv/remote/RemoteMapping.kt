@@ -54,7 +54,7 @@ internal fun remoteError(error: Exception): RemoteError = when (error) {
         CatalogError.NotConfigured -> ErrorCode.NOT_CONFIGURED
         CatalogError.NotFound -> ErrorCode.NOT_FOUND
         CatalogError.Unsupported -> ErrorCode.UNSUPPORTED
-        CatalogError.Unauthorized -> ErrorCode.UNAUTHORIZED
+        CatalogError.Unauthorized, is CatalogError.SourceUnauthorized -> ErrorCode.UNAUTHORIZED
         CatalogError.Timeout -> ErrorCode.TIMEOUT
         is CatalogError.RateLimited -> ErrorCode.RATE_LIMITED
         else -> ErrorCode.UNREACHABLE

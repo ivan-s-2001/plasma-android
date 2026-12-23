@@ -56,8 +56,8 @@
     <string name="browse_country_foreign">International (Lampa)</string>
     <string name="tv_settings_catalog_both">Both sources (auto)</string>
     <string name="tv_settings_catalog_kp">Kinopoisk</string>
-    <string name="tv_settings_wrong_tmdb_key">This is a Kinopoisk key. Use the Kinopoisk field.</string>
-    <string name="tv_settings_wrong_kp_key">This is a TMDB key. Use the TMDB field.</string>
+    <string name="tv_settings_wrong_tmdb_key">Enter a 32-character hexadecimal TMDB key or Read Access Token.</string>
+    <string name="tv_settings_wrong_kp_key">Enter a 32-character hexadecimal Kinopoisk API Unofficial key.</string>
     <string name="tv_settings_catalog_ready">Configured</string>
     <string name="tv_settings_catalog_missing">Not configured</string>
 </resources>

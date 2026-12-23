@@ -41,7 +41,7 @@ internal class ProviderCooldown(private val clock: Clock) {
     @Synchronized
     private fun fail(attempt: Attempt, error: CatalogError) {
         if (attempt.epoch != epoch) return
-        val immediate = error is CatalogError.Unauthorized || error is CatalogError.RateLimited ||
+        val immediate = (error is CatalogError.Unauthorized || error is CatalogError.SourceUnauthorized) || error is CatalogError.RateLimited ||
             error is CatalogError.HttpError && error.httpCode in setOf(401, 403, 429)
         val transient = error is CatalogError.Timeout || error is CatalogError.Unreachable ||
             error is CatalogError.HttpError && error.httpCode >= 500
@@ -53,7 +53,7 @@ internal class ProviderCooldown(private val clock: Clock) {
         lastError = error
         if (immediate || failures >= 2 || attempt.probe) {
             val delay = when (error) {
-                is CatalogError.Unauthorized -> 120_000L
+                is CatalogError.Unauthorized, is CatalogError.SourceUnauthorized -> 120_000L
                 is CatalogError.RateLimited -> (error.retryAfterSeconds ?: 60L).coerceIn(5L, 900L) * 1000L
                 else -> (15_000L shl (failures - 1)).coerceAtMost(120_000L)
             }

@@ -594,6 +594,8 @@ class SettingsRepository(
         val passwordAddress = values[SettingKeys.TORRSERVER_URL] ?: current().torrServerUrl
         val normalized = values.mapValues { (def, value) ->
             when (def) {
+                SettingKeys.TMDB_KEY -> CatalogCredentials.tmdb(value)
+                SettingKeys.KINOPOISK_KEY -> CatalogCredentials.kinopoisk(value)
                 SettingKeys.TMDB_PROXY_URL -> requireNotNull(cleanTmdbProxy(value)) { "Invalid TMDB proxy address" }
                 SettingKeys.TMDB_IMAGE_URL -> requireNotNull(cleanTmdbProxy(value)) { "Invalid TMDB image address" }
                 else -> value
@@ -691,8 +693,8 @@ internal fun readProfileSettings(
         enginePortMapping = plain(SettingKeys.ENGINE_MAPPING).toBooleanStrictOrNull() ?: true,
         engine = EngineSettings.read(::plain),
         buffer = PlayerBuffer.read(::plain),
-        tmdbKey = secret(SettingKeys.TMDB_KEY),
-        kinopoiskKey = secret(SettingKeys.KINOPOISK_KEY),
+        tmdbKey = CatalogCredentials.tmdb(secret(SettingKeys.TMDB_KEY)),
+        kinopoiskKey = CatalogCredentials.kinopoisk(secret(SettingKeys.KINOPOISK_KEY)),
         plasmaSyncUrl = plasmaUrl,
         plasmaSyncName = plasmaSyncName(sharedValues[SettingKeys.PLASMA_NAME.name], plasmaUrl),
         plasmaSyncDeviceName = plain(SettingKeys.PLASMA_DEVICE_NAME).takeIf { it.isNotBlank() },

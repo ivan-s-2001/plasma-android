@@ -454,9 +454,6 @@ internal fun menuStatus(section: Section, s: AppSettings, probe: Probe, catalogT
 internal fun tmdbSourcesSummary(s: AppSettings, text: (Int) -> String): String =
     text(s.tmdbSources.mode.titleRes)
 
-private fun isKinopoiskKey(value: String) = value.matches(Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"))
-private fun isTmdbKey(value: String) = value.matches(Regex("[0-9a-fA-F]{32}")) || value.startsWith("eyJ")
-
 @Composable
 private fun CatalogSection(s: AppSettings, container: AppContainer, first: FocusRequester,
                             save: (Map<SettingDefinition, String>) -> Unit,
@@ -473,18 +470,18 @@ private fun CatalogSection(s: AppSettings, container: AppContainer, first: Focus
             TmdbKeySource.PERSONAL -> StatusCard(StatusLevel.Ok, text(R.string.tv_settings_own_key), text(R.string.tv_settings_own_key_hint))
             TmdbKeySource.NONE -> StatusCard(StatusLevel.Warning, text(R.string.tv_settings_no_key), text(R.string.tv_settings_no_key_hint))
         }
-        SettingField(text(R.string.tv_settings_personal_key), s.tmdbKey, { save(mapOf(SettingKeys.TMDB_KEY to it.trim())) },
+        SettingField(text(R.string.tv_settings_personal_key), s.tmdbKey, { save(mapOf(SettingKeys.TMDB_KEY to CatalogCredentials.tmdb(it))) },
             modifier = Modifier.focusRequester(first), icon = PlasmaIcon.SearchKey, secret = true, empty = text(R.string.tv_settings_unused), hint = text(R.string.tv_settings_key_hint),
-            validate = { if (isKinopoiskKey(it.trim())) text(R.string.tv_settings_wrong_tmdb_key) else null })
+            validate = { if (!CatalogCredentials.validTmdb(it)) text(R.string.tv_settings_wrong_tmdb_key) else null })
         if (s.tmdbKey.isNotBlank() && credentials.hasAppKey) Row {
             GhostButton(onClick = { save(mapOf(SettingKeys.TMDB_KEY to "")) }) { Text(text(R.string.tv_settings_use_app_key)) }
         }
         Footnote(text(R.string.tv_settings_key_storage))
         SettingField(text(R.string.tv_settings_kinopoisk_key), s.kinopoiskKey,
-            { save(mapOf(SettingKeys.KINOPOISK_KEY to it.trim())) },
+            { save(mapOf(SettingKeys.KINOPOISK_KEY to CatalogCredentials.kinopoisk(it))) },
             icon = PlasmaIcon.SearchKey, secret = true, empty = text(R.string.tv_settings_unused),
             hint = text(R.string.tv_settings_kinopoisk_hint),
-            validate = { if (isTmdbKey(it.trim())) text(R.string.tv_settings_wrong_kp_key) else null })
+            validate = { if (!CatalogCredentials.validKinopoisk(it)) text(R.string.tv_settings_wrong_kp_key) else null })
         Footnote(text(R.string.tv_settings_kinopoisk_note))
         SettingRow(text(R.string.settings_section_tmdb_proxy), null, onOpenTmdbSources,
             Modifier.focusRequester(proxyRow)) {

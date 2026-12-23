@@ -84,7 +84,7 @@ class KinopoiskHomeProviderTest {
             apiHosts = listOf(server.url("/3/"))), OkHttpClient(), kinopoiskHome = kp())
         val result = p.discover(CatalogFilter(MediaType.MOVIE, country = "RU"), 1)
         assertEquals(MediaId.TMDB, result.items.single().id.namespace)
-        assertEquals(CatalogError.Unauthorized, result.partialError)
+        assertEquals(CatalogError.SourceUnauthorized(MediaId.KINOPOISK), result.partialError)
         val kpCalls = requests.count { it.url.encodedPath.startsWith("/api/") }
         repeat(3) { p.discover(CatalogFilter(MediaType.MOVIE, country = "RU"), it + 1) }
         assertEquals(kpCalls, requests.count { it.url.encodedPath.startsWith("/api/") })
@@ -104,7 +104,7 @@ class KinopoiskHomeProviderTest {
         val result = p.discover(CatalogFilter(MediaType.MOVIE), 1)
         assertTrue(result.items.isNotEmpty())
         assertTrue(result.items.all { it.id.namespace == MediaId.KINOPOISK })
-        assertEquals(CatalogError.Unauthorized, result.partialError)
+        assertEquals(CatalogError.SourceUnauthorized(MediaId.TMDB), result.partialError)
         assertTrue(requests.all { it.headers["X-API-KEY"] == "test-key" })
     }
 
@@ -205,5 +205,61 @@ class KinopoiskHomeProviderTest {
             fail("must fail without key")
         } catch (e: CatalogException) { assertEquals(CatalogError.NotConfigured, e.error) }
         assertTrue(requests.isEmpty())
+    }
+
+    @Test fun rejectedKinopoiskSeasonalShelvesFallBackToEquivalentTmdbRecipes() = runBlocking {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                requests += request
+                if (request.url.encodedPath.startsWith("/api/")) return MockResponse.Builder().code(401).build()
+                val body = when (request.url.encodedPath) {
+                    "/3/discover/movie" -> """{"page":1,"total_pages":1,"results":[{"id":12,"title":"TMDB title"}]}"""
+                    "/3/discover/tv" -> """{"page":1,"total_pages":1,"results":[{"id":12,"name":"TMDB show"}]}"""
+                    else -> """{"genres":[]}"""
+                }
+                return MockResponse.Builder().code(200).body(body).build()
+            }
+        }
+        val p = TmdbCatalogProvider(TmdbConfig("test-tmdb", apiHosts = listOf(server.url("/3/"))),
+            OkHttpClient(), clock = clock, kinopoiskHome = kp())
+        for ((section, type, country) in listOf(
+            Triple("kp_ru_movies", "movie", "RU"), Triple("kp_ru_series", "tv", "RU"),
+            Triple("kp_ru_mini", "tv", "RU"), Triple("kp_foreign_movies", "movie", "US|GB|KR|FR"),
+            Triple("kp_foreign_series", "tv", "US|GB|KR|FR"))) {
+            val result = p.section(section, 1)
+            assertEquals(MediaId.TMDB, result.items.single().id.namespace)
+            assertEquals(CatalogError.SourceUnauthorized(MediaId.KINOPOISK), result.partialError)
+            val request = requests.last { it.url.encodedPath == "/3/discover/$type" }
+            assertEquals(country, request.url.queryParameter("with_origin_country"))
+            assertEquals("2025-12-23", request.url.queryParameter(if (type == "movie") "primary_release_date.gte" else "first_air_date.gte"))
+            assertEquals("2".takeIf { section == "kp_ru_mini" }, request.url.queryParameter("with_type"))
+            assertNull(request.headers["X-API-KEY"])
+        }
+        // The rejected key's cooldown avoids re-requesting the failed KP source on every shelf.
+        assertEquals(1, requests.count { it.url.encodedPath.startsWith("/api/") })
+    }
+
+    @Test fun rejectedKinopoiskKeyDoesNotTurnAValidEmptyTmdbShelfIntoAnError() = runBlocking {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if (request.url.encodedPath.startsWith("/api/")) return MockResponse.Builder().code(401).build()
+                val body = if (request.url.encodedPath.contains("/genre/")) """{"genres":[]}"""
+                    else """{"page":1,"total_pages":1,"results":[]}"""
+                return MockResponse.Builder().code(200).body(body).build()
+            }
+        }
+        val p = TmdbCatalogProvider(TmdbConfig("test-tmdb", apiHosts = listOf(server.url("/3/"))),
+            OkHttpClient(), clock = clock, kinopoiskHome = kp())
+        val result = p.section("kp_ru_movies")
+        assertTrue(result.items.isEmpty())
+        assertEquals(CatalogError.SourceUnauthorized(MediaId.KINOPOISK), result.partialError)
+    }
+
+    @Test fun healthyKinopoiskSeasonalShelfPreservesItsExactRecipe() = runBlocking {
+        val p = TmdbCatalogProvider(TmdbConfig("test-tmdb", apiHosts = listOf(server.url("/3/"))),
+            OkHttpClient(), clock = clock, kinopoiskHome = kp())
+        assertTrue(p.section("kp_ru_mini").items.all { it.id.namespace == MediaId.KINOPOISK })
+        assertTrue(requests.none { it.url.encodedPath.startsWith("/3/") })
+        assertEquals("MINI_SERIES", requests.last().url.queryParameter("type"))
     }
 }

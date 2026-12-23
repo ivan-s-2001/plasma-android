@@ -230,7 +230,8 @@ class TmdbCatalogProvider(
         // of SURS-style shelves replaces redundant keyword/genre shelves on Home;
         // the existing section definitions remain addressable and browse still has all genres.
         return sections.filter { it.section.id in FRESH_IDS }.map(::local) +
-            kinopoiskHome?.homeSections().orEmpty().filterNot { it.id in MATCHED_SHELVES.values } +
+            (kinopoiskHome?.homeSections()?.filterNot { it.id in MATCHED_SHELVES.values }
+                ?: KinopoiskHomeProvider.namedHomeSections(config.language.startsWith("en")).filter { it.id in KP_YEAR_FALLBACKS }) +
             sections.filterNot { it.section.id in FRESH_IDS }.map(::local) +
             TmdbCuratedHome.franchises.map { it.section(config.language) }
     }
@@ -263,6 +264,17 @@ class TmdbCatalogProvider(
         val matching = MATCHED_SHELVES[sectionId]
         if (kp != null && matching != null)
             return combinedPage(page, { sectionTmdb(sectionId, page) }, { kp.section(matching, page) })
+        // Preserve the exact KP ranking when it succeeds. When the source is unavailable,
+        // the equivalent TMDB seasonal recipe keeps the same shelf usable.
+        val fallback = KP_YEAR_FALLBACKS[sectionId]
+        if (fallback != null) {
+            if (kp == null) return sectionTmdb(fallback, page)
+            try {
+                return kp.section(sectionId, page)
+            } catch (e: CatalogException) {
+                return sectionTmdb(fallback, page).copy(partialError = e.error)
+            }
+        }
         return sectionTmdb(sectionId, page)
     }
 
@@ -725,6 +737,8 @@ class TmdbCatalogProvider(
 
     private suspend fun <T> getWithFailoverUnchecked(path: String, strategy: DeserializationStrategy<T>, params: HttpUrl.Builder.() -> Unit): T {
         if (config.credential.isBlank()) throw CatalogException(CatalogError.NotConfigured)
+        if (config.isBearer && config.credential.any { it !in ' '..'~' })
+            throw CatalogException(CatalogError.SourceUnauthorized(MediaId.TMDB))
         val elapsed = { TimeUnit.NANOSECONDS.toMillis(System.nanoTime()) }
         var last: CatalogException? = null
         if (config.apiMode != TmdbSourceMode.AUTO) {
@@ -764,6 +778,8 @@ class TmdbCatalogProvider(
 
     private suspend fun <T> get(url: HttpUrl, strategy: DeserializationStrategy<T>): T {
         if (config.credential.isBlank()) throw CatalogException(CatalogError.NotConfigured)
+        if (config.isBearer && config.credential.any { it !in ' '..'~' })
+            throw CatalogException(CatalogError.SourceUnauthorized(MediaId.TMDB))
         val request = Request.Builder().url(url).header("Accept", "application/json").apply {
             tmdbAuthorization(config.credential)
         }.build()
@@ -771,7 +787,7 @@ class TmdbCatalogProvider(
             client.execute(request, ioDispatcher) { response ->
                 when (val code = response.code) {
                     in 200..299 -> Unit
-                    401 -> throw CatalogException(CatalogError.Unauthorized)
+                    401 -> throw CatalogException(CatalogError.SourceUnauthorized(MediaId.TMDB))
                     // A 403 can be a regional/mirror denial: allow AUTO to try another host.
                     403 -> throw CatalogException(CatalogError.HttpError(403))
                     404 -> throw CatalogException(CatalogError.NotFound)
@@ -856,8 +872,13 @@ class TmdbCatalogProvider(
             "movie_popular" to "kp_popular_movies", "tv_popular" to "kp_popular_series",
             "movie_top" to "kp_top_movies", "tv_top" to "kp_top_series",
         )
+        private val KP_YEAR_FALLBACKS = mapOf(
+            "kp_ru_movies" to "movie_ru_popular", "kp_ru_series" to "tv_ru_popular",
+            "kp_ru_mini" to "tv_ru_mini_popular",
+            "kp_foreign_movies" to "movie_foreign_popular", "kp_foreign_series" to "tv_foreign_popular",
+        )
         private val FRESH_IDS = setOf("tv_ru_recent", "movie_ru_new", "tv_foreign_recent", "movie_foreign_new")
-        private val LEGACY_APPROXIMATIONS = setOf("movie_ru_popular", "tv_ru_popular", "movie_foreign_popular", "tv_foreign_popular", "movie_year_top", "tv_year_top", "movie_su_classics", "movie_digital", "trending")
+        private val LEGACY_APPROXIMATIONS = setOf("movie_ru_popular", "tv_ru_popular", "tv_ru_mini_popular", "movie_foreign_popular", "tv_foreign_popular", "movie_year_top", "tv_year_top", "movie_su_classics", "movie_digital", "trending")
         private const val INTERNATIONAL_ORIGINS = "US|GB|KR|FR"
         private const val NON_FICTION_TV_FORMATS = "10763,10764,10767" // News, Reality, Talk.
 
@@ -936,6 +957,11 @@ class TmdbCatalogProvider(
             popularYear("movie_ru_popular", "Популярные российские фильмы за год", MediaType.MOVIE, "RU"),
             popularYear("tv_ru_popular", "Популярные российские сериалы за год", MediaType.SERIES, "RU"),
             popularYear("movie_foreign_popular", "Популярные зарубежные фильмы за год", MediaType.MOVIE, INTERNATIONAL_ORIGINS),
+            discoverShelf("tv_ru_mini_popular", "Популярные российские мини-сериалы за год", MediaType.SERIES, "RU") { today, _ ->
+                dateWindow("first_air_date", today.minusYears(1).plusDays(1), today)
+                addQueryParameter("with_type", "2")
+                addQueryParameter("sort_by", "popularity.desc")
+            },
             popularYear("tv_foreign_popular", "Популярные зарубежные сериалы за год", MediaType.SERIES, INTERNATIONAL_ORIGINS),
             SectionDef(CatalogSection("movie_popular", "Популярные фильмы", MediaType.MOVIE), "movie/popular"),
             SectionDef(CatalogSection("tv_popular", "Популярные сериалы", MediaType.SERIES), "trending/tv/week"),

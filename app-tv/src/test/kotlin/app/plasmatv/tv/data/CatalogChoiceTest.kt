@@ -28,4 +28,19 @@ class CatalogChoiceTest {
             assertFalse(key.remoteWritable)
         }
     }
+
+    @Test fun previouslyEncryptedFormattedCatalogKeysAreNormalizedWithoutReentry() {
+        val compact = "12".repeat(16)
+        val uuid = compact.take(8) + "-" + compact.substring(8, 12) + "-" +
+            compact.substring(12, 16) + "-" + compact.substring(16, 20) + "-" + compact.substring(20)
+        val prefs = preferencesOf(
+            stringPreferencesKey(SettingKeys.TMDB_KEY.name) to "encrypted-tmdb",
+            stringPreferencesKey(SettingKeys.KINOPOISK_KEY.name) to "encrypted-kp")
+        val settings = readProfileSettings(prefs, emptyList(), null, decrypt = {
+            if (it == "encrypted-tmdb") " $uuid " else compact
+        })
+        assertEquals(compact, settings.tmdbKey)
+        assertEquals(uuid, settings.kinopoiskKey)
+        assertEquals(compact, TmdbCredentials("app").effective(settings.tmdbKey))
+    }
 }

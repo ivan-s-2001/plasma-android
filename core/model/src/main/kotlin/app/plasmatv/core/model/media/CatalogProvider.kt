@@ -176,6 +176,8 @@ sealed interface CatalogError {
     data object NotConfigured : CatalogError
     data object Unsupported : CatalogError
     data object Unauthorized : CatalogError
+    /** Provider namespace only, never the credential or request URL. */
+    data class SourceUnauthorized(val namespace: String) : CatalogError
     data object NotFound : CatalogError
     data class RateLimited(val retryAfterSeconds: Long?) : CatalogError
     data class HttpError(val httpCode: Int) : CatalogError

@@ -56,8 +56,8 @@
     <string name="browse_country_foreign">Зарубежное (Lampa)</string>
     <string name="tv_settings_catalog_both">Оба источника (авто)</string>
     <string name="tv_settings_catalog_kp">Кинопоиск</string>
-    <string name="tv_settings_wrong_tmdb_key">Это ключ Кинопоиска. Введите его в поле Кинопоиска.</string>
-    <string name="tv_settings_wrong_kp_key">Это ключ TMDB. Введите его в поле TMDB.</string>
+    <string name="tv_settings_wrong_tmdb_key">Введите 32 шестнадцатеричных символа или Read Access Token TMDB.</string>
+    <string name="tv_settings_wrong_kp_key">Введите ключ Kinopoisk API Unofficial из 32 шестнадцатеричных символов.</string>
     <string name="tv_settings_catalog_ready">Настроен</string>
     <string name="tv_settings_catalog_missing">Не настроен</string>
 </resources>

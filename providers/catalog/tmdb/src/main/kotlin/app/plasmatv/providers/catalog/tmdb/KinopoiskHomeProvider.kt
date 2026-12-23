@@ -47,7 +47,7 @@ class KinopoiskHomeProvider(
     override val capabilities = setOf(CatalogCapability.DISCOVER, CatalogCapability.GENRES, CatalogCapability.EPISODES)
     override val searchSuggestionsSectionId = "kp_popular_movies"
     override suspend fun searchSuggestions(page: Int) = section(searchSuggestionsSectionId, page)
-    override fun homeSections() = SHELVES.map { (id, ru, en, type) -> CatalogSection(id, if (english) en else ru, type) }
+    override fun homeSections() = namedHomeSections(english)
 
     private fun title(vararg names: String?) = names.firstOrNull { !it.isNullOrBlank() }?.trim()
     private fun date(value: String?) = value?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }
@@ -271,6 +271,7 @@ class KinopoiskHomeProvider(
 
     private suspend inline fun <reified T> request(path: String, crossinline params: HttpUrl.Builder.() -> Unit = {}): T {
         if (credential.isBlank()) throw CatalogException(CatalogError.NotConfigured)
+        if (credential.any { it !in ' '..'~' }) throw CatalogException(CatalogError.SourceUnauthorized(NAMESPACE))
         val url = base.newBuilder().addPathSegments(path).apply { params() }.build()
         val request = Request.Builder().url(url).header("Accept", "application/json").header("X-API-KEY", credential).build()
         return permits.withPermit { cooldown.run {
@@ -278,7 +279,7 @@ class KinopoiskHomeProvider(
                 http.execute(request, io) { response ->
                     when (val code = response.code) {
                         in 200..299 -> Unit
-                        401, 403 -> throw CatalogException(CatalogError.Unauthorized)
+                        401, 403 -> throw CatalogException(CatalogError.SourceUnauthorized(NAMESPACE))
                         404 -> throw CatalogException(CatalogError.NotFound)
                         429 -> throw CatalogException(CatalogError.RateLimited(response.header("Retry-After")?.toLongOrNull()))
                         else -> throw CatalogException(CatalogError.HttpError(code))
@@ -306,6 +307,9 @@ class KinopoiskHomeProvider(
             "37" to setOf("вестерн"), "10759" to setOf("боевик"), "10765" to setOf("фантастика","фэнтези"),
             "10762" to setOf("детский"), "10763" to setOf("новости"), "10767" to setOf("ток-шоу"),
         )
+        internal fun namedHomeSections(english: Boolean) = SHELVES.map { (id, ru, en, type) ->
+            CatalogSection(id, if (english) en else ru, type)
+        }
         private val SHELVES = listOf(
             Shelf("kp_ru_movies", "Популярные российские фильмы за год", "Popular Russian movies this year", MediaType.MOVIE),
             Shelf("kp_ru_series", "Популярные российские сериалы за год", "Popular Russian series this year", MediaType.SERIES),

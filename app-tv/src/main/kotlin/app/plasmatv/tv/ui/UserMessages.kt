@@ -76,6 +76,10 @@ private fun Throwable.toUserMessageText(language: String): UserMessage {
         is CatalogException -> when (val e = error) {
             CatalogError.NotConfigured -> UserMessage(w("Каталог не настроен. Укажите ключ нужного источника (TMDB или Кинопоиск) в настройках.", "The catalog is not set up. Enter the key for the relevant source (TMDB or Kinopoisk) in settings."), true, w("Каталог не настроен", "Catalog is not set up"), StateTone.Own, catalogSettings)
             CatalogError.Unauthorized -> UserMessage(w("Источник каталога отклонил ключ. Проверьте ключ TMDB или Кинопоиска в настройках.", "The catalog source rejected the key. Check your TMDB or Kinopoisk key in settings."), true, w("Источник не принял ключ", "The source did not accept the key"), StateTone.Own, catalogSettings)
+            is CatalogError.SourceUnauthorized -> {
+                val name = if (e.namespace == "kinopoisk") w("Кинопоиск", "Kinopoisk") else "TMDB"
+                UserMessage(w("$name отклонил ключ. Проверьте ключ этого источника в настройках.", "$name rejected its key. Check that source's key in settings."), true, w("$name не принял ключ", "$name did not accept the key"), StateTone.Own, catalogSettings)
+            }
             CatalogError.Unsupported -> UserMessage(w("Этот каталог не поддерживает данный раздел.", "This catalog does not support this section."))
             CatalogError.NotFound -> UserMessage(w("Не найдено в каталоге.", "Not found in the catalog."))
             is CatalogError.RateLimited -> UserMessage(w("Источник каталога просит подождать. Повторите позже.", "The catalog source asks you to wait. Try again later."), title = w("Каталог перегружен", "Catalog is busy"), tone = StateTone.External)

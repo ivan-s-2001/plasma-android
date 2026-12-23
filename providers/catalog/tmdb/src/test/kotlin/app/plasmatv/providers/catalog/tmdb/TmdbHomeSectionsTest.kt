@@ -60,6 +60,7 @@ class TmdbHomeSectionsTest {
     @Test fun `fresh regional selections lead the unified storefront and genres come last`() {
         val sections = provider().homeSections()
         val editorial = listOf("tv_ru_recent", "movie_ru_new", "tv_foreign_recent", "movie_foreign_new",
+            "kp_ru_movies", "kp_ru_series", "kp_ru_mini", "kp_foreign_movies", "kp_foreign_series",
             "movie_now", "movie_trend_day", "movie_trend_week", "movie_upcoming",
             "movie_popular", "tv_popular", "movie_top", "tv_top")
         assertEquals(editorial, sections.take(editorial.size).map { it.id })
@@ -67,7 +68,7 @@ class TmdbHomeSectionsTest {
         assertEquals("Зарубежные фильмы — недавно вышли", sections[3].title)
         assertEquals(listOf("18","10751","14","36","27","10402","9648","10749"), sections.drop(editorial.size).mapNotNull { it.genreId })
         assertEquals(listOf("keyword_10349", "keyword_12377", "keyword_10873"), sections.filter { it.id.startsWith("keyword_") }.map { it.id })
-        assertEquals(37, sections.size)
+        assertEquals(42, sections.size)
         assertEquals(TmdbCuratedHome.discover.map { it.id } + TmdbCuratedHome.franchises.map { it.sectionId },
             sections.drop(editorial.size + 8).filterNot { it.id.startsWith("keyword_") }.map { it.id })
         assertTrue(sections.take(editorial.size).all { it.genreId == null })
@@ -266,7 +267,7 @@ class TmdbHomeSectionsTest {
             provider(at = at).homeSections().map { it.id }.also { ids ->
                 assertEquals(8, ids.count { it.startsWith("genre_") })
                 assertEquals(3, ids.count { it.startsWith("keyword_") })
-                assertEquals(37, ids.size)
+                assertEquals(42, ids.size)
                 assertEquals(ids, provider(at = at).homeSections().map { it.id })
             }
         }
@@ -291,5 +292,15 @@ class TmdbHomeSectionsTest {
         assertEquals("878", url.queryParameter("with_genres"))
         assertEquals("popularity.desc", url.queryParameter("sort_by"))
         assertNull(url.queryParameter("vote_count.gte"))
+    }
+
+    @Test fun `yearly sections remain addressable without a Kinopoisk key`() = runBlocking {
+        val p = provider()
+        assertTrue(p.homeSections().any { it.id == "kp_ru_mini" })
+        assertTrue(p.section("kp_ru_mini").items.isNotEmpty())
+        val query = lastRequest("discover/tv")
+        assertEquals("2", query.queryParameter("with_type"))
+        assertEquals("RU", query.queryParameter("with_origin_country"))
+        assertTrue(requests.none { it.url.encodedPath.startsWith("/api/") })
     }
 }

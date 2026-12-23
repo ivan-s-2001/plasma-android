@@ -26,7 +26,7 @@ class TmdbHostFailover(private val clock: Clock) {
 
     /** True when trying another host could help; a 404/401 is a legitimate answer, not a host failure. */
     fun shouldFailover(error: CatalogError): Boolean = when (error) {
-        CatalogError.NotFound, CatalogError.Unauthorized -> false
+        CatalogError.NotFound, CatalogError.Unauthorized, is CatalogError.SourceUnauthorized -> false
         else -> true
     }
 }

@@ -292,7 +292,7 @@ class TmdbCatalogProviderTest {
     @Test
     fun `errors are typed`() = runBlocking {
         forced = 401 to fixture("error-401.json")
-        assertEquals(CatalogError.Unauthorized, expectError { provider().section("movie_popular") })
+        assertEquals(CatalogError.SourceUnauthorized(MediaId.TMDB), expectError { provider().section("movie_popular") })
         forced = 429 to "{}"
         assertTrue(expectError { provider().details(MediaId.tmdb(MediaType.MOVIE, 1)) } is CatalogError.RateLimited)
         forced = null
