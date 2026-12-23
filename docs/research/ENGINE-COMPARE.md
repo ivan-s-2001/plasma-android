@@ -2,7 +2,7 @@
 
 > 2026-12-23 · Plasma TV, база `77d7f712` · ПК, Linux x86_64 · эмулятор и физические ТВ не использовались
 
-[Исследование встроенного движка](../research/embedded-torrent-engine.md), [мультиплатформа](../research/multiplatform-2026-12.md), [очередь запросов](ENGINE-QUEUE-BENCH.md), [буферизация](EMBEDDED-BUFFERING.md), [стенд сравнения](../../engine/embedded/bench/compare/README.md), [торренты](../06-torrents.md).
+[Исследование встроенного движка](embedded-torrent-engine.md), [мультиплатформа](multiplatform-2026-12.md), [очередь запросов](ENGINE-QUEUE-BENCH.md), [буферизация](EMBEDDED-BUFFERING.md), [стенд сравнения](../../engine/embedded/bench/compare/README.md), [торренты](../06-torrents.md).
 
 Обозначения: **N** — `plasma-media/nuvio-engine` `v0.1.9-plasma.2` (C++20 на libtorrent 2.0.16); **R** — `cash94/rqbit`, ветка `monoserver`; **U** — `ikatson/rqbit` `v9.1.0`.
 

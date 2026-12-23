@@ -1,6 +1,6 @@
 # Сравнение торрентных движков на ПК
 
-Стенд задачи 215: один клиент и одни сиды для `nuvio-engine` (N), `cash94/rqbit` внутри MonoServer (R) и `ikatson/rqbit` (U). Результаты и выводы — в [ENGINE-COMPARE](../../../../docs/reviews/ENGINE-COMPARE.md).
+Стенд задачи 215: один клиент и одни сиды для `nuvio-engine` (N), `cash94/rqbit` внутри MonoServer (R) и `ikatson/rqbit` (U). Результаты и выводы — в [ENGINE-COMPARE](../../../../docs/research/ENGINE-COMPARE.md).
 
 Всё работает внутри `unshare -Urn` без внешней сети: сиды, трекер, движок и клиент не могут выйти в публичные DHT и трекеры. Нужны Linux с разрешёнными user namespaces, `ip`, `tc`, `nft`, Python 3 с libtorrent, Rust, CMake и Ninja.
 
