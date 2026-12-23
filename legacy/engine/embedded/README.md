@@ -56,18 +56,19 @@ Boost 1.86.0; ABI armeabi-v7a, arm64-v8a, x86, x86_64, ELF 16 КиБ.
 Поток хранится только в RAM (`EmbeddedEngineConfig.kt`). Сервис по-прежнему
 очищает payload после закрытия последней сессии infohash и перед запуском
 движка: там могут остаться файлы прежнего дискового режима. Объёмы и режим
-отдачи описаны в [спецификации](../../docs/06-torrents.md#сессия-и-поток).
+отдачи описаны в [спецификации](../../../docs/06-torrents.md#сессия-и-поток).
 Созданный конфиг пишется в logcat с тегом `PlasmaEngine`.
 
 ## Проверки
 
+Команды Gradle запускать из `legacy/`.
 JVM: `./gradlew :engine:embedded:testDebugUnitTest` — fake native boundary,
 ранний open, timeout метаданных, ID файлов, два потока, повторное открытие
 одного hash, закрытие до метаданных, повтор drop после ошибки и защиту
 новой регистрации от устаревшего close.
 
 Эмулятор tv34 с установленными ffmpeg и python-libtorrent запустите
-`python3 engine/embedded/test-fixture.py /tmp/a16-fixture`.
+`python3 legacy/engine/embedded/test-fixture.py /tmp/a16-fixture`.
 Скрипт генерирует собственное тестовое видео/субтитры, metainfo и magnet,
 поднимает сид на 5688 и локальный tracker на 5690. Установите debug APK
 и androidTest APK, скопируйте `/tmp/a16-fixture/a16.torrent` в

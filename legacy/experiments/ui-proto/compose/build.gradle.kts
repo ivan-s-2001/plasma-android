@@ -20,7 +20,7 @@ plugins {
 }
 
 // Компилятор TSX — отдельный pnpm-пакет корневого проекта (исследование 8.1/8.2).
-val tsxCompilerDir = file("../../../tools/tsx-ui-compiler")
+val tsxCompilerDir = file("../../../../tools/tsx-ui-compiler")
 val tsxSourceDir = file("../../../experiments/ui-proto/tsx")
 val tsxGeneratedDir = layout.buildDirectory.dir("generated/plasma-ui/tsx/kotlin")
 

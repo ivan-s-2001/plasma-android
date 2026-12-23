@@ -73,7 +73,7 @@ PLASMA_SYNC_SIM_CALIBRATE=1 ./gradlew :providers:sync:google-drive:test \
 | `./gradlew :core:sync:test :providers:sync:google-drive:test` | 1 | 140,356 с. Все новые проверки прошли, калибровка пропущена. Существующий тест `DriveRepublishMigrationTest` увидел три файла до окончания уборки вместо одного после неё. Тест теперь ждёт завершения миграции и сохраняет проверку количества файлов. |
 | `./gradlew :core:sync:test :providers:sync:google-drive:test` | 0 | 125,012 с. Ядро взяло результат отдельного прогона, в Drive выполнено 67 тестов, один тест калибровки пропущен. |
 
-В пакете `sim` изменены `Simulation.kt`, `FakeCloud.kt`, `SimulationTest.kt`, `LegacyReliabilityCalibrationTest.kt`, `SnapshotDevice.kt`, `SnapshotProtocolTest.kt`, `SnapshotReliabilityTest.kt` и `SnapshotSizeTest.kt`. Отдельно исправлено ожидание в существующем `DriveRepublishMigrationTest.kt`. Обе схемы запущены локально через JVM. Эмулятор, ТВ, реальные облака и аккаунты вне прогона. [Исходники симулятора](../../providers/sync/google-drive/src/test/kotlin/app/plasmatv/providers/sync/googledrive/sim/)
+В пакете `sim` изменены `Simulation.kt`, `FakeCloud.kt`, `SimulationTest.kt`, `LegacyReliabilityCalibrationTest.kt`, `SnapshotDevice.kt`, `SnapshotProtocolTest.kt`, `SnapshotReliabilityTest.kt` и `SnapshotSizeTest.kt`. Отдельно исправлено ожидание в существующем `DriveRepublishMigrationTest.kt`. Обе схемы запущены локально через JVM. Эмулятор, ТВ, реальные облака и аккаунты вне прогона. [Исходники симулятора](../../legacy/providers/sync/google-drive/src/test/kotlin/app/plasmatv/providers/sync/googledrive/sim/)
 
 ## B2
 
@@ -133,4 +133,4 @@ B2 сравнивает версии по ключам отдельно для �
 
 В итоговом гейте B2 с порогом 16 сошлась за 84,351 с внутри теста. Учтены 63 089 локальных правок, ещё не попавших в облако к моменту переустановки, и 211 862 удалённых файла сирот в завершившихся операциях. B сошлась за 70,687 с внутри теста.
 
-Изменены `DeltaProtocolTest.kt`, `FakeCloud.kt`, `SnapshotDevice.kt`, `SnapshotReliabilityTest.kt`, `SnapshotSizeTest.kt` и этот отчёт. API и метаданные реальных провайдеров, квоты, ТВ, эмулятор, реальные облака и аккаунты в B2 не проверялись. [Тестовая модель](../../providers/sync/google-drive/src/test/kotlin/app/plasmatv/providers/sync/googledrive/sim/)
+Изменены `DeltaProtocolTest.kt`, `FakeCloud.kt`, `SnapshotDevice.kt`, `SnapshotReliabilityTest.kt`, `SnapshotSizeTest.kt` и этот отчёт. API и метаданные реальных провайдеров, квоты, ТВ, эмулятор, реальные облака и аккаунты в B2 не проверялись. [Тестовая модель](../../legacy/providers/sync/google-drive/src/test/kotlin/app/plasmatv/providers/sync/googledrive/sim/)

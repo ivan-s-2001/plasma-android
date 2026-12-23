@@ -4,8 +4,8 @@
 
 **Статус:** смоук-прогон на эмуляторе `tv36x64` (синтетическая фикстура, CONTRACT §2).
 Аппаратный ТВ не трогался (правило задачи: физический ТВ — координатор).
-Прототип: [experiments/ui-proto/nsh/](../../experiments/ui-proto/nsh/) (README — версии,
-сборка, отклонения). Контракт: [experiments/ui-proto/CONTRACT.md](../../experiments/ui-proto/CONTRACT.md).
+Прототип: [experiments/ui-proto/nsh/](../../legacy/experiments/ui-proto/nsh/) (README — версии,
+сборка, отклонения). Контракт: [experiments/ui-proto/CONTRACT.md](../../legacy/experiments/ui-proto/CONTRACT.md).
 
 ## Что сделано
 
@@ -112,7 +112,7 @@ commit `39cf212e38d694334ecda345b4e0a0d9a2396cc7`); AGP 9.5.1; compileSdk 36;
 - nsh v0.10.0 — закреп владельца; API и поведение реактивности проверены
   головными тестами, но не на всех платформах.
 - Куттинг-отключение (`setContentCulling(false)`) держит 320 вью-карточек — память
-  на ТВ не измерена здесь (смоук-бюджеты PSS — в [TV-RUN.md](../../experiments/ui-proto/results/TV-RUN.md),
+  на ТВ не измерена здесь (смоук-бюджеты PSS — в [TV-RUN.md](../../legacy/experiments/ui-proto/results/TV-RUN.md),
   для nsh не пересчитывались).
 - Фокус-кольцо: если CONTRACT требует видимый фокус-кольцо на ТВ, нужен клавиатурный
   путь фокуса или кастомная обводка по `onFocusIn` (не решено).

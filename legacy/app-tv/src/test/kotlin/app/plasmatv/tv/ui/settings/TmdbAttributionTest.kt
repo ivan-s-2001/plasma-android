@@ -39,7 +39,7 @@ class TmdbAttributionTest {
     }
 
     @Test fun `the Russian notice is the words of the mockup`() {
-        val mock = file("../docs/design/design/screens/settings-about.html", "docs/design/design/screens/settings-about.html")
+        val mock = file("../../docs/design/design/screens/settings-about.html", "../docs/design/design/screens/settings-about.html")
         val text = Regex("""class="tmdb-attribution".*?<p[^>]*>(.*?)</p>""", RegexOption.DOT_MATCHES_ALL)
             .find(mock.readText())!!.groupValues[1]
         assertEquals(text, strings("values").getValue("tmdb_attribution"))
@@ -61,8 +61,8 @@ class TmdbAttributionTest {
     }
 
     @Test fun `the logo asset is the official TMDB brand path`() {
-        val svg = file("../docs/design/brand/third-party/tmdb/tmdb-logo-primary-short.svg",
-            "docs/design/brand/third-party/tmdb/tmdb-logo-primary-short.svg")
+        val svg = file("../../docs/design/brand/third-party/tmdb/tmdb-logo-primary-short.svg",
+            "../docs/design/brand/third-party/tmdb/tmdb-logo-primary-short.svg")
         val drawable = file("src/main/res/drawable/tmdb_logo_primary_short.xml",
             "app-tv/src/main/res/drawable/tmdb_logo_primary_short.xml")
         val brand = Regex("""<path class="cls-1" d="([^"]+)"""").find(svg.readText())!!.groupValues[1]

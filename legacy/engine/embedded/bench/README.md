@@ -5,7 +5,7 @@
 Запустите генератор из корня репозитория в отдельном терминале. Укажите IPv4 своего ПК, доступный с эмулятора. Файл занимает около 2,45 ГБ, длительность 220 с, видеопоток около 89 Мбит/с. Это синтетический 720p H.264 для проверки подачи данных на уровне битрейта ремукса.
 
 ```sh
-python3 engine/embedded/bench/seed.py /tmp/plasma-bench --lan-ip "$BENCH_PC_IP"
+python3 legacy/engine/embedded/bench/seed.py /tmp/plasma-bench --lan-ip "$BENCH_PC_IP"
 ```
 
 Трекер отдаёт два TCP-сида. Оба metainfo содержат одинаковый private infohash и различаются адресом announce. `device.torrent` использует алиас хоста `10.0.2.2` для первого сида, `host.torrent` использует loopback ПК. Для запуска с другого устройства передайте доступный с него адрес первого сида через `--device-first-peer` и привяжите его через `--first-bind`. Второй сид должен иметь другой доступный IPv4 через `--lan-ip`. Раздавайте только этот файл и ограничьте доступ к портам 5688–5690 лабораторной сетью.
@@ -18,11 +18,11 @@ python3 engine/embedded/bench/seed.py /tmp/plasma-bench --lan-ip "$BENCH_PC_IP"
 ```
 
 ```sh
-./gradlew :app-tv:assembleDebug :app-tv:assembleDebugAndroidTest
-adb -s "$BENCH_SERIAL" install -r app-tv/build/outputs/apk/debug/app-tv-debug.apk
-adb -s "$BENCH_SERIAL" install -r app-tv/build/outputs/apk/androidTest/debug/app-tv-debug-androidTest.apk
+(cd legacy && ./gradlew :app-tv:assembleDebug :app-tv:assembleDebugAndroidTest)
+adb -s "$BENCH_SERIAL" install -r legacy/app-tv/build/outputs/apk/debug/app-tv-debug.apk
+adb -s "$BENCH_SERIAL" install -r legacy/app-tv/build/outputs/apk/androidTest/debug/app-tv-debug-androidTest.apk
 for cache in 128 256 512; do
-    bash engine/embedded/bench/run.sh "$BENCH_SERIAL" /tmp/plasma-bench \
+    bash legacy/engine/embedded/bench/run.sh "$BENCH_SERIAL" /tmp/plasma-bench \
         "/tmp/plasma-results/lan/$cache" "$cache"
 done
 ```
@@ -37,8 +37,8 @@ TorrServer-linux-amd64 --ip 127.0.0.1 --port 58090 --path /tmp/plasma-bench-ts \
 ```sh
 adb -s "$BENCH_SERIAL" reverse tcp:58090 tcp:58090
 for cache in 256 512; do
-    bash engine/embedded/bench/torrserver-cache.sh 58090 "$cache"
-    bash engine/embedded/bench/run.sh "$BENCH_SERIAL" /tmp/plasma-bench \
+    bash legacy/engine/embedded/bench/torrserver-cache.sh 58090 "$cache"
+    bash legacy/engine/embedded/bench/run.sh "$BENCH_SERIAL" /tmp/plasma-bench \
         "/tmp/plasma-results/lan/torrserver-$cache" "$cache" http://127.0.0.1:58090/
 done
 adb -s "$BENCH_SERIAL" reverse --remove tcp:58090

@@ -3,8 +3,8 @@
 Только `testsrc2` и синус 440 Гц, 40 секунд, 640×360/24 fps. Никаких результатов реального поиска. Зависимости тестового хоста: ffmpeg с libx264/libx265/dca, Python и system python-libtorrent (в проверке 2.1.2, BSD-3-Clause). Они не входят в Android-приложение.
 
 ```sh
-scripts/playback/generate-fixtures.sh /tmp/plasma-fixtures
-python3 scripts/playback/serve-fixtures.py /tmp/plasma-fixtures --advertise-ip <LAN_IPV4>
+legacy/scripts/playback/generate-fixtures.sh /tmp/plasma-fixtures
+python3 legacy/scripts/playback/serve-fixtures.py /tmp/plasma-fixtures --advertise-ip <LAN_IPV4>
 ```
 
 Fixture создаёт `.torrent`/список hashes и отдаёт JacRed JSON с magnet, HTTP tracker и BitTorrent seed (28763/28764). Передавать адрес, доступный TorrServer; `127.0.0.1` удалённому TorrServer не подходит. Файлы `.formats.json` фиксируют фактические профили ffprobe, имена не служат доказательством формата. Байты кодирования могут различаться между версиями ffmpeg/x264/x265.
@@ -14,9 +14,9 @@ Fixture создаёт `.torrent`/список hashes и отдаёт JacRed JSO
 Native probe (без открытия потока) проверяет библиотеку на реальном ABI устройства, supportsFormat, отсутствие HEVC в FFmpeg, безопасные сообщения и ограничение аудио fallback:
 
 ```sh
-JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew :app-tv:assembleDebug :app-tv:assembleDebugAndroidTest
-adb -s <device> install -r app-tv/build/outputs/apk/debug/app-tv-debug.apk
-adb -s <device> install -r app-tv/build/outputs/apk/androidTest/debug/app-tv-debug-androidTest.apk
+(cd legacy && JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew :app-tv:assembleDebug :app-tv:assembleDebugAndroidTest)
+adb -s <device> install -r legacy/app-tv/build/outputs/apk/debug/app-tv-debug.apk
+adb -s <device> install -r legacy/app-tv/build/outputs/apk/androidTest/debug/app-tv-debug-androidTest.apk
 adb -s <device> shell am instrument -w app.plasmatv.tv.debug.test/app.plasmatv.tv.playback.CodecProbe
 ```
 
@@ -29,7 +29,7 @@ adb shell am instrument -w -e seconds 15 -e urls http://10.0.2.2:8000/hevc-yuv42
 
 Отчёт: выбранные декодеры, rendered/dropped, CPU процесса, seek.
 
-Устойчивость: `python3 -I scripts/playback/flaky-server.py <fixtures> --port 8001` (Range, лимит скорости, обрыв по `/__break?on=1`), затем `adb shell am instrument -w -e phase robust -e base http://10.0.2.2:8001 $P`. Дорожки: фикстура с двумя аудио и SRT (см. docs/17-ui-checks.md), `-e phase tracks -e url … -e srt …`. Экраны пультом: `UiProbe` (`-e screen player|files -e seconds 60`), затем `adb shell input keyevent …` и `adb exec-out screencap -p`.
+Устойчивость: `python3 -I legacy/scripts/playback/flaky-server.py <fixtures> --port 8001` (Range, лимит скорости, обрыв по `/__break?on=1`), затем `adb shell am instrument -w -e phase robust -e base http://10.0.2.2:8001 $P`. Дорожки: фикстура с двумя аудио и SRT (см. docs/17-ui-checks.md), `-e phase tracks -e url … -e srt …`. Экраны пультом: `UiProbe` (`-e screen player|files -e seconds 60`), затем `adb shell input keyevent …` и `adb exec-out screencap -p`.
 
 История и resume (`HistoryProbe`, отдельная `history-probe.db`; нужен fixture ≥ 2 мин, например 3-минутный H.264 360p):
 
@@ -43,11 +43,11 @@ adb shell am instrument -w -e phase resume -e url http://10.0.2.2:8000/h264-360-
 
 Безопасный тег `PlasmaPlayback` содержит имена декодеров, typed поля ошибок и счётчики audio/video output при release; стандартный Media3 logger выключен. Не собирать необработанный logcat для отчёта: другие компоненты могут раскрывать source URL.
 
-Для AVI с XviD GMC/QPel и двумя MP3-дорожками, разбитыми между чанками, используйте `python3 -I scripts/playback/generate-avi.py /tmp/plasma-fixtures/xvid-split-mp3.avi` (FFmpeg с libxvid и libmp3lame). `SoftwareVideoProbe` принимает `-e switchAudio true` и `-e seekMs 13000`, записывает частоту выбранной дорожки и счётчики вывода. `-e forceSoftwareAv1 true` доступен для изолированной проверки dav1d.
+Для AVI с XviD GMC/QPel и двумя MP3-дорожками, разбитыми между чанками, используйте `python3 -I legacy/scripts/playback/generate-avi.py /tmp/plasma-fixtures/xvid-split-mp3.avi` (FFmpeg с libxvid и libmp3lame). `SoftwareVideoProbe` принимает `-e switchAudio true` и `-e seekMs 13000`, записывает частоту выбранной дорожки и счётчики вывода. `-e forceSoftwareAv1 true` доступен для изолированной проверки dav1d.
 
 С `-e verifyAudioDelay true` та же проба сравнивает время запланированного вывода кадров для задержек 0, +250 и −250 мс при непрерывном воспроизведении. Нужен синтетический файл с аудио и видео длиной от 15 с. На файле с двумя аудиодорожками можно одновременно проверить смену дорожки и перемотку. Измерение заканчивается в рендерере и не включает обработку кадра телевизором.
 
-Для MKV с цепочкой SeekHead используйте `python3 -I scripts/playback/generate-mkv-cues.py /tmp/plasma-fixtures/chained-cues.mkv`. После запуска `flaky-server.py` запрос `GET /__fail-range?once=1` вернёт 503 ровно на первый Range с ненулевым началом. Затем проверить готовность, продвижение позиции и seek через `SoftwareVideoProbe`.
+Для MKV с цепочкой SeekHead используйте `python3 -I legacy/scripts/playback/generate-mkv-cues.py /tmp/plasma-fixtures/chained-cues.mkv`. После запуска `flaky-server.py` запрос `GET /__fail-range?once=1` вернёт 503 ровно на первый Range с ненулевым началом. Затем проверить готовность, продвижение позиции и seek через `SoftwareVideoProbe`.
 
 
 ## Переключение внутри плеера
@@ -58,7 +58,7 @@ adb shell am instrument -w -e phase resume -e url http://10.0.2.2:8000/h264-360-
 mkdir -p /tmp/plasma-switch-fixture
 ffmpeg -f lavfi -i testsrc2=size=320x180:rate=15 -t 120 -c:v libx264 \
   -preset ultrafast -crf 32 -movflags +faststart /tmp/plasma-switch-fixture/playback.mp4
-python3 -I scripts/playback/flaky-server.py /tmp/plasma-switch-fixture --bind 127.0.0.1 --port 8016
+python3 -I legacy/scripts/playback/flaky-server.py /tmp/plasma-switch-fixture --bind 127.0.0.1 --port 8016
 ```
 
 После установки debug APK и APK тестов запустить на эмуляторе Android TV:

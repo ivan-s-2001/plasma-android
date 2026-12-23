@@ -34,7 +34,8 @@ edit only changes the hint for first-time sign-in.
 If both datasets contain user data, login returns `CONFIRMATION_REQUIRED` and leaves the
 route detached; the core's explicit dataset choice must be resolved before exchange.
 
-Android integration probe, after building the Go binary and both debug APKs:
+Android integration probe, after building the Go binary and both debug APKs.
+Команды Gradle запускать из `legacy/`.
 
 ```sh
 ./gradlew test :app-tv:assembleDebug :app-tv:lintDebug :app-tv:assembleDebugAndroidTest
@@ -57,7 +58,7 @@ after receipt of a complete page, and restarting without a cursor safely replays
 Commit descriptors are canonical `{"staging":…, "blocks":N}` JSON; ACK follows a
 successful durable server response. Protocol errors follow design §3.3.
 
-Run JVM tests:
+Run JVM tests (Команды Gradle запускать из `legacy/`):
 
 ```sh
 ./gradlew :providers:sync:plasma-sync:test

@@ -228,7 +228,7 @@ cd experiments/ui-proto/nsh
 ## Результаты
 
 Смоук-прогон (debug-сборка): [../results/2026-12-20-tv36x64-nsh-smoke/](../results/2026-12-20-tv36x64-nsh-smoke/)
-(отчёт — [docs/research/NSH-PROTO.md](../../../docs/research/NSH-PROTO.md)).
+(отчёт — [docs/research/NSH-PROTO.md](../../../../docs/research/NSH-PROTO.md)).
 Смоук-прогон (release-сборка, x86_64-вариант):
 [../results/2026-12-20-tv36x64-nsh-release-smoke/](../results/2026-12-20-tv36x64-nsh-release-smoke/)
 — exit 0, 2м0,9с; числа рядом с debug — в отчёте.

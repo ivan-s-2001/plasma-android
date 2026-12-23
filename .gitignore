@@ -11,33 +11,33 @@ local.properties
 captures/
 .orchestration/
 build-artifacts/
-remote-web/node_modules/
-remote-web/dist/
+legacy/remote-web/node_modules/
+legacy/remote-web/dist/
 
 # UI-прототипы рантаймов (experiments/ui-proto): выход фикстуры и сборка веб-приложения
-experiments/ui-proto/fixture/out/
-experiments/ui-proto/web/node_modules/
-experiments/ui-proto/web/dist/
+legacy/experiments/ui-proto/fixture/out/
+legacy/experiments/ui-proto/web/node_modules/
+legacy/experiments/ui-proto/web/dist/
 
 # nsh-прототип: сгенерированные типы и бандл, рантайм-AAR (из GitHub Release,
 # URL и SHA-256 — в README прототипа), APK-артефакты прогонов
-experiments/ui-proto/nsh/.nsh/
-experiments/ui-proto/nsh/android/libs/
-experiments/ui-proto/nsh/android/src/main/assets/nsh/
-experiments/ui-proto/results/**/*.apk
+legacy/experiments/ui-proto/nsh/.nsh/
+legacy/experiments/ui-proto/nsh/android/libs/
+legacy/experiments/ui-proto/nsh/android/src/main/assets/nsh/
+legacy/experiments/ui-proto/results/**/*.apk
 
 # Stray root-level pnpm artefacts created in worktrees (remote-web has its own)
 /node_modules/
 /package.json
 /pnpm-lock.yaml
 local/
-experiments/ui-proto/fixture/__pycache__/
-experiments/ui-proto/measure/__pycache__/
+legacy/experiments/ui-proto/fixture/__pycache__/
+legacy/experiments/ui-proto/measure/__pycache__/
 
 # Raw device logs from TV runs stay local (may contain tokens/device ids)
-experiments/ui-proto/results/**/logcat*
-experiments/ui-proto/results/**/*.log
-experiments/ui-proto/results/**/dumpsys*
-experiments/ui-proto/results/**/gfxinfo*
-experiments/ui-proto/results/**/meminfo*
-experiments/ui-proto/results/*-tv8-*/surfaceflinger*
+legacy/experiments/ui-proto/results/**/logcat*
+legacy/experiments/ui-proto/results/**/*.log
+legacy/experiments/ui-proto/results/**/dumpsys*
+legacy/experiments/ui-proto/results/**/gfxinfo*
+legacy/experiments/ui-proto/results/**/meminfo*
+legacy/experiments/ui-proto/results/*-tv8-*/surfaceflinger*

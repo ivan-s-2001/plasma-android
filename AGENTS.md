@@ -17,6 +17,8 @@ R1 — законченное приложение без плагинов: TMDB
 
 ## Карта модулей
 
+Код 1.1.x лежит в `legacy/`; пути модулей ниже — от этой папки.
+
 | Модуль | Назначение |
 | --- | --- |
 | `:app-tv` | Приложение, экраны, навигация, плеер |
@@ -42,6 +44,8 @@ R1 — законченное приложение без плагинов: TMDB
 Предусловия: JDK 21, Android SDK `platforms;android-37.0`, `ANDROID_HOME` или локальный `sdk.dir`.
 Результаты прогонов фиксировать с датой, кодом выхода и временем; не придумывать команды.
 
+Команды Gradle запускать из `legacy/`.
+
 ```sh
 ./gradlew :app-tv:assembleDebug
 ./gradlew test
@@ -55,25 +59,26 @@ R1 — законченное приложение без плагинов: TMDB
 
 Для сборки ТВ и тестов модулей `:app-tv` и `:engine:embedded` Gradle берёт AAR
 из GitHub Release v0.1.9-plasma.2 форка `plasma-media/nuvio-engine`. Версия и SHA-256 закреплены
-в [gradle/engine.properties](gradle/engine.properties). После загрузки в кеш проекта
+в [gradle/engine.properties](legacy/gradle/engine.properties). После загрузки в кеш проекта
 AAR доступен с `--offline`, SHA-256 проверяется и при чтении из кеша.
 Для разработки можно переопределить AAR, указав вместе `plasma.engineAar` и
-`plasma.engineAarSha256` в `local.properties`. Тесты остальных модулей
+`plasma.engineAarSha256` в `local.properties`. `local.properties` лежит в `legacy/`.
+Тесты остальных модулей
 можно запускать адресно, например `./gradlew :core:model:test :engine:torrserver:test`,
-без AAR. [Инструкция модуля](engine/embedded/README.md).
+без AAR. [Инструкция модуля](legacy/engine/embedded/README.md).
 
 Веб-каркас телефона (A54): APK собирается плагином `com.github.node-gradle.node` 7.1.0,
 `download=true`: Node **24.15.0** и pnpm **12.5.1** загружаются в кеш проекта;
 системный Node и перезапуск Gradle daemon не нужны. JVM-тесты не запускают Node.
 `./gradlew :app-tv:assembleDebug` выполняет frozen-install и production-сборку в `assets/remote/`.
 После первого прогона доступен `./gradlew :app-tv:assembleDebug --offline`.
-Для ручной веб-разработки: Node 24.15.0 (`remote-web/.nvmrc`) и pnpm 12.5.1 (`packageManager`).
+Для ручной веб-разработки: Node 24.15.0 (`legacy/remote-web/.nvmrc`) и pnpm 12.5.1 (`packageManager`).
 
 ```sh
-pnpm --dir remote-web install --frozen-lockfile
-pnpm --dir remote-web test
-pnpm --dir remote-web build
-MOCK=1 pnpm --dir remote-web dev
+pnpm --dir legacy/remote-web install --frozen-lockfile
+pnpm --dir legacy/remote-web test
+pnpm --dir legacy/remote-web build
+MOCK=1 pnpm --dir legacy/remote-web dev
 ```
 
 Live-тесты требуют заданных извне переменных (значения не записывать); без них тесты пропускаются:
@@ -98,7 +103,7 @@ Live-тесты требуют заданных извне переменных 
 - Сначала переиспользовать готовое: новый компонент/механизм сверять с [реестром](docs/agents/shared-components.md) (порядок: целиком → механизмы → новое); дубли расходятся («поправили в одном месте, забыли в другом»).
 - Последние явные указания владельца приоритетны. Различать требования, предложения и эксперименты; основание решения записывать, документы обновлять согласованно.
 - Уточнять только влияющие на результат неизвестные; не спрашивать повторно о зафиксированных решениях.
-- Kotlin / Compose for TV / Media3 / Coroutines; версии — [version catalog](gradle/libs.versions.toml), границы — [архитектура](docs/04-architecture.md) и [стек](docs/03-stack.md).
+- Kotlin / Compose for TV / Media3 / Coroutines; версии — [version catalog](legacy/gradle/libs.versions.toml), границы — [архитектура](docs/04-architecture.md) и [стек](docs/03-stack.md).
 - Сеть, парсинг, торренты и тяжёлые преобразования изображений — вне главного потока.
 - Длительная операция = отмена + ошибки + явное владение ресурсом. Публичный контракт описывает совместимость, ошибки и отмену.
 - Разделять контракты каталога, поиска торрентов, торрентной сессии, источника воспроизведения и плеера. UI не обращается к HTTP API сервера напрямую.
@@ -112,7 +117,7 @@ Live-тесты требуют заданных извне переменных 
 
 ## Жёсткие запреты
 
-- Не задавать цвета `Color(0x…)` и размеры литералами `.dp` вне токенов `:ui:design`: [Tokens.kt](ui/design/src/main/kotlin/app/plasmatv/design/Tokens.kt).
+- Не задавать цвета `Color(0x…)` и размеры литералами `.dp` вне токенов `:ui:design`: [Tokens.kt](legacy/ui/design/src/main/kotlin/app/plasmatv/design/Tokens.kt).
 - Не сохранять секреты (пароли, API keys, cookies, passkeys, токены) в коде, логах, примерах, fixtures и документации; конфигурацию передавать извне, хранение — по контракту Keystore.
 - Не заявлять аппаратную проверку без физического устройства. Компиляция/эмулятор не подтверждают HDR/DV/AFR и декодирование на Google TV, 4K HDR; A02 — финальный этап R1.HW, аппаратные пункты — «→ A02, не проверено».
 - Не восстанавливать React/Tauri-прототип. WebView не основа UI.

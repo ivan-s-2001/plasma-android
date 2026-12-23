@@ -55,12 +55,12 @@ abstract class BundleServices : Sync() {
 }
 
 val prepareServices = tasks.register<Exec>("prepareServices") {
-    commandLine("python3", rootProject.file("tools/services-manifest.py"), "prepare")
+    commandLine("python3", rootProject.file("../tools/services-manifest.py"), "prepare")
 }
 
 val bundleServices = tasks.register<BundleServices>("bundleServices") {
-    val manifest = rootProject.file("services/services.json")
-    val signature = rootProject.file("services/services.json.sig")
+    val manifest = rootProject.file("../services/services.json")
+    val signature = rootProject.file("../services/services.json.sig")
     dependsOn(prepareServices)
     from(manifest, signature)
     outputDir.set(layout.buildDirectory.dir("generated/services/assets"))

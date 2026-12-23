@@ -13,7 +13,7 @@ import org.junit.Test
  */
 class HomeMockGeometryTest {
     private fun mock(name: String): String {
-        val file = File("../docs/design/design/screens/$name")
+        val file = File("../../docs/design/design/screens/$name")
         check(file.isFile) { "run from the app-tv module directory: ${file.absolutePath}" }
         return file.readText()
     }

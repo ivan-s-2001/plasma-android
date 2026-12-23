@@ -13,7 +13,7 @@ import org.junit.Test
  */
 class NavRailStepTest {
     private fun screen(name: String): String =
-        listOf("../docs/design/design/screens/$name", "docs/design/design/screens/$name").map(::File).first { it.isFile }.readText()
+        listOf("../../docs/design/design/screens/$name", "../docs/design/design/screens/$name").map(::File).first { it.isFile }.readText()
 
     @Test fun `the step is the item and the gap`() {
         assertEquals(PlasmaSize.RailItem + PlasmaSpace.x2, PlasmaSize.RailStep)

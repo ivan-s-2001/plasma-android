@@ -9,7 +9,7 @@
 
 ## 1. Что сервер должен уметь и чего не делает
 
-Требования выведены из порта [SyncDestination.kt](../../core/sync/src/main/kotlin/app/plasmatv/core/sync/SyncDestination.kt), двух образцов (DriveDataset.kt, [CursorProviderTest.kt](../../providers/sync/cursor-test/src/test/kotlin/app/plasmatv/providers/sync/cursor/CursorProviderTest.kt)) и [требований к self-hosted протоколу](../22-sync-contract.md#требования-к-self-hosted-протоколу-сервер-в-другом-репозитории).
+Требования выведены из порта [SyncDestination.kt](../../legacy/core/sync/src/main/kotlin/app/plasmatv/core/sync/SyncDestination.kt), двух образцов (DriveDataset.kt, [CursorProviderTest.kt](../../legacy/providers/sync/cursor-test/src/test/kotlin/app/plasmatv/providers/sync/cursor/CursorProviderTest.kt)) и [требований к self-hosted протоколу](../22-sync-contract.md#требования-к-self-hosted-протоколу-сервер-в-другом-репозитории).
 
 | Операция ядра | Что нужно от сервера |
 | --- | --- |
@@ -88,7 +88,7 @@
 
 **Пакет.** `id` — шестнадцатеричный SHA-256 тела: повтор после потерянного ответа даёт тот же `id`, и `PUT` идемпотентен без хранения ID на ТВ. Те же `id` с другими байтами → `409 object_conflict`. Сервер проверяет: тело ≤ 1 MiB (`MAX_PACKET_BYTES`), JSON-объект, `format == 1`, `group` равен группе головы, `generation` равен `{g}` и голове. Запись в не-головное поколение → `409 bootstrap_required` с текущей головой. Пакеты, повторно упакованные после рестарта, получают новый `id`; дубликаты event ID ядро применяет идемпотентно ([28](../28-sync-provider-api.md#повседневный-обмен)).
 
-**Снимок и голова.** Блоки непрозрачны (кодек [SnapshotTransfer.kt](../../core/sync/src/main/kotlin/app/plasmatv/core/sync/SnapshotTransfer.kt) с SHA-256 целого снимка). `POST /v1/dataset/head` в одной транзакции:
+**Снимок и голова.** Блоки непрозрачны (кодек [SnapshotTransfer.kt](../../legacy/core/sync/src/main/kotlin/app/plasmatv/core/sync/SnapshotTransfer.kt) с SHA-256 целого снимка). `POST /v1/dataset/head` в одной транзакции:
 
 1. Голова уже указывает на этот `staging` → `200` (повтор commit, `RouteConnection.finish` после рестарта).
 2. `generation` из staging уже есть в цепочке с другим staging → `409 generation_conflict`.
