@@ -72,7 +72,7 @@ TMDB предусматривает application authentication: api_key либо
 
 ## Запасной программный видеодвижок: сравнение (2026-11-17)
 
-Контекст: на AVD tv34 синтетический HEVC Main10 падает в `c2.goldfish.hevc.decoder`, альтернативного MediaCodec нет (см. [проверки](../checks/17-ui-checks.md)). Текущий FFmpeg (`io.put:media3-ffmpeg-decoder`) — только аудио. Ниже сравнение **по коду, POM и содержимому артефактов**; ни один кандидат не подключён к Plasma TV и не проверен воспроизведением.
+Контекст: на AVD tv34 синтетический HEVC Main10 падает в `c2.goldfish.hevc.decoder`, альтернативного MediaCodec нет. Текущий FFmpeg (`io.put:media3-ffmpeg-decoder`) — только аудио. Ниже сравнение **по коду, POM и содержимому артефактов**; ни один кандидат не подключён к Plasma TV и не проверен воспроизведением.
 
 | | nextlib-media3ext | libmpv (как в NuvioTV) | libVLC |
 |---|---|---|---|

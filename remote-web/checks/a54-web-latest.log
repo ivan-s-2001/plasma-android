@@ -1,9 +1,0 @@
-$ vitest run --config vitest.config.ts
-
- RUN  v5.1.2 ~/orca/workspaces/plasma-tv/w5-a54/remote-web
-
-
- Test Files  5 passed (5)
-      Tests  116 passed (116)
-   Start at  04:50:59
-   Duration  13.73s (tests 70%, transform 20%, import 9%, worker 2%)

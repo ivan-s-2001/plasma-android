@@ -80,7 +80,7 @@ PLASMA_GOOGLE_CLIENT_SECRET=<client-secret>
 python3 tools/check-google-oauth.py --serial emulator-5554 --serial emulator-5556
 ```
 
-Runner устанавливает debug/test APK и проверяет синтетический OAuth через сеть и Keystore, затем пользовательское подключение и обмен через Drive-адаптер с синтетическими HTTP-ответами. Он использует изолированные тестовые БД и файлы. Исторические результаты LAN приведены в [архиве](checks/23-lan-sync-checks.md).
+Runner устанавливает debug/test APK и проверяет синтетический OAuth через сеть и Keystore, затем пользовательское подключение и обмен через Drive-адаптер с синтетическими HTTP-ответами. Он использует изолированные тестовые БД и файлы.
 
 ## Оставшаяся граница
 
