@@ -751,7 +751,7 @@ Plasma 2.0 описана отдельно: [дизайн-система](v2/des
 ## 11. Структура кода (для A06 и последующих)
 
 ```
-ui/design/src/main/            // модуль :ui:design
+legacy/ui/design/src/main/     // модуль :ui:design
   kotlin/app/plasmatv/design/
     PlasmaTheme.kt             // тема
     Tokens.kt                  // значения из разделов 3–6

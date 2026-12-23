@@ -4,7 +4,7 @@
 
 > 2026-12-20 · Plasma TV, база `104a3f3a` · эмулятор `tv34`, API 34, x86
 
-[План A/B/C](embedded-streaming-params-2026-12.md#кандидаты-для-стенда), [предыдущий стенд](EMBEDDED-BUFFERING.md), [команды стенда](../../engine/embedded/bench/README.md).
+[План A/B/C](embedded-streaming-params-2026-12.md#кандидаты-для-стенда), [предыдущий стенд](EMBEDDED-BUFFERING.md), [команды стенда](../../legacy/engine/embedded/bench/README.md).
 
 ## Рекомендация
 
@@ -125,4 +125,4 @@ BENCH_SECONDS=38 BENCH_SEEK_MS=170000 bash engine/embedded/bench/run.sh \
 - 2026-12-20, все 21 сравнительный запуск `run.sh` на `tv34` завершились с `bench=ok`, кодом Android `RESULT_OK` и exit 0. В каждой пробе подключались два сида. Время каждой пробы приведено в таблицах. Подготовительные запуски шли во время сборки и исключены из сравнения.
 - 2026-12-20, `python3 tools/check-privacy.py` вернула exit 0 за 16,257 с, `privacy: 0 hits`. Проверки относительных ссылок, `git diff --check`, `bash -n` и разбор AST генератора прошли с exit 0. Проверка текстовых трасс на локальные адреса и признаки токенов совпадений не нашла.
 - Инструменты. JDK 21.0.13.1, Gradle форка 8.13, NDK 29.0.14206865, CMake 4.1.2, libtorrent движка 2.0.16, OpenSSL 3.5.10, Boost 1.86.0. В Plasma TV Gradle 9.9.1, AGP 9.5.1 и Media3 1.11.1. Emulator 37.2.13.0, adb 37.0.1, FFmpeg n9.1, Python 3.14.10, libtorrent сидов 2.1.3.0 и iproute2 7.3.0.
-- Изменены [проба Media3](../../app-tv/src/androidTest/kotlin/app/plasmatv/tv/playback/TorrentBufferingProbe.kt), [запуск пробы](../../engine/embedded/bench/run.sh), [генератор фикстуры и сиды](../../engine/embedded/bench/seed.py), [инструкция стенда](../../engine/embedded/bench/README.md) и этот отчёт. Фикстуры, AAR, APK и сырые замеры сохранены вне git.
+- Изменены [проба Media3](../../legacy/app-tv/src/androidTest/kotlin/app/plasmatv/tv/playback/TorrentBufferingProbe.kt), [запуск пробы](../../legacy/engine/embedded/bench/run.sh), [генератор фикстуры и сиды](../../legacy/engine/embedded/bench/seed.py), [инструкция стенда](../../legacy/engine/embedded/bench/README.md) и этот отчёт. Фикстуры, AAR, APK и сырые замеры сохранены вне git.

@@ -50,6 +50,8 @@
 
 JDK 21 и Android SDK с `platforms;android-37.0`.
 
+Команды Gradle запускать из папки `legacy/`.
+
 ```sh
 ./gradlew :app-tv:assembleDebug
 ```
@@ -58,7 +60,7 @@ JDK 21 и Android SDK с `platforms;android-37.0`.
 
 ## Лицензия
 
-[GPL-3.0-or-later](LICENSE) · [Сторонние компоненты](THIRD_PARTY_NOTICES.md) · [Исходники нативных компонентов](third_party/SOURCES.md)
+[GPL-3.0-or-later](LICENSE) · [Сторонние компоненты](THIRD_PARTY_NOTICES.md) · [Исходники нативных компонентов](legacy/third_party/SOURCES.md)
 
 ## Благодарности
 

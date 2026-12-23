@@ -28,7 +28,7 @@
 
 Статус и приёмка — см. A04 в [дорожной карте](10-roadmap.md). Наблюдения ниже — история проверки 2026-11-16.
 
-Проверен публичный `jac-red.ru`: `api/v1.0/conf` → `{"jacred":true,"version":"3.19.0-oss"}`. Реализация — модуль `providers:torrent-search:jackett` (`JackettJsonSearchProvider`); fixtures и способ обезличивания — `providers/torrent-search/jackett/src/test/resources/fixtures/README.md`.
+Проверен публичный `jac-red.ru`: `api/v1.0/conf` → `{"jacred":true,"version":"3.19.0-oss"}`. Реализация — модуль `providers:torrent-search:jackett` (`JackettJsonSearchProvider`); fixtures и способ обезличивания — `legacy/providers/torrent-search/jackett/src/test/resources/fixtures/README.md`.
 
 | Endpoint | Формат | Наблюдение |
 | --- | --- | --- |

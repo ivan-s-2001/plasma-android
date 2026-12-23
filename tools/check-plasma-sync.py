@@ -26,8 +26,8 @@ with tempfile.TemporaryDirectory(prefix="plasma-tv-probe-") as data:
         time.sleep(2)
         if server.poll() is not None:
             raise RuntimeError("Probe server did not start")
-        for apk in ["app-tv/build/outputs/apk/debug/app-tv-debug.apk",
-                    "app-tv/build/outputs/apk/androidTest/debug/app-tv-debug-androidTest.apk"]:
+        for apk in ["legacy/app-tv/build/outputs/apk/debug/app-tv-debug.apk",
+                    "legacy/app-tv/build/outputs/apk/androidTest/debug/app-tv-debug-androidTest.apk"]:
             subprocess.run(["adb", "-s", args.serial, "install", "-r", apk], check=True)
         result = subprocess.run(["adb", "-s", args.serial, "shell", "am", "instrument", "-w",
                                  "-e", "address", f"http://10.0.2.2:{args.port}/", "-e", "password", password,

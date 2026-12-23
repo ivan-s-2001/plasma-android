@@ -18,9 +18,9 @@ import type { Module } from '../src/ir.ts';
 const ROOT = path.resolve(import.meta.dirname, '..');
 const FIXTURE_TSX = path.join(ROOT, 'test', 'Fixture.tsx');
 const FIXTURE_SCHEMA = path.join(ROOT, 'test', 'fixture.ui.json');
-const TOKENS_PATH = path.resolve(ROOT, '..', '..', 'experiments', 'ui-proto', 'tsx', 'tokens.json');
-const HOME_TSX = path.resolve(ROOT, '..', '..', 'experiments', 'ui-proto', 'tsx', 'Home.tsx');
-const HOME_SCHEMA = path.resolve(ROOT, '..', '..', 'experiments', 'ui-proto', 'tsx', 'home.ui.json');
+const TOKENS_PATH = path.resolve(ROOT, '..', '..', 'legacy', 'experiments', 'ui-proto', 'tsx', 'tokens.json');
+const HOME_TSX = path.resolve(ROOT, '..', '..', 'legacy', 'experiments', 'ui-proto', 'tsx', 'Home.tsx');
+const HOME_SCHEMA = path.resolve(ROOT, '..', '..', 'legacy', 'experiments', 'ui-proto', 'tsx', 'home.ui.json');
 const GOLDEN_PATH = path.join(ROOT, 'test', 'golden.json');
 
 interface Generated {

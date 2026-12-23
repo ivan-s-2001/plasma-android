@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "app-tv/src/main"
+SOURCE = ROOT / "legacy/app-tv/src/main"
 CYRILLIC = re.compile(r"[\u0400-\u052f\u2de0-\u2dff\ua640-\ua69f]")
 TOKEN = re.compile(r'//|/\*|"""|"|\x27|[{}]')
 # Each entry pins the exact multiset of existing Cyrillic literals in a file.

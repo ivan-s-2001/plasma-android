@@ -47,6 +47,8 @@
 
 JDK 21 and the Android SDK with `platforms;android-37.0`.
 
+Run Gradle commands from the `legacy/` folder.
+
 ```sh
 ./gradlew :app-tv:assembleDebug
 ```
@@ -55,7 +57,7 @@ JDK 21 and the Android SDK with `platforms;android-37.0`.
 
 ## License
 
-[GPL-3.0-or-later](LICENSE) · [Third-party components](THIRD_PARTY_NOTICES.md) · [Native component sources](third_party/SOURCES.md)
+[GPL-3.0-or-later](LICENSE) · [Third-party components](THIRD_PARTY_NOTICES.md) · [Native component sources](legacy/third_party/SOURCES.md)
 
 ## Acknowledgments
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Release smoke check: the R8 output must keep the surfaces that load by name.
 
-Run ./gradlew :app-tv:assembleRelease first. The tool parses mapping.txt/usage.txt and
+Run `cd legacy && ./gradlew :app-tv:assembleRelease` first. The tool parses mapping.txt/usage.txt and
 fails when the embedded engine's JNI payloads or the sync serializers were stripped
 or renamed away — the class of release-only breakage the debug build cannot catch.
 With --serial emulator-XXXX it also installs the APK (adding x86/x86_64 libraries
@@ -15,10 +15,10 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-MAPPING = ROOT / 'app-tv/build/outputs/mapping/release/mapping.txt'
-USAGE = ROOT / 'app-tv/build/outputs/mapping/release/usage.txt'
-APK = ROOT / 'app-tv/build/outputs/apk/release/app-tv-universal-release-unsigned.apk'
-DEBUG_APK = ROOT / 'app-tv/build/outputs/apk/debug/app-tv-debug.apk'
+MAPPING = ROOT / 'legacy/app-tv/build/outputs/mapping/release/mapping.txt'
+USAGE = ROOT / 'legacy/app-tv/build/outputs/mapping/release/usage.txt'
+APK = ROOT / 'legacy/app-tv/build/outputs/apk/release/app-tv-universal-release-unsigned.apk'
+DEBUG_APK = ROOT / 'legacy/app-tv/build/outputs/apk/debug/app-tv-debug.apk'
 
 # Loaded from native code or looked up by name: renaming any of these breaks at
 # runtime while the debug build keeps working.
@@ -46,7 +46,7 @@ SYNC_SERIALIZERS = [
 
 def check_mapping():
     if not MAPPING.exists():
-        sys.exit(f'FAIL: {MAPPING} not found — run ./gradlew :app-tv:assembleRelease first')
+        sys.exit(f'FAIL: {MAPPING} not found — run `cd legacy && ./gradlew :app-tv:assembleRelease` first')
     text = MAPPING.read_text(encoding='utf-8', errors='replace')
     usage = USAGE.read_text(encoding='utf-8', errors='replace') if USAGE.exists() else ''
     problems = []
@@ -132,7 +132,7 @@ def main():
         if not args.serial.startswith('emulator-'):
             sys.exit('FAIL: use a test emulator serial')
         if not APK.exists() or not DEBUG_APK.exists():
-            sys.exit('FAIL: build both ./gradlew :app-tv:assembleDebug :app-tv:assembleRelease first')
+            sys.exit('FAIL: build both `cd legacy && ./gradlew :app-tv:assembleDebug :app-tv:assembleRelease` first')
         runtime(args.serial)
 
 

@@ -14,7 +14,7 @@
 
 ## Подключение в app-tv (и будущем телефонном приложении)
 
-1. Скопировать `docs/design/brand/android/res/*` в `app-tv/src/main/res/` (пути от корня репозитория).
+1. Скопировать `docs/design/brand/android/res/*` в `legacy/app-tv/src/main/res/` (пути от корня репозитория).
 2. AndroidManifest `<application>`:
    ```xml
    android:icon="@mipmap/ic_launcher"

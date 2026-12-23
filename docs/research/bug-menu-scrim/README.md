@@ -12,11 +12,11 @@
 
 | Факт | Место / значение |
 | --- | --- |
-| Полноэкранное затемнение при `expanded` | [NavRail.kt:51–55](../../../ui/design/src/main/kotlin/app/plasmatv/design/NavRail.kt): `Brush.horizontalGradient`, stops 0/0.21/0.34/1, alpha 1/0.95/0.7/0.4 |
-| Цвет | [Tokens.kt:8](../../../ui/design/src/main/kotlin/app/plasmatv/design/Tokens.kt): `Bg=#0A0A0F`, не Plasma и не сиреневая заливка |
+| Полноэкранное затемнение при `expanded` | [NavRail.kt:51–55](../../../legacy/ui/design/src/main/kotlin/app/plasmatv/design/NavRail.kt): `Brush.horizontalGradient`, stops 0/0.21/0.34/1, alpha 1/0.95/0.7/0.4 |
+| Цвет | [Tokens.kt:8](../../../legacy/ui/design/src/main/kotlin/app/plasmatv/design/Tokens.kt): `Bg=#0A0A0F`, не Plasma и не сиреневая заливка |
 | Кеширование | NavRail.kt:53: `graphicsLayer { compositingStrategy = Offscreen }`; явного `drawWithCache` и настройки дизеринга у этой кисти нет; фактический дизеринг GPU по этому коду не установлен |
 | Второй градиент | NavRail.kt:64–65: только ширина rail 240 dp (480 px), Bg alpha 0.98→0.55→0, поверх полноэкранного scrim; не тайлы по ширине экрана |
-| Порядок | [PlasmaShell.kt:117,195](../../../app-tv/src/main/kotlin/app/plasmatv/tv/ui/PlasmaShell.kt): фон Bg → NavDisplay → NavRail; внутри NavRail полноэкранный scrim → локальная виньетка → пункты |
+| Порядок | [PlasmaShell.kt:117,195](../../../legacy/app-tv/src/main/kotlin/app/plasmatv/tv/ui/PlasmaShell.kt): фон Bg → NavDisplay → NavRail; внутри NavRail полноэкранный scrim → локальная виньетка → пункты |
 | Требование DS | [§7.1](../../design/18-design-system.md#71-navrail): Bg 100% при 0 dp →95% при 200 dp →70% при 320 dp →40% справа; без резкой границы; [§6.1](../../design/18-design-system.md#61-бюджет-эффектов) — кеш-слой |
 | Расхождение макета | [home-menu-open.html:21](../../design/design/screens/home-menu-open.html): Bg alpha 1 при 0 px, 242/255 при 400, 179/255 при 640, 102/255 при 1000, 64/255 справа. Это 40% при 500 dp и 25% справа, а DS/код — 40% справа; выбирать новый контракт по макету нельзя |
 

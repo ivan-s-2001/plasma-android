@@ -327,7 +327,7 @@ HTTP ([http_protocol.cpp](https://github.com/NuvioMedia/nuvio-engine/blob/371c9f
 
 #### Соответствие `TorrentEngine`
 
-| Наш контракт ([TorrentEngine.kt](../../core/model/src/main/kotlin/app/plasmatv/core/model/torrent/TorrentEngine.kt)) | Через nuvio-engine | Чего не хватает / что делает адаптер |
+| Наш контракт ([TorrentEngine.kt](../../legacy/core/model/src/main/kotlin/app/plasmatv/core/model/torrent/TorrentEngine.kt)) | Через nuvio-engine | Чего не хватает / что делает адаптер |
 | --- | --- | --- |
 | `probe()` | `NuvioEngine.version` + `protocolBackendVersion` | Нет ошибки «библиотека не загрузилась» в `TorrentEngineError` (нет `.so` под ABI → `UnsatisfiedLinkError`) |
 | `open(Magnet)` — вернуть сразу после приёма | `addMagnet` ждёт метаданные | Адаптер берёт infohash из локатора, запускает `addMagnet` в своём scope и сразу отдаёт сессию |

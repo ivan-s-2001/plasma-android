@@ -153,7 +153,7 @@ Drive adapter использует пагинацию, проверяет incomp
 
 ## Миграция и проверки
 
-Начиная со [схемы Room v8](../app-tv/src/main/kotlin/app/plasmatv/tv/data/history/HistoryDatabase.kt), JSON состояния синхронизации хранится в `sync_state_chunks` блоками UTF-8 до 256 КиБ, поэтому чтение не упирается в размер `CursorWindow`.
+Начиная со [схемы Room v8](../legacy/app-tv/src/main/kotlin/app/plasmatv/tv/data/history/HistoryDatabase.kt), JSON состояния синхронизации хранится в `sync_state_chunks` блоками UTF-8 до 256 КиБ, поэтому чтение не упирается в размер `CursorWindow`.
 
 **Минимальная база — v9** (решение 2026-12-16). Действует схема v10: единственный путь обновления — явная `Migration(9, 10)`, которая удаляет только таблицы прототипа `sync_outbox` и `sync_version`; остальные данные v9 сохраняются. База v1–8 при открытии создаётся заново (`fallbackToDestructiveMigrationFrom(1..8)`), общего destructive fallback и downgrade нет.
 

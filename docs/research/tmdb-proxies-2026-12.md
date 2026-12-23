@@ -6,8 +6,8 @@
 
 ## 1. Контекст: как устроен наш провайдер
 
-- [TmdbCatalogProvider.kt](../../providers/catalog/tmdb/src/main/kotlin/app/plasmatv/providers/catalog/tmdb/TmdbCatalogProvider.kt): `TmdbConfig` строит URL от `apiBaseUrl` (по умолчанию `https://api.themoviedb.org/3/`) и `imageBaseUrl` (по умолчанию `https://image.tmdb.org/t/p/`); ключ v3 идёт в query-параметре `api_key`, v4-токен — в заголовке `Authorization: Bearer` (строки 399–412).
-- Уже есть поле `proxyUrl`: при его заполнении оба базовых адреса выводятся из одного прокси-хоста (`<proxy>/3/` и `<proxy>/t/p/`, строки 53–61; тест [TmdbProxyTest.kt](../../providers/catalog/tmdb/src/test/kotlin/app/plasmatv/providers/catalog/tmdb/TmdbProxyTest.kt)).
+- [TmdbCatalogProvider.kt](../../legacy/providers/catalog/tmdb/src/main/kotlin/app/plasmatv/providers/catalog/tmdb/TmdbCatalogProvider.kt): `TmdbConfig` строит URL от `apiBaseUrl` (по умолчанию `https://api.themoviedb.org/3/`) и `imageBaseUrl` (по умолчанию `https://image.tmdb.org/t/p/`); ключ v3 идёт в query-параметре `api_key`, v4-токен — в заголовке `Authorization: Bearer` (строки 399–412).
+- Уже есть поле `proxyUrl`: при его заполнении оба базовых адреса выводятся из одного прокси-хоста (`<proxy>/3/` и `<proxy>/t/p/`, строки 53–61; тест [TmdbProxyTest.kt](../../legacy/providers/catalog/tmdb/src/test/kotlin/app/plasmatv/providers/catalog/tmdb/TmdbProxyTest.kt)).
 - Ошибки 401/404/429 (`Retry-After`) и таймауты уже мапятся в `CatalogError` (строки 415–436); URL с ключом не сохраняется как текст исключения (строки 433–436).
 - TMDB сам блокирует запросы из России и Беларуси: сотрудник TMDB на форуме 2025-03-03 — [обсуждение «Domains blocked in some countries»](https://www.themoviedb.org/talk/67c21908104765853253ae0b) (сама страница с этой машины отдала 403; цитата по [обзору amodb.dev](https://amodb.dev/ru/tmdb-api-alternative), прочитано 2026-12-19). Для Индии (провайдеры Jio/Airtel) TMDB советует зеркало `api.tmdb.org`, смену DNS или VPN — сотрудник TMDB 2025-05-15, [ветка форума](https://www.themoviedb.org/talk/6825890ee4cbb41e170a7f6f) (цитата там же, amodb.dev).
 - Дополнительно сообщают о подмене DNS провайдерами (`api.themoviedb.org` резолвится в `127.0.0.1`): [Habr 712180](https://habr.com/ru/articles/712180) (статические записи в hosts), [4pda, тема Kodi 359930](https://4pda.to/forum/index.php?showtopic=359930) (сообщения 2024–2026).
@@ -134,7 +134,7 @@
 
 ## 9. Изменения вне объёма задачи (только перечень, правок не делал)
 
-1. `TmdbConfig` ([TmdbCatalogProvider.kt](../../providers/catalog/tmdb/src/main/kotlin/app/plasmatv/providers/catalog/tmdb/TmdbCatalogProvider.kt), строки 53–61): `proxyUrl` связывает API и image-базы с одним хостом; нужно раздельное поле для изображения (или список хостов), т.к. `apitmdb.*` не отдаёт `/t/p/` (замер: 404).
+1. `TmdbConfig` ([TmdbCatalogProvider.kt](../../legacy/providers/catalog/tmdb/src/main/kotlin/app/plasmatv/providers/catalog/tmdb/TmdbCatalogProvider.kt), строки 53–61): `proxyUrl` связывает API и image-базы с одним хостом; нужно раздельное поле для изображения (или список хостов), т.к. `apitmdb.*` не отдаёт `/t/p/` (замер: 404).
 2. Поддержка форвард-прокси (образец `numprx`) — отдельный механизм OkHttp `.proxy()`, не замена базового URL.
 3. Координатор фолловера TMDB по образцу A18 ([32-search-plan.md](../32-search-plan.md)) — новая задача; решение о списке хостов — владелец ([11-decisions.md](../11-decisions.md)).
 4. Обновить [дорожную карту](../10-roadmap.md) статусом новой задачи и записать решение владельца в [11-decisions.md](../11-decisions.md).
