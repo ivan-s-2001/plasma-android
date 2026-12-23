@@ -1,0 +1,20 @@
+[package]
+name = "bench-size"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# The fork, with the features MonoServer builds it with. For upstream, replace `git` and `rev`
+# with ikatson/rqbit 4309d38769ef93f6ee4f01a1ab147009a197fa8f.
+librqbit = { git = "https://github.com/cash94/rqbit", rev = "63c8b2e90944356f6e4c2c5579083b06becad0eb", default-features = false, features = ["rust-tls"] }
+tokio = { version = "1", features = ["rt-multi-thread", "io-util"] }
+
+[profile.release]
+codegen-units = 1
+lto = "fat"
+
+[workspace]
