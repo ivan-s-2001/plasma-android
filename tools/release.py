@@ -6,7 +6,7 @@
     python3 tools/release.py --publish                   # publish the existing draft for appVersion, then the feed
     python3 tools/release.py --notes notes.md --draft --publish  # build, upload the draft, publish, then update the feed
 
-The version is `appVersion` in app-tv/build.gradle.kts. The notes become the release description; the app shows its
+The version is `appVersion` in legacy/app-tv/build.gradle.kts. The notes become the release description; the app shows its
 first three list items in the update dialog and the whole text under «Что нового».
 
 The signing key lives outside the repository. PLASMA_SIGNING (default ~/.config/plasma-release/signing.properties) names
@@ -28,10 +28,11 @@ import tempfile
 from urllib.parse import quote
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+LEGACY = ROOT / 'legacy'
 REPOSITORY = 'plasma-media/plasma-android'
 SERVICES_REPOSITORY = 'plasma-media/services'
 MANIFEST_TOOL = ROOT / 'tools/services-manifest.py'
-OUTPUT = ROOT / 'app-tv/build/outputs/apk/release'
+OUTPUT = LEGACY / 'app-tv/build/outputs/apk/release'
 ABIS = ('arm64-v8a', 'armeabi-v7a', 'universal')
 
 
@@ -48,9 +49,9 @@ def output(*command):
 
 
 def app_version():
-    text = (ROOT / 'app-tv/build.gradle.kts').read_text(encoding='utf-8')
+    text = (LEGACY / 'app-tv/build.gradle.kts').read_text(encoding='utf-8')
     match = re.search(r'^val appVersion = "((?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2})"$', text, re.MULTILINE)
-    return match.group(1) if match else fail('appVersion not found in app-tv/build.gradle.kts')
+    return match.group(1) if match else fail('appVersion not found in legacy/app-tv/build.gradle.kts')
 
 
 def build_tools():
@@ -218,7 +219,7 @@ def main():
             fail(f'commit {commit[:8]} is not on GitHub: push it first')
 
     run(sys.executable, ROOT / 'tools/services-manifest.py', 'sign')
-    run(ROOT / 'gradlew', '--no-daemon', ':app-tv:assembleRelease')
+    run(LEGACY / 'gradlew', '-p', LEGACY, '--no-daemon', ':app-tv:assembleRelease')
     run(sys.executable, ROOT / 'tools/check-release-smoke.py')
     target = ROOT / 'local/release' / tag
     shutil.rmtree(target, ignore_errors=True)

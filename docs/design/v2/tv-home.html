@@ -1,0 +1,53 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>Plasma 2.0 — главная, ТВ</title>
+<!-- 1920×1080 px = 960×540 dp. hash state=rest|trailer|posters -->
+<link rel="stylesheet" href="kit.css"><script src="kit.js"></script>
+<style>
+body{width:1920px;height:1080px;overflow:hidden;position:relative}
+.bd{position:absolute;inset:0}.bd img{position:absolute;right:0;top:0;width:1440px;height:810px;object-fit:cover}
+.bd:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0A0A0F 480px,#0A0A0FEB 800px,#0A0A0FC7 1000px,#0A0A0F00 1420px),linear-gradient(180deg,#0A0A0F00 400px,#0A0A0FD9 640px,#0A0A0F 800px)}
+.rail{position:absolute;left:0;top:0;width:144px;height:1080px;display:flex;flex-direction:column;align-items:center;color:var(--t2);padding:56px 0}
+.rail .mk{color:var(--t1)}.rail nav{display:flex;flex-direction:column;gap:24px;margin:auto 0}
+.rail nav a,.rail>a{width:72px;height:72px;display:grid;place-items:center;border-radius:16px}
+.rail .sel{color:var(--ac)}
+.hero{position:absolute;left:224px;bottom:528px;width:960px}
+.hero h1{font-size:76px;line-height:84px;font-weight:600;letter-spacing:-.015em;text-wrap:balance}
+.meta{display:flex;gap:0;font-size:26px;line-height:36px;color:var(--t2);margin-top:20px;align-items:center}
+.meta b{font-weight:500;color:var(--t1)}
+.over{font-size:28px;line-height:42px;color:var(--t2);margin-top:20px;width:800px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tr{position:absolute;right:96px;display:flex;align-items:center;gap:16px;font-size:24px;line-height:32px;color:var(--t1)}
+.row{position:absolute;left:224px;right:0}
+.row h2{font-size:32px;line-height:40px;font-weight:500}
+.row.next h2{color:var(--t2)}
+.list{display:flex;gap:36px;margin-top:24px;align-items:flex-start}
+.cw{width:372px;flex:none;--pi:16px}.cw .art{height:209px;border-radius:24px}
+.po{width:224px;flex:none}.po .art{height:336px;border-radius:24px}
+.t{display:block;font-size:24px;line-height:32px;font-weight:500;margin-top:16px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.po .t{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.m{display:block;font-size:24px;line-height:32px;color:var(--t3);margin-top:4px}
+.pg{height:6px}
+.fx .art{transform:translateY(-8px) scale(1.04)}.fx.wide{width:598px}.fx.wide .art{transform:translateY(-8px) scale(1.025)}
+.fx .art:after{content:"";z-index:3;position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 4px #F4F3F8,inset 0 0 0 6px var(--tag)}
+.fx .t{color:var(--t1)}.fx .m{color:var(--op2)}
+[data-state=trailer] .bd img{width:1920px;height:1080px}
+[data-state=trailer] .bd:after{background:linear-gradient(180deg,#0A0A0F00 420px,#0A0A0FCC 680px,#0A0A0F 1010px),linear-gradient(90deg,#0A0A0FD9 0,#0A0A0FB3 144px,#0A0A0F00 560px)}
+[data-state=trailer] .over{display:none}
+
+[data-state=trailer] .hero h1{font-size:56px;line-height:64px}[data-state=trailer] .meta{margin-top:12px;color:var(--t1)}
+</style>
+<body><div class="bd"></div>
+<aside class="rail"></aside><section class="hero"></section><div class="tr"></div><main></main>
+<script>
+const S=opt('state','rest');R.dataset.state=S;
+const k=S=='rest'?'dune2':'inter',d=D[k];
+document.querySelector('.bd').innerHTML=`<img alt="" src="img/${k}-${S=='trailer'?'b0':S=='posters'?'b3':'b0'}.webp">`;
+document.querySelector('.rail').innerHTML=pm(52)+`<nav><a class="sel">${ic('home',36,1.8)}</a><a>${ic('grid',36)}</a><a>${ic('search',36)}</a><a>${ic('mark',36)}</a><a>${ic('hist',36)}</a></nav><a>${ic('gear',36)}</a>`;
+const meta={dune2:['Фантастика, приключения','2 ч 46 мин','2024','8.5','8.1'],inter:['Приключения, драма','2 ч 49 мин','2014','8.7','8.5']}[k];
+document.querySelector('.hero').innerHTML=`<h1>${d.title}</h1><div class="meta"><span>${meta[0]} · ${meta[1]} · ${meta[2]} <span class="rs">${rate(meta[3],meta[4])}</span></span></div><p class="over">${d.over}</p>`;
+const tr=document.querySelector('.tr');
+if(S=='trailer'){tr.style.top='520px';tr.style.fontVariantNumeric='tabular-nums';tr.innerHTML=ic('mute',32)+'<span>Трейлер · 0:24 из 2:31</span>'}
+else{tr.style.top='520px';tr.innerHTML=ic('film',32)+'<span>Трейлер через 2 с</span>'}
+document.querySelector('main').innerHTML=S!='rest'
+?`<section class="row" style="top:592px"><h2>Рекомендуем вам</h2><div class="list"><a class="po fx wide"><span class="art"><img src="img/inter-b1.webp" alt=""></span><span class="t">Интерстеллар</span><span class="m">2014</span></a>${posters(FILMS.slice(1))}</div></section>`
+:`<section class="row" style="top:616px"><h2>Продолжить просмотр</h2><div class="list">${cont()}</div></section><section class="row next" style="top:1008px"><h2>Рекомендуем вам</h2></section>`;
+if(S=='rest')document.querySelector('.cw').classList.add('fx');
+</script></body></html>

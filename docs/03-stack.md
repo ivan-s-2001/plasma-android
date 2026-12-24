@@ -48,10 +48,10 @@
 | kotlinx-coroutines | 1.11.0 | `core:torrent-search` |
 | kotlinx-serialization-json | 1.13.0 | `providers:torrent-search:jackett` |
 | OkHttp (+ okhttp-coroutines, mockwebserver3) | 5.5.1 | `core:torrent-search` |
-| Room | 2.8.5 | `app-tv`: история просмотра и журнал sync (2026-11-17); схемы в `app-tv/schemas/` |
+| Room | 2.8.5 | `app-tv`: история просмотра и журнал sync (2026-11-17); схемы в `legacy/app-tv/schemas/` |
 | KSP | 2.3.14 | Генерация Room; проверено с Kotlin 2.4.21 / AGP 9.5.1 |
 | Navigation 3 (`navigation3-runtime`/`-ui`) + `lifecycle-viewmodel-navigation3` | 1.2.1 / 2.11.0 | 2026-11-19: заменила Navigation Compose 2.10. Стек экранов — список типизированных маршрутов приложения, см. [навигацию](25-navigation.md) |
-| nextlib-media3ext | 1.11.1-0.18.0 | Программное видео, эксперимент (third_party/nextlib-media3ext) |
+| nextlib-media3ext | 1.11.1-0.18.0 | Программное видео, эксперимент (legacy/third_party/nextlib-media3ext) |
 
 Подключение библиотек и проверки сборки — см. A01 в [дорожной карте](10-roadmap.md).
 
@@ -72,14 +72,14 @@ Flutter и Compose Multiplatform не дают автоматически вст
 | 003 | Требование принято, реализация открыта | Встроенный torrent engine и внешний TorrServer через общий контракт; оба в R1 ([решение 2026-11-30](11-decisions.md#2026-11-30-владелец-состав-r1)) |
 | 004 | Требование принято, runtime открыт | Локальные расширения с возможностью влиять на UI |
 | 005 | Подтверждено | TMDB + Jellyfin, без Stremio-экосистемы |
-| 006 | Принято оркестратором по делегированию владельца (2026-11-29) | Провайдеры каталога и поиска: логика в `:core:catalog`/`:core:torrent-search`, TMDB/Jackett/JacRed в `providers/` ([архитектура](04-architecture.md#провайдеры)) |
+| 006 | Принято оркестратором по делегированию владельца (2026-11-29) | Провайдеры каталога и поиска: логика в `:core:catalog`/`:core:torrent-search`, TMDB/Jackett/JacRed в `legacy/providers/` ([архитектура](04-architecture.md#провайдеры)) |
 
 Для принятия ADR записать контекст, варианты, результаты эксперимента, последствия, дату и основание согласования (см. Q1). Распространение пока только через APK; это не определяет лицензию исходников (см. Q2).
 
 
 ### Playback-аудио после bootstrap
 
-Подключён `io.put:media3-ffmpeg-decoder:1.11.1+1` из Maven Central, Media3 остаётся 1.11.1. Рендереры создаются явно: FFmpeg только для аудио, MediaCodec для видео; experimental FFmpeg video renderer не регистрируется. Проверенные лицензии Apache-2.0 + LGPL-2.1-or-later, ABI/minSdk, hashes, NOTICE/соответствующие исходники и границы локальной воспроизводимости — [third_party](../third_party/media3-ffmpeg-decoder/README.md). Это принято по результатам тестов, не прежнее предложение; GPLv3-альтернативы по-прежнему допустимы.
+Подключён `io.put:media3-ffmpeg-decoder:1.11.1+1` из Maven Central, Media3 остаётся 1.11.1. Рендереры создаются явно: FFmpeg только для аудио, MediaCodec для видео; experimental FFmpeg video renderer не регистрируется. Проверенные лицензии Apache-2.0 + LGPL-2.1-or-later, ABI/minSdk, hashes, NOTICE/соответствующие исходники и границы локальной воспроизводимости — [third_party](../legacy/third_party/media3-ffmpeg-decoder/README.md). Это принято по результатам тестов, не прежнее предложение; GPLv3-альтернативы по-прежнему допустимы.
 
 ## Открытые вопросы
 

@@ -1,0 +1,52 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>Plasma 2.0 — главная, десктоп</title>
+<!-- 1 px = 1 CSS px. Мышь и клавиатура. Боковое меню ≥1100 px с подписями, уже — узкое. hash menu=1 — меню карточки, nav=1 — раскрытая панель в узком окне, scroll=N -->
+<link rel="stylesheet" href="kit.css"><script src="kit.js"></script><style>
+body{height:100vh;overflow:hidden;display:grid;grid-template:36px 1fr/232px 1fr;font-size:14px}
+.bar{grid-column:1/3;background:var(--s1);display:flex;align-items:center;justify-content:flex-end;gap:28px;padding:0 18px;color:var(--t3);border-bottom:1px solid var(--hair)}
+.bar svg{width:12px;height:12px}
+aside{background:var(--s1);padding:12px;display:flex;flex-direction:column;gap:2px;border-right:1px solid var(--hair)}
+aside .lg,aside .mk{margin:0 12px 20px}aside .mk{display:none}
+aside a{height:36px;border-radius:8px;display:flex;align-items:center;gap:12px;padding:0 12px;color:var(--t2);font-weight:500}
+aside a.sel{background:var(--s3);color:var(--t1)}aside a.sel svg{color:var(--ac)}
+.find{background:var(--s2);margin-bottom:12px;font-weight:400!important}kbd{margin-left:auto;font:12px var(--f);color:var(--t3)}
+.sp{flex:1}.av{width:24px;height:24px;border-radius:6px;background:var(--s3);display:grid;place-items:center;font-size:12px;margin:0 -2px}
+main{overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--track) transparent;position:relative}
+.hero{position:relative;height:392px}.hero>img{position:absolute;right:0;top:0;width:78%;height:100%;object-fit:cover;object-position:50% 25%}
+.hero:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0A0A0F 22%,#0A0A0FD9 40%,#0A0A0F00 72%),linear-gradient(180deg,#0A0A0F00 60%,#0A0A0F 100%)}
+.tx{position:absolute;z-index:1;left:32px;bottom:24px;width:520px}.tx h1{font-size:40px;line-height:48px;font-weight:600;letter-spacing:-.01em}
+.meta{color:var(--t2);margin-top:8px;line-height:20px}.meta b{color:var(--t1);font-weight:500}
+.over{font-size:15px;line-height:23px;color:var(--t2);margin-top:12px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.bt{display:flex;gap:8px;margin-top:20px}.bt a{height:40px;border-radius:10px;display:flex;align-items:center;gap:8px;padding:0 16px;font-weight:500;background:var(--s3)}.bt .p{background:var(--ac);color:var(--on)}.bt .sq{width:40px;padding:0;justify-content:center}
+.pg2{position:absolute;z-index:1;right:32px;bottom:28px;display:flex;align-items:center;gap:12px;color:var(--t2)}.pg2 i{display:block;width:6px;height:6px;border-radius:3px;background:var(--track2)}.pg2 .on{width:18px;background:var(--t1)}.pg2 span{display:flex;gap:6px}
+.ar{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;background:var(--s3);color:var(--t1)}.ar.l svg{transform:scaleX(-1)}.ar.off{opacity:.4}
+.row{margin-top:28px}.row header{display:flex;align-items:center;gap:8px;padding:0 32px;height:32px}.row h2{font-size:18px;font-weight:500;margin-right:auto}.row header>a:not(.ar){color:var(--t2);font-weight:500;margin-right:8px}
+.list{display:flex;gap:16px;padding:0 32px;margin-top:12px;overflow:hidden}
+.cw{width:248px;flex:none}.cw .art{height:140px;border-radius:12px}.po{width:160px;flex:none}.po .art{height:240px;border-radius:12px}
+.t{display:block;line-height:20px;font-weight:500;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.m{display:block;font-size:13px;line-height:18px;color:var(--t3)}.pg{height:4px}
+.hov .art:after{content:"";position:absolute;inset:0;border-radius:12px;background:var(--tag);box-shadow:inset 0 0 0 1px #F4F3F866;z-index:2}
+.act{position:absolute;z-index:3;inset:0;display:flex;align-items:center;justify-content:center;gap:8px}.act i{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;background:var(--s3);color:var(--t1)}.act .p{width:44px;height:44px;background:var(--ac);color:var(--on)}
+.cur{position:absolute;z-index:9;width:20px;height:20px}
+.veil{display:none}
+@media(max-width:1099px){body{grid-template-columns:64px 1fr}aside{grid-row:2;grid-column:1}main{grid-row:2;grid-column:2}
+:root:not([data-nav]) :is(aside .lg,aside a span,kbd){display:none}:root:not([data-nav]) .hd{justify-content:center}:root:not([data-nav]) aside a{padding:0;justify-content:center}:root:not([data-nav]) .av{margin:0}
+[data-nav] aside{width:232px;z-index:8;box-shadow:0 8px 32px #00000080}[data-nav] .veil{display:block;grid-row:2;grid-column:1/3;background:#0A0A0F99;z-index:7}}
+.bar{background:#2B2B31;border:0;color:#C9C9CF}.wt{margin:0 auto;font:13px system-ui,sans-serif;transform:translateX(50px)}
+.hd{display:flex;align-items:center;justify-content:space-between;height:36px;margin-bottom:12px;flex:none}aside .hd .lg{margin:0 0 0 12px}
+aside .hd .tg{width:36px;padding:0;justify-content:center;flex:none}[data-nav] .tg{background:var(--s3);color:var(--t1)}
+.cw,.po{position:relative}.cw .t,.po .t{padding-right:32px}.more{position:absolute;right:-6px;bottom:7px;width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:var(--t3)}.more.on{background:var(--s3);color:var(--t1)}
+.menu{position:fixed;z-index:9;width:224px;padding:6px;border-radius:12px;background:var(--s2);box-shadow:0 0 0 1px var(--hair),0 12px 32px #00000080}.menu a{height:36px;padding:0 10px;border-radius:8px;display:flex;align-items:center;gap:10px}.menu a:first-child{background:var(--s3)}.menu svg{color:var(--t2)}
+@media(min-width:1700px){.hero{height:480px}.tx h1{font-size:48px;line-height:56px}.cw{width:288px}.cw .art{height:162px}.po{width:184px}.po .art{height:276px}}
+.av{border-radius:50%!important;background:#8FE3C0!important;color:#0A0A0F;font-weight:600!important}
+</style><body>
+<div class="bar"><span class="wt">Plasma</span><svg viewBox="0 0 12 12" stroke="currentColor"><path d="M1 6h10"/></svg><svg viewBox="0 0 12 12" fill="none" stroke="currentColor"><path d="M1.5 1.5h9v9h-9z"/></svg><svg viewBox="0 0 12 12" stroke="currentColor"><path d="m1 1 10 10M11 1 1 11"/></svg></div><div class="veil"></div><aside></aside><main></main><script>
+const $=s=>document.querySelector(s),h=HERO[+opt('slide','0')];
+$('aside').innerHTML=`<div class="hd">${logo(18)}<a class="tg"></a></div><a class="find">${ic('search',18)}<span>Поиск</span><kbd>Ctrl K</kbd></a>`+[['home','Главная'],['grid','Каталог'],['mark','Избранное'],['hist','История']].map(([i,t],n)=>`<a class="${n?'':'sel'}">${ic(i,20)}<span>${t}</span></a>`).join('')+`<div class="sp"></div><a>${ic('gear',20)}<span>Настройки</span></a><a><b class="av">А</b><span>Анна</span></a>`;
+const row=(t,l)=>`<section class="row"><header><h2>${t}</h2><a>Показать все</a><a class="ar l off">${ic('right',18)}</a><a class="ar">${ic('right',18)}</a></header><div class="list">${l}</div></section>`;
+$('main').innerHTML=`<section class="hero"><img alt="" src="img/${h[0]}-${h[1]}.webp"><div class="tx"><h1>${D[h[0]].title}</h1><p class="meta">${hmeta(h)}</p><p class="over">${D[h[0]].over}</p><div class="bt"><a class="p">${ic('play',20)}Смотреть</a><a>${ic('film',20)}Трейлер</a><a class="sq">${ic('plusmark',20)}</a></div></div><div class="pg2"><a class="ar l">${ic('right',18)}</a><span>${HERO.map(x=>`<i class="${x==h?'on':''}"></i>`).join('')}</span><a class="ar">${ic('right',18)}</a></div></section>`+row('Продолжить просмотр',cont())+row('Рекомендуем вам',posters(RECO));
+Object.assign(I,{more:'<g fill="currentColor" stroke="none"><circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/></g>',panel:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M9.5 5v14"/>',info:'<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.1"/>',x:'<path d="m6 6 12 12M18 6 6 18"/>'});
+$('.tg').innerHTML=ic('panel',20);
+document.querySelectorAll('.cw,.po').forEach(c=>c.insertAdjacentHTML('beforeend',`<i class="more">${ic('more',20)}</i>`));
+if(opt('nav',''))R.dataset.nav='open';
+if(opt('scroll',''))$('main').scrollTop=+opt('scroll','');
+if(opt('menu','')){const m=document.querySelectorAll('.cw .more')[1],b=m.getBoundingClientRect();m.classList.add('on');document.body.insertAdjacentHTML('beforeend',`<div class="menu" style="left:${b.left}px;top:${b.bottom+6}px"><a>${ic('play',20)}Продолжить</a><a>${ic('info',20)}О сериале</a><a>${ic('check',20)}Просмотрено</a><a>${ic('plusmark',20)}В избранное</a><a>${ic('x',20)}Убрать из ряда</a></div>`)}
+</script></body></html>

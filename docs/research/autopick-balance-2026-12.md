@@ -1,6 +1,6 @@
 # Баланс метрик автоподбора раздачи (`AutoPick`)
 
-> **Архив.** Исторический документ от 2026-12-15. Не нормативен: действующие правила — [дизайн-система 8.10](../design/18-design-system.md#810-смотреть--автовыбор-раздачи), [AutoPick.kt](../../core/model/src/main/kotlin/app/plasmatv/core/model/source/AutoPick.kt), [реестр решений](../11-decisions.md). Отменённые выводы перечислены в [11-decisions.md → Отменено](../11-decisions.md#отменено).
+> **Архив.** Исторический документ от 2026-12-15. Не нормативен: действующие правила — [дизайн-система 8.10](../design/18-design-system.md#810-смотреть--автовыбор-раздачи), [AutoPick.kt](../../legacy/core/model/src/main/kotlin/app/plasmatv/core/model/source/AutoPick.kt), [реестр решений](../11-decisions.md). Отменённые выводы перечислены в [11-decisions.md → Отменено](../11-decisions.md#отменено).
 
 Дата исследования: **2026-12-15**. Код приложения не изменялся.
 
@@ -8,7 +8,7 @@
 
 Поводом стал случай «Одиссея» (2026) на ТВ с поддержкой HDR (2026-12-15): при множестве активных 4K HDR/DV раздач автоподбор выбрал 4K SDR на ~6 ГБ с низким битрейтом и слабым числом сидов.
 
-Причина заложена в действующей сортировке [AutoPick.kt](../../core/model/src/main/kotlin/app/plasmatv/core/model/source/AutoPick.kt#L93-L97): после отбора по поддержке ТВ, качеству, виду озвучки и `seeders ≥ minSeeders` (5) кандидаты сортируются по **возрастанию размера файла** (`sizeBytes`), а сиды используются лишь при совпадении размера; HDR преимущества не даёт. В результате при любом популярном релизе автоподбор систематически выбирает самый маленький (пережатый) файл, часто в SDR, игнорируя и HDR/DV, и качество битрейта, и разницу между 7 и 200+ сидами.
+Причина заложена в действующей сортировке [AutoPick.kt](../../legacy/core/model/src/main/kotlin/app/plasmatv/core/model/source/AutoPick.kt#L93-L97): после отбора по поддержке ТВ, качеству, виду озвучки и `seeders ≥ minSeeders` (5) кандидаты сортируются по **возрастанию размера файла** (`sizeBytes`), а сиды используются лишь при совпадении размера; HDR преимущества не даёт. В результате при любом популярном релизе автоподбор систематически выбирает самый маленький (пережатый) файл, часто в SDR, игнорируя и HDR/DV, и качество битрейта, и разницу между 7 и 200+ сидами.
 
 Зафиксированные решения владельца от 2026-12-15:
 1. HDR лучше SDR (если ТВ поддерживает и HDR разрешён): `DV > HDR10+ > HDR10 > SDR`, учитываются только слои, поддерживаемые этим ТВ.
@@ -28,7 +28,7 @@
 В проекте уже есть три источника данных для расчёта битрейта:
 
 1. **Точный видеобитрейт из `ffprobe` / заголовка (`SourceCandidate.videoBitrateBps`).**
-   [JackettResultNormalizer.kt](../../providers/torrent-search/jackett/src/main/kotlin/app/plasmatv/providers/torrentsearch/jackett/JackettResultNormalizer.kt#L82-L86) уже читает `ffprobe.streams[video].bit_rate` и битрейт из заголовка.
+   [JackettResultNormalizer.kt](../../legacy/providers/torrent-search/jackett/src/main/kotlin/app/plasmatv/providers/torrentsearch/jackett/JackettResultNormalizer.kt#L82-L86) уже читает `ffprobe.streams[video].bit_rate` и битрейт из заголовка.
    **Важная эмпирическая находка (2026-12-15, `jac-red.ru`):** в контейнерах MKV `ffprobe` редко заполняет верхнеуровневое поле `bit_rate`, но часто хранит битрейт в `tags.BPS` / `tags.BPS-eng`:
    - «Одиссея» (2026): `bit_rate` — у `17/150` (11 %), `tags.BPS*` — у `103/150` (69 %).
    - «Разделение» (2022–2025): `bit_rate` — у `34/237` (14 %), `tags.BPS*` — у `126/237` (53 %).
@@ -110,7 +110,7 @@
 
 ## 3. Надёжность сидов и пиров из трекера (JacRed / Jackett)
 
-По коду [JacredSearchAdapters.kt](../../providers/torrent-search/jacred/src/main/kotlin/app/plasmatv/providers/torrentsearch/jacred/JacredSearchAdapters.kt#L13-L27) и [JackettDialect.kt](../../providers/torrent-search/jackett/src/main/kotlin/app/plasmatv/providers/torrentsearch/jackett/JackettDialect.kt#L19-L22):
+По коду [JacredSearchAdapters.kt](../../legacy/providers/torrent-search/jacred/src/main/kotlin/app/plasmatv/providers/torrentsearch/jacred/JacredSearchAdapters.kt#L13-L27) и [JackettDialect.kt](../../legacy/providers/torrent-search/jackett/src/main/kotlin/app/plasmatv/providers/torrentsearch/jackett/JackettDialect.kt#L19-L22):
 - В **JacRed** `Seeders` = сиды, `Peers` = **личеры** (качающие прямо сейчас).
 - В **Jackett** `Peers` = сиды + личеры, поэтому нормализатор вычитает `peers - seeders`.
 - В `SourceCandidate` поле `peers` всегда означает **личеров**.
@@ -133,7 +133,7 @@
 
 ### 4.1. История скоростей торрент-движка (`TorrentStats.downloadSpeedBytesPerSecond`)
 
-Оба движка — встроенный `nuvio-engine` ([EmbeddedTorrentEngine.kt](../../engine/embedded/src/main/kotlin/app/plasmatv/engine/embedded/EmbeddedTorrentEngine.kt#L98)) и внешний TorrServer ([TorrServerEngine.kt](../../engine/torrserver/src/main/kotlin/app/plasmatv/engine/torrserver/TorrServerEngine.kt#L186)) — уже отдают текущую скорость загрузки в `TorrentStats.downloadSpeedBytesPerSecond`.
+Оба движка — встроенный `nuvio-engine` ([EmbeddedTorrentEngine.kt](../../legacy/engine/embedded/src/main/kotlin/app/plasmatv/engine/embedded/EmbeddedTorrentEngine.kt#L98)) и внешний TorrServer ([TorrServerEngine.kt](../../legacy/engine/torrserver/src/main/kotlin/app/plasmatv/engine/torrserver/TorrServerEngine.kt#L186)) — уже отдают текущую скорость загрузки в `TorrentStats.downloadSpeedBytesPerSecond`.
 
 Как корректно оценивать канал по истории (хранить локально на устройстве — `DEVICE`, не синхронизировать между ТВ, т.к. у разных ТВ разный Wi-Fi/Ethernet):
 - Собирать сэмплы скорости **только в фазе активной загрузки** (прелоад или пополнение буфера, когда движок не упёрся в полный кеш и не стоит на паузе) и **только на здоровых роях** (`connectedSeeders ≥ 10` или `activePeers ≥ 10`), чтобы медленный старый торрент не занизил оценку интернета пользователя.
@@ -175,7 +175,7 @@
 
 ### 6.1. Жёсткий отбор (без изменений)
 
-Порядок как в действующем [AutoPick.kt](../../core/model/src/main/kotlin/app/plasmatv/core/model/source/AutoPick.kt#L58-L76):
+Порядок как в действующем [AutoPick.kt](../../legacy/core/model/src/main/kotlin/app/plasmatv/core/model/source/AutoPick.kt#L58-L76):
 1. Сезон (`season` совпадает или не указан).
 2. Совместимость ТВ (`supports`: кодек декодируется, HDR/DV только при поддержке ТВ и `allowHdr = true`).
 3. Качество (`prefs.quality`, если не «Любое»).

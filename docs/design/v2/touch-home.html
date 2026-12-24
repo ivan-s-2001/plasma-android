@@ -1,0 +1,68 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Plasma 2.0 — главная, телефон, складной, планшет</title>
+<!-- Одна разметка: <600 dp — нижняя панель; 600+ — боковая. hash scroll=1 — прокрученный телефон -->
+<link rel="stylesheet" href="kit.css"><script src="kit.js"></script>
+<style>
+body{height:100vh;overflow:hidden;position:relative}
+.sb{position:absolute;z-index:5;top:0;left:0;right:0;height:32px;display:flex;justify-content:space-between;align-items:center;padding:0 24px;font-size:13px;font-weight:500}
+.top{position:absolute;z-index:4;top:32px;left:0;right:0;height:56px;display:flex;align-items:center;padding:0 16px;gap:8px}
+.wm{font-size:18px;font-weight:600;letter-spacing:.04em}
+.av{margin-left:auto;width:32px;height:32px;border-radius:8px;background:var(--s3);display:grid;place-items:center;font-size:14px;font-weight:500}
+.scr{position:absolute;inset:0;overflow:hidden}
+.hero{position:relative;height:528px}
+.hero .im{position:absolute;inset:0 0 auto 0;height:472px}.hero .im img{width:100%;height:100%;object-fit:cover;object-position:62% 50%}
+.hero .im:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0A0A0FB3 0,#0A0A0F00 120px,#0A0A0F00 46%,#0A0A0FE6 84%,#0A0A0F 100%)}
+.car{position:absolute;inset:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.sl{position:relative;flex:0 0 100%;scroll-snap-align:start}
+.dots{position:absolute;left:0;right:0;bottom:-20px;display:flex;justify-content:center;gap:6px}.dots i{width:6px;height:6px;border-radius:3px;background:var(--track2)}.dots .on{background:var(--t1);width:18px}
+.tx{position:absolute;left:16px;right:16px;bottom:0}
+.tx h1{font-size:32px;line-height:38px;font-weight:600;letter-spacing:-.01em}
+.meta{font-size:14px;line-height:20px;color:var(--t2);margin-top:8px}.meta b{font-weight:500;color:var(--t1)}
+.over{display:none}
+.bt{display:flex;gap:8px;margin-top:16px}
+.bt a{height:48px;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:500;background:var(--s3);padding:0 16px}
+.bt .p{background:var(--ac);color:var(--on);flex:1}.bt .sq{width:48px;padding:0}
+.row{margin-top:32px;position:relative;z-index:2}.row header{display:flex;align-items:center;padding:0 16px;height:24px}
+.row h2{font-size:18px;line-height:24px;font-weight:500}.row header svg{color:var(--t3);margin-left:4px}
+.list{display:flex;gap:12px;padding:0 16px;margin-top:12px}
+.cw{width:216px;flex:none}.cw .art{height:122px;border-radius:12px}.po{width:120px;flex:none}.po .art{height:180px;border-radius:12px}
+.t{display:block;font-size:14px;line-height:20px;font-weight:500;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.m{display:block;font-size:13px;line-height:18px;color:var(--t3)}
+.pg{height:4px}
+nav{position:absolute;z-index:6;left:0;right:0;bottom:0;height:88px;padding:0 8px 24px;background:var(--s1);border-top:1px solid var(--hair);display:flex}
+nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;line-height:16px;color:var(--t2)}
+nav .sel{color:var(--ac)}nav .mk,nav .set{display:none}
+[data-scroll] .scr>div{transform:translateY(-530px)}
+[data-scroll] :is(.top,.dots){display:none}
+@media(min-width:600px){
+ nav{top:0;right:auto;bottom:0;width:88px;height:auto;flex-direction:column;padding:48px 0 24px;gap:8px;border-top:0;background:transparent}
+ nav a{flex:none;height:64px}nav .mk{display:block;align-self:center;margin-bottom:32px;color:var(--t1)}nav .set{display:flex;margin-top:auto}
+ .top .lg{display:none}.top{padding:0 24px}
+ .hero{height:560px}.hero .im{height:560px;left:0}.hero .im img{object-position:60% 40%}
+ .hero .im:after{background:linear-gradient(90deg,#0A0A0F 40px,#0A0A0F99 260px,#0A0A0F00 640px),linear-gradient(180deg,#0A0A0F00 45%,#0A0A0FD9 84%,#0A0A0F 100%)}
+ .dots{left:112px;justify-content:flex-start}
+ .tx{left:112px;right:32px;max-width:560px}.tx h1{font-size:44px;line-height:52px}.meta{font-size:15px;margin-top:12px}
+ .over{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:16px;line-height:24px;color:var(--t2);margin-top:12px}
+ .bt{margin-top:24px}.bt .p{flex:none;padding:0 24px}
+ .row{margin-top:40px}.row header{padding:0 32px 0 112px}.list{padding:0 32px 0 112px;gap:16px;margin-top:16px}.row h2{font-size:20px}
+ .cw{width:256px}.cw .art{height:144px}.po{width:144px}.po .art{height:216px}
+}
+@media(min-width:1100px){.hero{height:480px}.hero .im{height:520px;left:auto;width:calc(100% - 240px);right:0}.hero .im:after{background:linear-gradient(90deg,#0A0A0F 0,#0A0A0FCC 200px,#0A0A0F00 640px),linear-gradient(180deg,#0A0A0F00 50%,#0A0A0F 100%)}.hero .im img{object-position:50% 30%}.row{margin-top:32px}}
+@media(max-width:599px){.meta .rs{display:block;margin:8px 0 0}}
+.av{border-radius:50%!important;background:#8FE3C0!important;color:#0A0A0F;font-weight:600!important}
+</style>
+<body><div class="sb"><span>21:40</span><span>82 %</span></div><div class="top"></div><div class="scr"><div></div></div><nav></nav>
+<script>
+if(opt('scroll',''))R.dataset.scroll=1;
+const $=s=>document.querySelector(s);
+$('.top').innerHTML=logo(20,'#F4F3F8')+'<span class="av">А</span>';
+$('nav').innerHTML=pm(36)+[['home','Главная'],['grid','Каталог'],['search','Поиск'],['mark','Избранное'],['hist','История']].map(([i,t],n)=>`<a class="${n?'':'sel'}">${ic(i,24)}<span>${t}</span></a>`).join('')+`<a class="set">${ic('gear',24)}<span>Настройки</span></a>`;
+const row=(t,l)=>`<section class="row"><header><h2>${t}</h2>${ic('right',20)}</header><div class="list">${l}</div></section>`;
+const slide=h=>`<div class="sl"><div class="im"><img alt="" style="object-position:${h[6]} 40%" src="img/${h[0]}-${h[1]}.webp"></div><div class="tx"><h1>${D[h[0]].title}</h1><p class="meta">${hmeta(h)}</p><p class="over">${D[h[0]].over}</p><div class="bt"><a class="p">${ic('play',22)}Смотреть</a><a>${ic('film',22)}Трейлер</a><a class="sq">${ic('plusmark',22)}</a></div></div></div>`;
+$('.scr>div').innerHTML=`<section class="hero"><div class="car">${HERO.map(slide).join('')}</div><div class="dots">${HERO.map(()=>'<i></i>').join('')}</div></section>`+row('Продолжить просмотр',cont())+row('Рекомендуем вам',posters(RECO))+row('Популярные сериалы',posters(SERIES));
+
+// Свайп — родная прокрутка со snap; автосмена раз в 8 с, после касания остановлена до следующего входа на экран
+const car=$('.car'),dots=[...document.querySelectorAll('.dots i')];let n=+opt('slide','0');
+const mark_=()=>dots.forEach((d,i)=>d.className=i==n?'on':'');
+const go=(i,b='smooth')=>{n=(i+HERO.length)%HERO.length;car.scrollTo({left:n*car.clientWidth,behavior:b});mark_()};
+go(n,'instant');car.addEventListener('scroll',()=>{n=Math.round(car.scrollLeft/car.clientWidth);mark_()});
+if(opt('mid',''))car.style.scrollSnapType='none',car.scrollLeft=car.clientWidth*(+opt('mid',''));
+if(!opt('slide','')&&!opt('mid','')&&!matchMedia('(prefers-reduced-motion:reduce)').matches){const tm=setInterval(()=>go(n+1),8000);for(const e of['pointerdown','wheel'])car.addEventListener(e,()=>clearInterval(tm),{once:true})}
+</script></body></html>

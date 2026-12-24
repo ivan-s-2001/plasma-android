@@ -22,8 +22,8 @@ def check(serial):
     if not serial.startswith('emulator-'):
         raise ValueError('Use a test emulator serial')
     try:
-        for name in ['app-tv/build/outputs/apk/debug/app-tv-debug.apk',
-                     'app-tv/build/outputs/apk/androidTest/debug/app-tv-debug-androidTest.apk']:
+        for name in ['legacy/app-tv/build/outputs/apk/debug/app-tv-debug.apk',
+                     'legacy/app-tv/build/outputs/apk/androidTest/debug/app-tv-debug-androidTest.apk']:
             assert 'Success' in adb(serial, 'install', '--no-streaming', '-r', str(ROOT / name))
         api = adb(serial, 'shell', 'getprop', 'ro.build.version.sdk').strip()
         for phase in ['flow', 'persist', 'restore']:

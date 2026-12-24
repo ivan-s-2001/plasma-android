@@ -57,7 +57,7 @@ Microsoft не поддерживает `verification_uri_complete`: QR откр
 
 ## Проверки
 
-JVM: `:providers:sync:onedrive:test` — настоящие HTTP-запросы к MockWebServer с синтетическими значениями. Это не проверка сервиса Microsoft. Результаты прогона и эмулятора — [отчёт A31](agents/reports/A31.md).
+JVM: `:providers:sync:onedrive:test` — настоящие HTTP-запросы к MockWebServer с синтетическими значениями. Это не проверка сервиса Microsoft.
 
 ## Открытые вопросы
 

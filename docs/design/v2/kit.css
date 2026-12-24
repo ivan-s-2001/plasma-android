@@ -1,0 +1,21 @@
+@font-face{font-family:Onest;src:url(fonts/Onest.ttf);font-weight:100 900}
+:root{--bg:#0A0A0F;--s1:#121219;--s2:#1A1A23;--s3:#24242F;--t1:#F4F3F8;--t2:#B9B7C6;--t3:#8A889C;--s4:#3A3A4A;--hair:#F4F3F814;--plate:#64647A;--rim:#F4F3F8;--op2:#E6E4EE;--tag:#0A0A0F8C;
+--ok:#5FD39A;--ok-bg:#163326;--warn:#F2C46D;--warn-bg:#3D2E14;--err:#FF8080;--err-bg:#3A171B;--hdr:#FFCE7A;--hdr-bg:#3D2E14;--track:#F4F3F833;--track2:#F4F3F84D;--on-img:#0A0A0FE0;--on-img2:#2B2B38F2;--tint:color-mix(in srgb,var(--ac) 20%,#121219);
+--ac:#C7B6F7;--on:#17131F;--ease:cubic-bezier(.2,0,0,1);--f:Onest}
+[data-gas=neon]{--ac:#FF9A6B;--on:#1F120B}
+[data-gas=xenon]{--ac:#A8D0F5;--on:#0C1620}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t1);font-family:var(--f),system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,p{margin:0}a{color:inherit;text-decoration:none}svg,img{display:block}
+.mk{flex:none}
+.cells rect{fill:#F4F3F859}.cells .on{fill:var(--t1)}
+.art{display:block;position:relative;overflow:hidden;background:var(--s2)}
+.art img{width:100%;height:100%;object-fit:cover}
+.art:has(.pg):before{content:"";position:absolute;inset:60% 0 0;background:linear-gradient(#0A0A0F00,#0A0A0FB3);z-index:1}
+.pg{position:absolute;z-index:2;left:var(--pi,8px);right:var(--pi,8px);bottom:var(--pi,8px);background:var(--track2);border-radius:4px;overflow:hidden}.pg b{display:block;height:100%;background:var(--ac)}
+/* Бейджи: цвет несёт смысл. Оценки — фирменные цвета источника; размеры от кегля строки */
+.rt{display:inline-flex;gap:.45em;vertical-align:middle;white-space:nowrap}
+.rs{margin-left:.5em}
+.rb{display:inline-flex;font-size:.92em;line-height:1.7em;border-radius:.5em;overflow:hidden;font-weight:600}
+.rb i{font-style:normal;padding:0 .5em;color:#0B0B0F}.rb b{padding:0 .55em;background:#2B2B38F2;color:#F4F3F8!important;font-weight:600!important}
+.rb.imdb i{background:#F5C518}.rb.tm i{background:#01B4E4}

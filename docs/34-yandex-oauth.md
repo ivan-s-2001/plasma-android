@@ -67,7 +67,7 @@ Grant хранится в `sync-yandex-grant.enc` (Keystore, `noBackupFilesDir`)
 
 ## Проверки
 
-JVM: `:providers:sync:yandex-disk:test` — настоящие HTTP-запросы к MockWebServer с синтетическими значениями. Это не проверка сервиса Яндекса. Результаты прогона и эмулятора — [отчёт A32](agents/reports/A32.md).
+JVM: `:providers:sync:yandex-disk:test` — настоящие HTTP-запросы к MockWebServer с синтетическими значениями. Это не проверка сервиса Яндекса.
 
 ## Открытые вопросы
 

@@ -13,7 +13,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def main():
-    path = Path(__file__).resolve().parents[1] / "local.properties"
+    path = Path(__file__).resolve().parents[1] / "legacy/local.properties"
     settings = dict(line.strip().split("=", 1) for line in path.read_text().splitlines()
                     if "=" in line) if path.exists() else {}
     client = os.environ.get("PLASMA_GOOGLE_CLIENT_ID") or settings.get("plasma.googleClientId")

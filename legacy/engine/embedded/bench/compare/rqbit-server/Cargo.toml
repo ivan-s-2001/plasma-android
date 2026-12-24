@@ -1,0 +1,18 @@
+[package]
+name = "bench-rqbit"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# Upstream v9.1.0, with its own HTTP API and its own example RAM storage.
+# `http-api` does not compile without `tracing-subscriber-utils` in this release.
+librqbit = { git = "https://github.com/ikatson/rqbit", rev = "4309d38769ef93f6ee4f01a1ab147009a197fa8f", default-features = false, features = ["http-api", "rust-tls", "storage_examples", "tracing-subscriber-utils"] }
+librqbit-dualstack-sockets = { version = "0.7", features = ["axum"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+
+[profile.release]
+strip = true
+
+[workspace]
